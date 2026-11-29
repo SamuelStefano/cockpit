@@ -44,4 +44,11 @@ describe('WorkTabs', () => {
     render(<WorkTabs role="root" active="prs" actions={<button>Atualizar</button>} />);
     expect(screen.getByText('Atualizar')).toBeTruthy();
   });
+
+  it('wraps the actions below the tabs on phone', () => {
+    const { container } = render(<WorkTabs role="root" active="prs" actions={<button>Atualizar</button>} />);
+    expect(container.firstElementChild!.className).toContain('max-lg:flex-wrap');
+    expect(screen.getByRole('tablist').parentElement!.className).toContain('max-lg:basis-full');
+    expect(screen.getByText('Atualizar').parentElement!.className).toContain('max-lg:w-full');
+  });
 });
