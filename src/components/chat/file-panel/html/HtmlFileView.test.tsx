@@ -68,6 +68,15 @@ describe('HtmlFileView', () => {
     expect(screen.getByText(/Links pra fora do arquivo não abrem/)).toBeTruthy();
   });
 
+  it('never runs inside the native iOS shell, where the bridge reaches every frame', () => {
+    Object.assign(window, { ReactNativeWebView: {} });
+    try {
+      render(view());
+      expect(screen.queryByText('Rodar')).toBeNull();
+      expect(screen.getByRole('status').textContent).toContain('desligada');
+    } finally { delete (window as { ReactNativeWebView?: unknown }).ReactNativeWebView; }
+  });
+
   it('sends the document only to its own host frame, once it announces itself', () => {
     render(view());
     run();

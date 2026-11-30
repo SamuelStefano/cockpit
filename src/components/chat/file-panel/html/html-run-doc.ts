@@ -26,13 +26,17 @@ export const HTML_RUN_CSP = [
 
 // Runs before the file. Two jobs: keep `#anchor` links working (in a srcdoc they
 // resolve against the host's URL and would navigate) and swallow other links,
-// which could only end in a blocked page. Removing WebRTC is defence in depth,
-// NOT a boundary: a nested frame gets a fresh realm.
+// which could only end in a blocked page. Removing WebRTC and history traversal is
+// defence in depth, NOT a boundary: a nested frame gets a fresh realm.
 const PRELUDE = `(function () {
   var me = document.currentScript;
   if (me) me.remove();
   ['RTCPeerConnection', 'webkitRTCPeerConnection'].forEach(function (k) {
     try { Object.defineProperty(window, k, { value: undefined, writable: false, configurable: false }); } catch (e) {}
+  });
+  // WebKit lets a frame walk the tab history, which would take the Deck with it.
+  ['back', 'forward', 'go'].forEach(function (k) {
+    try { Object.defineProperty(History.prototype, k, { value: function () {}, writable: false, configurable: false }); } catch (e) {}
   });
   window.addEventListener('click', function (e) {
     if (e.defaultPrevented) return;

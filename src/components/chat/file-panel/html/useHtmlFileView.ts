@@ -9,7 +9,11 @@ export function useHtmlFileView(text: string, line: number | undefined) {
   // a reload all need a new click, so a script that froze the tab cannot trap.
   const [ran, setRan] = useState<string | null>(null);
   const scan = useMemo(() => scanHtml(text), [text]);
+  // The iOS shell's native bridge (notifications, share sheet, photos) is reachable
+  // from every frame, so untrusted scripts must not run inside it.
+  const nativeShell = 'ReactNativeWebView' in window;
   return {
+    nativeShell,
     view,
     scan,
     running: view === 'preview' && ran === text,

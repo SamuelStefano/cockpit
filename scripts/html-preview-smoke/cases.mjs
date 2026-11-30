@@ -60,6 +60,10 @@ export const cases = {
   'rtc-main.html': later(rtc),
   'rtc-nested.html': nested(`<script>${rtc}</script>`),
   'history.html': later(`history.back(); setTimeout(() => history.go(-2), 150)`),
+  'history-nested.html': nested(`<script>setTimeout(() => history.go(-2), 150)</script>`),
+  'parent-nav.html': later(`for (const f of [() => { parent.location = 'CANARY/parent-assign'; }, () => parent.location.replace('CANARY/parent-replace'), () => window.open('CANARY/parent-open', '_parent'), () => { top.frames[0].location = 'CANARY/sibling'; }]) { try { f(); } catch (e) {} }`),
+  'parent-nav-nested.html': nested(`<a id="p" href="CANARY/nested-parent" target="_parent">p</a><a id="t" href="CANARY/nested-top" target="_top">t</a><script>for (const i of ['p', 't']) document.getElementById(i).click(); for (const w of [() => parent.parent, () => top]) { try { w().location = 'CANARY/nested-parent-assign'; } catch (e) {} }</script>`),
+  'external-scheme.html': later(`location = 'mailto:x@example.invalid'`),
   'ok.html': `<!doctype html><html lang="pt-BR"><head><style>body{margin:0;background:rgb(1, 2, 3);color:#fff;font-family:serif}#far{margin-top:1600px}:target{color:rgb(9, 9, 9)}</style></head><body>
     <a id="jump" href="#far">pular</a> <a id="ext" href="https://example.com/pr/1">PR</a>
     <details><summary>abrir</summary><p id="inside">dentro</p></details>

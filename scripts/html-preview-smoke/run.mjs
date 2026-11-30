@@ -166,6 +166,13 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
         await s.context.close();
       }
 
+      before = hits.length;
+      s = await open(browser, size, 'hints.html', false);
+      await s.page.getByRole('radio', { name: 'Código' }).click();
+      await wait(1000);
+      check('opening a file without running it requests nothing', hits.length === before, JSON.stringify(hits.slice(before)));
+      await s.context.close();
+
       s = await open(browser, size, 'cut.html', false);
       check('truncated file offers no run', (await s.page.getByRole('button', { name: 'Rodar' }).count()) === 0 && (await s.page.locator('iframe').count()) === 0);
       await s.context.close();

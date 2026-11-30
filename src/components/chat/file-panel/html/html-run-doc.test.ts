@@ -56,6 +56,12 @@ describe('html preview isolation', () => {
     expect(htmlRunDoc('<p>quirks').startsWith('<meta')).toBe(true);
   });
 
+  it('runs the history and link guard before the file', () => {
+    const doc = htmlRunDoc('<script>history.back()</script>');
+    expect(doc.indexOf('History.prototype')).toBeGreaterThan(0);
+    expect(doc.indexOf('History.prototype')).toBeLessThan(doc.indexOf('<script>history.back()'));
+  });
+
   it('adds no styling of its own', () => {
     expect(htmlRunDoc('<p>x')).not.toMatch(/<style|tailwind|padding|background/i);
   });
