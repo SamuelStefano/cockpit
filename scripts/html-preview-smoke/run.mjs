@@ -97,6 +97,15 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
   // CHANNEL=chromium|chrome uses the full browser, which (unlike the headless
   // shell) isolates sandboxed frames in their own process like desktop Chrome.
   const browser = await type.launch(engine === 'chromium' && process.env.CHANNEL ? { channel: process.env.CHANNEL } : {});
+  withHeaders = false;
+  // The host page must do nothing outside a sandboxed frame.
+  const page = await browser.newPage();
+  await page.goto(`${APP}/sandbox/html-run.html`);
+  await page.evaluate(() => postMessage({ type: 'deck:html-doc', html: '<p>x</p>' }, '*'));
+  await wait(300);
+  check(`${engine}: host page opened directly takes no document`, (await page.locator('iframe').count()) === 0);
+  await page.close();
+
   for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
     for (const headers of process.env.LOOP_ONLY ? [] : [true, false]) {
       withHeaders = headers;
@@ -192,13 +201,6 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
     await Promise.race([s.context.close(), wait(5000)]);
   }
 
-  // The host page must do nothing outside a sandboxed frame.
-  withHeaders = false;
-  const page = await browser.newPage();
-  await page.goto(`${APP}/sandbox/html-run.html`);
-  await page.evaluate(() => postMessage({ type: 'deck:html-doc', html: '<p>x</p>' }, '*'));
-  await wait(300);
-  check(`${engine}: host page opened directly takes no document`, (await page.locator('iframe').count()) === 0);
   await Promise.race([browser.close(), wait(5000)]);
 }
 
