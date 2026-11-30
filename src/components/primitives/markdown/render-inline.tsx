@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { tokenizeInline } from './tokenize-inline';
 import { WikiLink } from './wikilink-context';
 import { MdImage } from './image-context';
-import { safeHref } from '../../../lib/safe-href';
+import { MdLink } from './MdLink';
 import { splitSessionRefs } from './session-link';
 import { SessionLink } from './session-link-context';
 import { FilePathLink } from './file-path-context';
@@ -51,20 +51,9 @@ export function renderInline(text: string, keyBase: string): ReactNode[] {
       case 'image':
         nodes.push(<MdImage key={key} alt={t.alt} src={t.src} />);
         break;
-      case 'link': {
-        const href = safeHref(t.url);
-        nodes.push(
-          href === undefined ? (
-            <span key={key}>{t.label}</span>
-          ) : (
-            <a key={key} href={href} target="_blank" rel="noreferrer"
-              className="[overflow-wrap:anywhere] text-orange-400 underline decoration-orange-400/40 underline-offset-2 transition hover:decoration-orange-400">
-              {t.label}
-            </a>
-          )
-        );
+      case 'link':
+        nodes.push(<MdLink key={key} label={t.label} url={t.url} />);
         break;
-      }
     }
   }
   return nodes;
