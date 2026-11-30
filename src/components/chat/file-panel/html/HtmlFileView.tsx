@@ -47,7 +47,7 @@ export function HtmlFileView({ name, text, size, truncated = false, line }: Html
       ) : v.running ? <HtmlRunFrame html={text} title={`Prévia de ${name}`} /> : (
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-y-auto p-6 text-center">
           <p className="max-w-sm text-[13px] text-neutral-400">
-            O arquivo roda isolado, sem acesso ao Deck. O bloqueio de rede não é total: rode só arquivo em que você confia.
+            O arquivo roda isolado, sem acesso aos dados do Deck. O bloqueio de rede não é total: rode só arquivo em que você confia.
           </p>
           <Button size="sm" icon="play" onClick={v.run}>Rodar</Button>
           <p className="max-w-sm text-[12px] text-neutral-500">Se travar, feche a aba e abra o Deck de novo: ele não roda sozinho.</p>
