@@ -94,9 +94,11 @@ const fileFrame = async (page) => {
 
 for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
   if (only && !only.includes(engine)) continue;
-  const browser = await type.launch();
+  // CHANNEL=chromium|chrome uses the full browser, which (unlike the headless
+  // shell) isolates sandboxed frames in their own process like desktop Chrome.
+  const browser = await type.launch(engine === 'chromium' && process.env.CHANNEL ? { channel: process.env.CHANNEL } : {});
   for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
-    for (const headers of [true, false]) {
+    for (const headers of process.env.LOOP_ONLY ? [] : [true, false]) {
       withHeaders = headers;
       console.log(`\n== ${engine} ${size.width}px ${headers ? 'vercel headers' : 'no server headers'}`);
 
