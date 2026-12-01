@@ -363,3 +363,8 @@ pre, code, .mono { font-family: 'Geist Mono', ui-monospace, monospace; }
   }
   .print-thread .scroll-thin { overflow: visible !important; }
 }
+
+.chat-prs-scope {
+  --color-neutral-500: rgb(130 130 140);
+  --color-neutral-600: rgb(110 110 120);
+}

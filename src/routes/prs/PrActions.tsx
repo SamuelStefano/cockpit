@@ -6,20 +6,24 @@ import { usePrActions, type PrActionDeps } from './usePrActions';
 import { useMergeFlow } from './useMergeFlow';
 
 // `sendTo`: the chat that gets the fix-CI prompt, even where its own link is hidden.
-interface PrActionsProps extends PrActionDeps { pr: PrSummary; detail: PrDetail | null; canMerge: boolean; sendTo?: string }
+interface PrActionsProps extends PrActionDeps { pr: PrSummary; detail: PrDetail | null; canMerge: boolean; sendTo?: string; ciFirst?: boolean }
 
-export function PrActions({ pr, detail, canMerge, sendTo, ...deps }: PrActionsProps) {
+export function PrActions({ pr, detail, canMerge, sendTo, ciFirst = false, ...deps }: PrActionsProps) {
   const actions = usePrActions(sendTo ? { ...pr, sessionId: sendTo } : pr, detail, deps);
   const flow = useMergeFlow(pr);
   const blocker = mergeBlocker(pr);
   const open = pr.state === 'open';
+  const fixFirst = ciFirst && pr.checks === 'failure';
   return (
     <div className="space-y-1.5">
       <div className="flex flex-wrap items-center gap-2">
-        {open && canMerge && (
-          <Button size="sm" icon="check" onClick={flow.start} disabled={!!blocker} title={blocker ?? undefined}>Mergear</Button>
+        {open && canMerge && fixFirst && (
+          <Button size="sm" icon="wrench" onClick={actions.fixCi}>Consertar CI</Button>
         )}
-        {open && canMerge && pr.checks === 'failure' && (
+        {open && canMerge && (
+          <Button size="sm" variant={fixFirst ? 'secondary' : 'primary'} icon="check" onClick={flow.start} disabled={!!blocker} title={blocker ?? undefined}>Mergear</Button>
+        )}
+        {open && canMerge && !fixFirst && pr.checks === 'failure' && (
           <Button size="sm" variant="secondary" icon="wrench" onClick={actions.fixCi}>Consertar CI</Button>
         )}
         {open && (

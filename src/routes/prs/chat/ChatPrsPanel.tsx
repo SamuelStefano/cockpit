@@ -93,16 +93,16 @@ export function ChatPrsPanel({ state: s, deps }: ChatPrsPanelProps) {
     );
   }
 
-  const backLabel = detailScreen ? `PRs desta conversa (${s.count})` : 'Voltar à conversa';
+  const backLabel = !wide && s.count > 0 ? `PRs desta conversa (${s.count})` : 'Voltar à conversa';
   const onBack = detailScreen ? () => s.select(null) : close;
 
   return (
     <div
       ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Pull requests desta conversa"
-      className="fixed inset-0 z-60 flex min-w-0 flex-col overflow-hidden bg-neutral-950 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
+      className="chat-prs-scope fixed inset-0 z-60 flex min-w-0 flex-col overflow-hidden bg-neutral-950 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
     >
       <header className="flex h-12 shrink-0 items-center gap-2 border-b border-neutral-800 px-3">
-        <Button variant="ghost" size="xs" icon="chevronLeft" onClick={onBack} className={`shrink-0 ${touch}`}>{backLabel}</Button>
+        <Button variant="ghost" size="xs" icon="chevronLeft" aria-label={detailScreen ? undefined : 'Voltar à conversa'} onClick={onBack} className={`shrink-0 ${touch}`}>{backLabel}</Button>
         {wide && (
           <>
             <span className="h-5 w-px shrink-0 bg-neutral-800" />
@@ -131,7 +131,7 @@ export function ChatPrsPanel({ state: s, deps }: ChatPrsPanelProps) {
         {s.selected ? (
           <div className="scroll-thin min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
             <PrDetailPanel
-              key={s.selected.url} pr={s.selected} entry={s.detail} canMerge={s.created.has(s.selected.url)} onRetry={s.retryDetail} hideSessionLink wrapPaths
+              key={s.selected.url} pr={s.selected} entry={s.detail} canMerge={s.created.has(s.selected.url)} onRetry={s.retryDetail} hideSessionLink wrapPaths ciFirst
               onOpenSession={(id) => { close(); actions.onOpenSession(id); }} onSendTo={actions.onSendTo} onLaunchAgent={actions.onLaunchAgent}
             />
           </div>

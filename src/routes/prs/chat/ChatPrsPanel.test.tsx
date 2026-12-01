@@ -50,6 +50,21 @@ describe('ChatPrsPanel states', () => {
     expect(screen.getAllByText('Mergeada').length).toBe(1);
   });
 
+  it('scopes the contrast override to the chat panel', () => {
+    render(<Harness />);
+    frame({ prs: [pr(1)] });
+    open();
+    expect(screen.getByRole('dialog').className).toContain('chat-prs-scope');
+  });
+
+  it('phone list screen is titled with the PR count and still goes back to the chat', () => {
+    render(<Harness />);
+    frame({ prs: [pr(1), pr(2)] });
+    open();
+    const back = screen.getByText('PRs desta conversa (2)').closest('button')!;
+    expect(back.getAttribute('aria-label')).toBe('Voltar à conversa');
+  });
+
   it('partial list warns, offers retry and shows no time text', () => {
     render(<Harness />);
     frame({ prs: [pr(1)], error: 'x' });
@@ -118,6 +133,19 @@ describe('ChatPrsPanel states', () => {
   });
 });
 
+describe('ChatPrsPanel CI failure', () => {
+  it('makes Consertar CI primary and Mergear secondary when checks failed', () => {
+    render(<Harness />);
+    frame({ prs: [pr(1, { checks: 'failure' })], createdUrls: [pr(1).url] });
+    open();
+    fireEvent.click(screen.getByText('PR 1'));
+    const fix = screen.getByText('Consertar CI').closest('button')!;
+    const merge = screen.getByText('Mergear').closest('button')!;
+    expect(fix.className).not.toBe(merge.className);
+    expect(fix.compareDocumentPosition(merge) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
 describe('ChatPrsPanel navigation', () => {
   it('Esc closes only the merge modal first, then the panel, keeping the picked PR and the draft', () => {
     render(<Harness />);
@@ -160,19 +188,22 @@ describe('PrDiffFileCard paths', () => {
   const file = { path: 'src/very/long/directory/name/component.tsx', additions: 1, deletions: 0, change: 'modified' as const };
   const props = { file, rows: [], open: false, viewed: false, prUrl: 'https://github.com/a/b/pull/1', threads: [], wrap: false, onToggle: vi.fn(), onViewed: vi.fn() };
 
-  it('wrapPaths shows the whole path without truncation', () => {
+  it('wrapPaths puts the directory on its own line, truncated at the start', () => {
     const { container } = render(<PrDiffFileCard {...props} wrapPaths />);
-    const span = container.querySelector(`span[title="${file.path}"]`)!;
-    expect(span.textContent).toBe(file.path);
-    expect(span.className).toContain('[overflow-wrap:anywhere]');
-    expect(span.className).not.toContain('break-all');
-    expect(span.className).not.toContain('truncate');
+    const dir = container.querySelector('span[dir="rtl"]')!;
+    expect(dir.textContent).toBe('src/very/long/directory/name/');
+    expect(dir.className).toContain('truncate');
   });
 
-  it('wrapPaths offers a break opportunity after every slash', () => {
-    const { container } = render(<PrDiffFileCard {...props} wrapPaths />);
-    const span = container.querySelector(`span[title="${file.path}"]`)!;
-    expect(span.querySelectorAll('wbr').length).toBe(file.path.split('/').length - 1);
+  it('wrapPaths keeps the file name whole with a middle ellipsis and no mid-word break', () => {
+    const long = { ...file, path: 'src/a/AdvancedSearchFilterPanel.test.tsx' };
+    const { container } = render(<PrDiffFileCard {...props} file={long} wrapPaths />);
+    const line = container.querySelector('button span.flex.min-w-0')!;
+    expect(line.textContent).toBe('AdvancedSearchFilterPanel.test.tsx');
+    expect(line.children[0].className).toContain('truncate');
+    expect(line.children[1].className).toContain('shrink-0');
+    expect(container.innerHTML).not.toContain('break-all');
+    expect(container.innerHTML).not.toContain('<wbr');
   });
 
   it('default keeps the truncated rtl path', () => {

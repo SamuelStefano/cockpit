@@ -5,6 +5,7 @@ import { Icon } from '../../components/primitives/Icon';
 import { Segmented } from '../../components/primitives/Segmented';
 import { Skeleton } from '../../components/primitives/Skeleton';
 import type { DetailEntry } from './prs-bus';
+import { EdgeScroll } from './EdgeScroll';
 import { PrActions } from './PrActions';
 import { PrBadges } from './PrBadges';
 import { PrChecksTab } from './PrChecksTab';
@@ -24,9 +25,10 @@ interface PrDetailPanelProps extends PrActionDeps {
   // The chat panel already is that conversation: no button back to itself.
   hideSessionLink?: boolean;
   wrapPaths?: boolean;
+  ciFirst?: boolean;
 }
 
-export function PrDetailPanel({ pr, entry, canMerge, onRetry, hideSessionLink = false, wrapPaths = false, ...deps }: PrDetailPanelProps) {
+export function PrDetailPanel({ pr, entry, canMerge, onRetry, hideSessionLink = false, wrapPaths = false, ciFirst = false, ...deps }: PrDetailPanelProps) {
   const [tab, setTab] = useState<DetailTab>('code');
   const detail = entry?.detail ?? null;
   const loading = !detail && !entry?.error;
@@ -45,9 +47,9 @@ export function PrDetailPanel({ pr, entry, canMerge, onRetry, hideSessionLink = 
         </p>
         <div className="flex flex-wrap gap-1"><PrBadges pr={pr} /></div>
       </header>
-      <PrActions pr={hideSessionLink ? { ...pr, sessionId: undefined } : pr} sendTo={pr.sessionId} detail={detail} canMerge={canMerge} {...deps} />
+      <PrActions pr={hideSessionLink ? { ...pr, sessionId: undefined } : pr} sendTo={pr.sessionId} detail={detail} canMerge={canMerge} ciFirst={ciFirst} {...deps} />
       {wrapPaths
-        ? <div className="scroll-thin max-w-full overflow-x-auto"><Segmented items={detailTabs(pr, detail)} value={tab} onChange={setTab} label="Seções da PR" className="min-w-max [&_[role=radio]]:whitespace-nowrap" /></div>
+        ? <EdgeScroll className="scroll-thin overflow-x-auto" fadeFrom="from-neutral-950"><Segmented items={detailTabs(pr, detail)} value={tab} onChange={setTab} label="Seções da PR" className="min-w-max [&_[role=radio]]:whitespace-nowrap" /></EdgeScroll>
         : <Segmented items={detailTabs(pr, detail)} value={tab} onChange={setTab} label="Seções da PR" />}
       {entry?.error && !detail && tab !== 'code' && (
         <div className="flex items-center gap-2 text-[13px] text-red-400">
