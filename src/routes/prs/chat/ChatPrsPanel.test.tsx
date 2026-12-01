@@ -170,7 +170,7 @@ describe('PrDiffFileCard touch targets', () => {
       const b = screen.getByLabelText(name);
       expect(b.className).toContain('pointer-coarse:min-h-11');
       expect(b.className).toContain('pointer-coarse:min-w-11');
-      expect(b.className).not.toContain('hidden');
+      expect(b.className.split(' ')).not.toContain('hidden');
     }
   });
 
