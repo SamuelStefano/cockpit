@@ -76,7 +76,7 @@ export function EquipePage(p: EquipePageProps) {
         <TeamWorld
           state={p.teamState ?? null} connected={connected} onRefresh={p.onTeamStateGet} bots={p.bots} meetings={p.meetings ?? []}
           onMeetingsGet={p.onMeetingsGet ?? (() => {})} onMeetingStart={p.onMeetingStart ?? (() => {})}
-          paused={p.teamPaused ?? false} onPauseSet={p.onTeamPauseSet}
+          paused={p.teamPaused ?? false} onPauseSet={p.onTeamPauseSet} teamMessages={p.teamMessages}
           talk={p.talk} onTalkOpen={p.onTalkOpen} onTalkSend={p.onTalkSend} onTalkClose={p.onTalkClose} />
         </div>
       </div>
