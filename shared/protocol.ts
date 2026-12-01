@@ -1076,7 +1076,8 @@ export type ClientMsg =
 // ('root'|'admin'|'fellow'). Privilegiado = 'admin'|'root'.
 // clientVisibility: this agent understands client-visibility. An older student agent answers
 // any unknown frame with "sem permissão", so the client only sends it when this is true.
-export type Caps = { role: 'root' | 'admin' | 'fellow' | 'student'; canBypass: boolean; clientVisibility?: boolean };
+// canTerminal: this box serves the raw terminal to this account; absent = an older box or relay.
+export type Caps = { role: 'root' | 'admin' | 'fellow' | 'student'; canBypass: boolean; canTerminal?: boolean; clientVisibility?: boolean };
 
 export type ServerMsg =
   | { t: 'caps'; caps: Caps }

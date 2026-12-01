@@ -28,15 +28,15 @@ import { secretFrameAllowed, SECRET_CHANNEL_MESSAGE, type Transport } from './se
 // authorize, e o cleanup de terminais no close.
 // `root` = the box owner's connection: unlocks the owner-only frames
 // (shared/root-frames.ts). Default false, so a new transport denies them.
-export function serveConnection(ws: WebSocket, opts: { role: Role; root?: boolean; sendCaps?: boolean; transport?: Transport; human?: string }) {
-  const { role, root = false, sendCaps = true, transport = 'plain' } = opts;
+export function serveConnection(ws: WebSocket, opts: { role: Role; root?: boolean; ownTerminal?: boolean; sendCaps?: boolean; transport?: Transport; human?: string }) {
+  const { role, root = false, ownTerminal = false, sendCaps = true, transport = 'plain' } = opts;
   const human = transport === 'sealed' && role === 'admin' ? opts.human : undefined;
   (ws as WebSocket & { isAlive?: boolean }).isAlive = true;
   ws.on('pong', () => { (ws as WebSocket & { isAlive?: boolean }).isAlive = true; });
   // No modo dial (agente T3) o caps autoritativo é do relay (papel da conta vem do
   // JWT). O agente NÃO reanuncia caps — senão sobrescreveria o papel do viewer com
   // o papel-de-engine 'student'. busy/replay/stats seguem (estado de engine).
-  if (sendCaps) send(ws, { t: 'caps', caps: { ...capsFor(role, CONFIG, root), clientVisibility: true } });
+  if (sendCaps) send(ws, { t: 'caps', caps: { ...capsFor(role, CONFIG, root), canTerminal: role === 'admin' || ownTerminal, clientVisibility: true } });
   // Fato do engine (a box) — vai sempre, inclusive no dial T3, pra a UI avisar
   // que nada roda até conectar uma conta Anthropic aqui.
   const authReady = claudeReady();
@@ -86,7 +86,7 @@ export function serveConnection(ws: WebSocket, opts: { role: Role; root?: boolea
     }
     // Checkpoint ÚNICO de autorização (default-deny), ANTES do handleTerm (que
     // trata term-* e retorna) e do dispatch/startRun.
-    if (!authorize(role, msg.t, root)) {
+    if (!authorize(role, msg.t, root, ownTerminal)) {
       send(ws, { t: 'error', message: 'sem permissão' });
       return;
     }
