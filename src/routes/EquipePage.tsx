@@ -59,7 +59,7 @@ export function EquipePage(p: EquipePageProps) {
   useEffect(() => { if (capsKnown && ((p.tab === 'memoria' && !canSeeMemory) || (p.tab === 'mundo' && !canSeeWorld))) onGo('/'); }, [capsKnown, p.tab, canSeeMemory, canSeeWorld, onGo]);
   const r = useRotinas({ ...p.cron, bots: p.bots, connected });
   if (!capsKnown && (p.tab === 'memoria' || p.tab === 'mundo')) return <div className="flex min-h-0 flex-1" />;
-  const allow: TeamTabId[] = ['pedidos', 'rotinas', ...(canSeeMemory ? ['memoria' as const] : []), ...(canSeeWorld ? ['mundo' as const] : [])];
+  const allow: TeamTabId[] = ['agentes', 'pedidos', 'rotinas', 'loja', ...(canSeeMemory ? ['memoria' as const] : []), ...(canSeeWorld ? ['mundo' as const] : [])];
   const counts = {
     pedidos: p.teamState ? p.teamState.followUps.length : undefined,
     rotinas: p.cron.loaded ? p.cron.crons.length : undefined,

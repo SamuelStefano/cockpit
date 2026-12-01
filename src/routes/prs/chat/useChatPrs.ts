@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { PrSummary } from '../../../../shared/prs';
-import { getPrsState, requestPrDetail, requestSessionPrs, subscribePrs } from '../prs-bus';
+import { clearPrsUnavailable, getPrsState, PRS_UNAVAILABLE_MESSAGE, requestPrDetail, requestSessionPrs, subscribePrs } from '../prs-bus';
 import { groupByRepo } from '../prs-view';
 
 const WIDE = '(min-width: 1024px)';
@@ -29,13 +29,15 @@ export function useChatPrs(sessionId: string, markers: number, connected: boolea
   useEffect(() => { if (open && connected && selectedUrl) requestPrDetail(selectedUrl); }, [open, connected, selectedUrl]);
 
   const retryDetail = useCallback(() => { if (selectedUrl) requestPrDetail(selectedUrl); }, [selectedUrl]);
-  const refresh = useCallback(() => { requestSessionPrs(sessionId, true); }, [sessionId]);
+  const refresh = useCallback(() => { clearPrsUnavailable(); requestSessionPrs(sessionId, true); }, [sessionId]);
+  const unavailable = state.unavailable === 'refused' ? state.unavailable : null;
 
   return {
     open, setOpen, groups, created, selected, selectedUrl, select: setPicked,
     count: session ? session.createdUrls.length + session.mentionedUrls.length : 0,
     createdCount: session?.createdUrls.length ?? 0,
-    loading: !session?.prs && !session?.error && (entry?.hydrating ?? true), refreshing: !!entry?.hydrating, error: session?.error,
+    loading: !unavailable && !session?.prs && !session?.error && (entry?.hydrating ?? true), refreshing: !!entry?.hydrating,
+    unavailable, error: session?.error ?? (unavailable ? PRS_UNAVAILABLE_MESSAGE[unavailable] : undefined),
     detail: selectedUrl ? state.details[selectedUrl] : undefined, retryDetail, refresh,
   };
 }

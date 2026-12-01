@@ -65,7 +65,7 @@ export const FILEMAP: { group: string; tone: string; files: { path: string; what
   {
     group: 'Frontend · componentes', tone: 'text-violet-300 border-violet-500/30 bg-violet-500/10',
     files: [
-      { path: 'src/components/chrome/', what: 'Header, barra de uso do plano, menu de rotas mobile e avisos (offline, quota) — um arquivo por peça.' },
+      { path: 'src/components/chrome/', what: 'Header, barra de uso do plano, menu da conta, navegação do celular e avisos (offline, quota) — um arquivo por peça.' },
       { path: 'src/components/Chat.tsx', what: 'Painel de chat: thread, banners (plano/falha/retomar), botão de terminal, scroll.' },
       { path: 'src/components/Sessions.tsx', what: 'Lista de sessões com busca, ações (favoritar/arquivar/excluir) e seção de arquivadas.' },
       { path: 'src/components/sessions/stale.ts · FunnelModal.tsx', what: 'Afunilar: escolhe as sessões paradas (protegendo favorita/aberta/rodando) e o modal que mostra o prompt antes de rodar.' },

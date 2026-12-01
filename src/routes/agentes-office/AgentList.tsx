@@ -3,7 +3,7 @@ import type { ExecutorState, HeavyJob } from '../../../shared/heavy-job';
 import { Badge, Button, EmptyState } from '../../components/primitives';
 import type { BotView } from '../equipe/team-view';
 import { AgentFilters } from './AgentFilters';
-import { AgentRow } from './AgentRow';
+import { AgentCard } from './AgentCard';
 import { AgentRowMenu } from './AgentRowMenu';
 import { DeleteAgentModal } from './DeleteAgentModal';
 import { executorChip } from './executor/executor-view';
@@ -39,8 +39,7 @@ export function AgentList({ views, onChat, onWorkspace, onProfile, onNew, onSave
   return (
     <div className="flex flex-col gap-4">
       <div role="group" aria-label="Resumo" className="flex flex-wrap items-center gap-2">
-        <h1 className="mr-auto text-[22px] font-semibold tracking-[-0.02em] text-neutral-100 max-lg:hidden">Agentes</h1>
-        <Badge>{s.total} {s.total === 1 ? 'agente' : 'agentes'}</Badge>
+        <Badge className="mr-auto">{s.total} {s.total === 1 ? 'agente' : 'agentes'}</Badge>
         <Badge tone="green" onClick={() => f.setStatus('working')}>{s.working} trabalhando</Badge>
         <Badge tone="yellow" onClick={() => f.setStatus('waiting')}>{s.waiting} esperando você</Badge>
         {executorText && (onOpenExecutor
@@ -54,10 +53,10 @@ export function AgentList({ views, onChat, onWorkspace, onProfile, onNew, onSave
           <Button variant="secondary" size="md" onClick={f.clear}>Limpar filtros</Button>
         </EmptyState>
       ) : (
-        <div role="list" className="rounded-2xl border border-(--border) bg-neutral-900/60">
+        <div role="list" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {f.rows.map(({ view, isLeader }) => (
-            <div key={view.bot.id} role="listitem">
-              <AgentRow view={view} isLeader={isLeader} onChat={onChat} onWorkspace={onWorkspace} onProfile={onProfile}
+            <div key={view.bot.id} role="listitem" className="flex min-w-0 flex-col [&>article]:flex-1">
+              <AgentCard view={view} isLeader={isLeader} onChat={onChat} onWorkspace={onWorkspace} onProfile={onProfile}
                 menu={actions.canManage && <AgentRowMenu name={view.bot.name} busy={actions.busy} canDelete={!view.bot.primary} onDuplicate={() => actions.duplicate(view.bot)} onDelete={() => actions.askDelete(view.bot)} />} />
             </div>
           ))}

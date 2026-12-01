@@ -3,6 +3,8 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TeamBot } from '../../../../shared/protocol';
 import type { BotView } from '../../../routes/equipe/team-view';
+import { savePref } from '../../../lib/persist';
+import { SIDEBAR_COLLAPSED_KEY } from '../sidebar/useSidebarCollapsed';
 import { DesktopShell, type DesktopShellProps } from './DesktopShell';
 
 beforeEach(() => localStorage.clear());
@@ -103,9 +105,21 @@ describe('DesktopShell', () => {
     expect(props.onRotateAgent).not.toHaveBeenCalled();
   });
 
-  it('shows the Equipe pending badge with the same count as the phone', () => {
+  it('shows the pending badge on Agentes with the same count as the phone', () => {
     setup({ agents: [view('a', { state: 'waiting' }), view('b')] });
-    expect(screen.getByRole('button', { name: /Equipe/ }).textContent).toContain('1');
+    expect(screen.getByRole('button', { name: 'Agentes' }).textContent).toContain('1');
+  });
+
+  it('keeps the palette reachable beside the conversation search, in an agent space and collapsed', () => {
+    const { props, unmount } = setup({ activeAgentId: 'a' });
+    fireEvent.click(screen.getByRole('button', { name: /^Comandos/ }));
+    expect(props.onPalette).toHaveBeenCalledOnce();
+    expect(screen.getAllByRole('button', { name: /^Comandos/ })).toHaveLength(1);
+    unmount();
+    savePref(SIDEBAR_COLLAPSED_KEY, true);
+    const collapsed = setup();
+    fireEvent.click(screen.getByRole('button', { name: /^Comandos/ }));
+    expect(collapsed.props.onPalette).toHaveBeenCalledOnce();
   });
 
   it('mod+/ in an agent space switches to all conversations and focuses the search', async () => {

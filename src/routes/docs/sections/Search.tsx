@@ -12,7 +12,7 @@ export function Search() {
         </InfoCard>
         <InfoCard icon="command" iconClass="text-violet-300" title="Paleta de comandos">
           <Kbd>⌘</Kbd> <Kbd>K</Kbd> abre uma busca global de ações: trocar de aba, criar sessão, mudar de modo,
-          pular pra uma sessão rodando, parar tudo. É o caminho mais rápido pra qualquer coisa.
+          pular pra uma sessão rodando, parar tudo. O botão de lupa fica ao lado do campo “Buscar conversas”. É o caminho mais rápido pra qualquer coisa.
         </InfoCard>
         <InfoCard icon="message" iconClass="text-emerald-300" title="Busca dentro das sessões">
           Procura por uma palavra no conteúdo das conversas antigas (grep sob demanda) e destaca o trecho encontrado —

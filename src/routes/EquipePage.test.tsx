@@ -70,7 +70,7 @@ describe('EquipePage', () => {
     render(<EquipePage {...p} />);
     expect(p.onGo).toHaveBeenCalledWith('/');
   });
-  it('keeps the student menu to chat and settings', () => {
-    expect(navFor('student').map((n) => n.to)).toEqual(['/', '/agentes', '/configuracoes']);
+  it('keeps the student menu to chat, pull requests, agents and settings', () => {
+    expect(navFor('student').map((n) => n.to)).toEqual(['/', '/prs', '/agentes', '/configuracoes']);
   });
 });

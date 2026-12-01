@@ -88,7 +88,6 @@ export function ChatHeader({ session, messages, isEmpty, contextTokens, contextM
   const phoneItems = [
     !agent && { icon: 'squarePen', label: 'Nova conversa', onClick: onNew },
     phoneTeam?.kanban && { icon: 'layers', label: 'Kanban', onClick: () => setKanbanOpen(true), count: kanbanPending },
-    phoneTeam?.onVila && { icon: 'globe', label: 'Vila', onClick: phoneTeam.onVila },
     saved && prDeps && { icon: 'gitPullRequest', label: 'Pull requests', onClick: () => setPrsSignal((n) => n + 1), count: prCount },
   ].filter((i): i is PhoneItem => !!i);
   const phone = phoneMenu

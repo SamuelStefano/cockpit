@@ -10,7 +10,7 @@ import { DesktopLayout, type DesktopLayoutProps } from './DesktopLayout';
 afterEach(cleanup);
 
 const base: DesktopLayoutProps = {
-  chatProps: {} as never, termProps: {} as never, rowRef: { current: null },
+  chatProps: { caps: { role: 'root', canBypass: false } } as never, termProps: {} as never, rowRef: { current: null },
 };
 
 describe('DesktopLayout', () => {

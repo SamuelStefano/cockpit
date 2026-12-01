@@ -8,13 +8,17 @@ afterEach(cleanup);
 const base = { views: [], bots: [], skills: [], connected: true, canEdit: true, onSave: vi.fn(), onOpen: vi.fn(), onProfile: vi.fn(), onNew: vi.fn() };
 
 describe('AgentsHome', () => {
-  it('shows the Office on the Escritório tab and switches through onTab', () => {
-    const onTab = vi.fn();
-    render(<AgentsHome {...base} tab="escritorio" onTab={onTab} />);
-    expect(screen.getByRole('tab', { name: 'Escritório' }).getAttribute('aria-selected')).toBe('true');
+  it('shows the agent cards by default and renders no tab strip of its own', () => {
+    render(<AgentsHome {...base} tab="escritorio" onTab={vi.fn()} />);
+    expect(screen.queryByRole('tablist')).toBeNull();
     expect(screen.getByText('Nenhum agente ainda')).toBeTruthy();
-    fireEvent.click(screen.getByRole('tab', { name: 'Loja' }));
-    expect(onTab).toHaveBeenCalledWith('loja');
+  });
+
+  it('names the switch Cards and Escritório', () => {
+    const views = [{ bot: { id: 'a', name: 'a', label: '', instructions: '', mascot: { shape: 'blob', color: '#3b82f6' }, profile: 'full', createdAt: 0, updatedAt: 0 }, key: 'a', preview: '', unread: false, state: 'idle' }] as never;
+    render(<AgentsHome {...base} views={views} tab="escritorio" onTab={vi.fn()} />);
+    expect(screen.getByRole('radio', { name: 'Cards' })).toBeTruthy();
+    expect(screen.queryByRole('radio', { name: 'Lista' })).toBeNull();
   });
 
   it('shows the store on the Loja tab and asks for the skill list', () => {
@@ -24,25 +28,18 @@ describe('AgentsHome', () => {
     expect(onSkillList).toHaveBeenCalled();
   });
 
-  it('shows the meeting room on the Reuniões tab and asks for the list', () => {
+  it('still shows the meeting room by URL and asks for the list', () => {
     const onMeetingsGet = vi.fn();
-    const onTab = vi.fn();
-    render(<AgentsHome {...base} tab="reunioes" onTab={onTab} onMeetingsGet={onMeetingsGet} />);
-    expect(screen.getByRole('tab', { name: 'Reuniões' }).getAttribute('aria-selected')).toBe('true');
+    render(<AgentsHome {...base} tab="reunioes" onTab={vi.fn()} onMeetingsGet={onMeetingsGet} />);
     expect(screen.getByRole('button', { name: /Nova reunião/ })).toBeTruthy();
     expect(onMeetingsGet).toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('tab', { name: 'Loja' }));
-    expect(onTab).toHaveBeenCalledWith('loja');
   });
 
-  it('has the Executor tab, shows it, and asks for the state when it opens', () => {
+  it('still shows the Executor by URL and asks for the state when it opens', () => {
     const onHeavyGet = vi.fn();
-    const onTab = vi.fn();
-    render(<AgentsHome {...base} tab="executor" onTab={onTab} onHeavyGet={onHeavyGet} executor={{ configured: true, label: 'PC', online: true }} />);
+    render(<AgentsHome {...base} tab="executor" onTab={vi.fn()} onHeavyGet={onHeavyGet} executor={{ configured: true, label: 'PC', online: true }} />);
     expect(onHeavyGet).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('region', { name: 'Status do executor' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('tab', { name: 'Escritório' }));
-    expect(onTab).toHaveBeenCalledWith('escritorio');
   });
 
   it('requests the executor state for admins only', () => {

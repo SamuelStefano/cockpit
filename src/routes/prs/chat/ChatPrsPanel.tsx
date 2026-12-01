@@ -19,7 +19,9 @@ export function ChatPrsPanel({ state: s, deps }: ChatPrsPanelProps) {
   if (s.loading) list = <SkeletonCards count={3} />;
   else if (!repos) {
     list = (
-      <EmptyState icon="gitPullRequest" size="sm" title="Nenhuma PR nesta conversa" description={s.error ?? 'Quando a conversa abrir ou citar uma PR, ela aparece aqui com o código.'} />
+      <EmptyState icon="gitPullRequest" size="sm" title={s.unavailable ? 'PRs indisponíveis nesta máquina' : 'Nenhuma PR nesta conversa'} description={s.error ?? 'Quando a conversa abrir ou citar uma PR, ela aparece aqui com o código.'}>
+        {s.unavailable && <Button variant="secondary" size="sm" icon="rotate" onClick={s.refresh}>Tentar de novo</Button>}
+      </EmptyState>
     );
   } else {
     list = (

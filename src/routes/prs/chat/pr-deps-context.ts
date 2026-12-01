@@ -2,8 +2,8 @@ import { createContext } from 'react';
 import type { PrActionDeps } from '../usePrActions';
 
 // What the chat header needs to offer PR actions without threading four props
-// through Chat. Absent (tests, non-owner accounts) means no PR button at all: the
-// PR frames are owner-only on the server.
+// through Chat. Absent (tests) means no PR button at all. Every role gets it; the PRs
+// come from the gh login of the box the account is on.
 export interface ChatPrDeps extends PrActionDeps { onAllPrs: () => void; connected: boolean }
 
 export const ChatPrDepsContext = createContext<ChatPrDeps | null>(null);
