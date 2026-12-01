@@ -87,7 +87,7 @@ export function serveConnection(ws: WebSocket, opts: { role: Role; root?: boolea
     // Checkpoint ÚNICO de autorização (default-deny), ANTES do handleTerm (que
     // trata term-* e retorna) e do dispatch/startRun.
     if (!authorize(role, msg.t, root, ownTerminal)) {
-      send(ws, { t: 'error', message: 'sem permissão' });
+      send(ws, { t: 'error', message: 'sem permissão', denied: msg.t });
       return;
     }
     // handleTerm é síncrono e roda fora do .catch do handle — um frame de terminal

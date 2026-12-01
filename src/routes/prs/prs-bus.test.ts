@@ -42,23 +42,23 @@ describe('PR list that never answers', () => {
 });
 
 describe('PR frames refused by an older box', () => {
-  it('turns a generic "sem permissão" right after a PR ask into a refused state, without a toast', () => {
+  it('turns a refusal that names a PR frame into a refused state, without a toast', () => {
     requestPrs();
-    expect(notePrsRefusal('sem permissão')).toBe(true);
+    expect(notePrsRefusal('prs-get')).toBe(true);
     expect(getPrsState().loading).toBe(false);
     expect(getPrsState().unavailable).toBe('refused');
   });
 
-  it('leaves a refusal alone when no PR ask is recent or the text is something else', () => {
-    expect(notePrsRefusal('sem permissão')).toBe(false);
+  it('leaves alone a refusal of another frame, or one that names none, even right after a PR ask', () => {
     requestPrs();
-    expect(notePrsRefusal('fila cheia')).toBe(false);
-    expect(notePrsRefusal('sem permissão', Date.now() + 60_000)).toBe(false);
+    expect(notePrsRefusal('list-archived')).toBe(false);
+    expect(notePrsRefusal(undefined)).toBe(false);
+    expect(getPrsState().unavailable).toBeNull();
   });
 
   it('stops asking per chat while refused, and asks again after a retry', () => {
     requestPrs();
-    notePrsRefusal('sem permissão');
+    notePrsRefusal('prs-get');
     sent.length = 0;
     expect(requestSessionPrs('s1', false)).toBe(false);
     expect(requestPrs()).toBe(false);
@@ -70,13 +70,13 @@ describe('PR frames refused by an older box', () => {
 
   it('stops a hydrating chat panel when the refusal lands', () => {
     requestSessionPrs('s1', true);
-    notePrsRefusal('sem permissão');
+    notePrsRefusal('prs-get');
     expect(getPrsState().sessions.s1.hydrating).toBe(false);
   });
 
   it('resets on a new connection', () => {
     requestPrs();
-    notePrsRefusal('sem permissão');
+    notePrsRefusal('prs-get');
     clearPrsUnavailable();
     expect(getPrsState().unavailable).toBeNull();
   });

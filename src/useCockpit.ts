@@ -1489,7 +1489,7 @@ export function useCockpit(): Cockpit {
             },
             key,
           );
-        } else if (!notePrsRefusal(msg.message)) {
+        } else if (!notePrsRefusal(msg.denied)) {
           notifyTurnError(sessionsRef.current.find((s) => s.id === activeRef.current)?.title ?? '', msg.message);
         }
         return;

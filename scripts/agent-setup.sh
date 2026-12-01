@@ -432,6 +432,9 @@ EOF
     exit 0
   fi
   load_install_env "$dhome/.deck-agent/install.env" || exit 1
+  # install.env is written by that user: the role comes from the root parent alone.
+  ROLE="${DECK_AGENT_ROLE:-student}"
+  [ "$ROLE" = admin ] || ROLE=student
 
   SERVICE="$SERVICE_NAME"; RUN_USER="$DECK_USER"; HOME="$dhome"
   FLOCK_BIN="$(command -v flock || true)"; LOCK="$AGENT_DIR/agent.lock"

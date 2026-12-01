@@ -1367,4 +1367,5 @@ export type ServerMsg =
   // sumia em silêncio (ou virava só mais uma bolha de erro sem saída): a UI mostra
   // o motivo e um botão que manda `resume-run`.
   | { t: 'resume-offer'; sessionKey: string; sessionId: string; reason: ResumeOfferReason; message: string }
-  | { t: 'error'; sessionKey?: string; message: string };
+  // denied: the frame type a permission check refused (absent on older boxes and relays).
+  | { t: 'error'; sessionKey?: string; message: string; denied?: string };

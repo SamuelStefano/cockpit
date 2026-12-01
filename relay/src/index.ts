@@ -673,7 +673,7 @@ export function createRelay(cfg: RelayConfig) {
       // hides the name); root skips the parse, and browser frames are small (uploads
       // go in ~700KB chunks), so the other roles pay one JSON.parse per frame.
       if (id.role !== 'root' && isRootOnlyFrame(s)) {
-        ws.send(JSON.stringify({ t: 'error', message: 'sem permissão' }));
+        ws.send(JSON.stringify({ t: 'error', message: 'sem permissão', denied: (JSON.parse(s) as { t: string }).t }));
         return;
       }
       // Roteia opaco pro agente DAQUELA conta. A autenticidade fim-a-fim do frame

@@ -41,9 +41,7 @@ function set(next: Partial<PrsState>): void {
 }
 
 const LIST_TIMEOUT_MS = 20_000;
-const REFUSAL_WINDOW_MS = 6_000;
 let listTimer: ReturnType<typeof setTimeout> | null = null;
-let lastAsk = 0;
 
 export const PRS_UNAVAILABLE_MESSAGE: Record<PrsUnavailable, string> = {
   refused: 'Esta máquina recusou o pedido de PRs, provavelmente porque o Deck dela está desatualizado. Atualize o Deck nela e tente de novo.',
@@ -73,10 +71,9 @@ export function clearPrsUnavailable(): void {
   if (state.unavailable) set({ unavailable: null });
 }
 
-// The relay answers a PR frame it does not know with a keyless generic error. Claims it only
-// right after a PR ask, so a refusal of anything else still reaches the user.
-export function notePrsRefusal(message: string, now = Date.now()): boolean {
-  if (!/sem permiss/i.test(message) || now - lastAsk > REFUSAL_WINDOW_MS) return false;
+// Claims a refusal only when it names a PR frame; an older box that names none ends in the list timeout.
+export function notePrsRefusal(denied: string | undefined): boolean {
+  if (!denied?.startsWith('prs-')) return false;
   clearListTimer();
   const error = PRS_UNAVAILABLE_MESSAGE.refused;
   function stop<T extends { loading: boolean; error?: string }>(m: Record<string, T>): Record<string, T> {
@@ -99,7 +96,6 @@ export const getPrsState = (): PrsState => state;
 export function requestPrs(force = false): boolean {
   if (state.unavailable === 'refused' && !force) return false;
   if (!sender?.({ t: 'prs-get', force })) return false;
-  lastAsk = Date.now();
   startListTimer();
   set({ loading: true, unavailable: null });
   return true;
@@ -108,7 +104,6 @@ export function requestPrs(force = false): boolean {
 export function requestPrDetail(url: string): boolean {
   if (state.unavailable === 'refused') return false;
   if (!sender?.({ t: 'prs-detail-get', url })) return false;
-  lastAsk = Date.now();
   const prev = state.details[url];
   set({ details: { ...state.details, [url]: { detail: prev?.detail ?? null, loading: true } } });
   return true;
@@ -130,7 +125,6 @@ export function requestPrDiff(url: string): boolean {
     set({ diffs: { ...state.diffs, [url]: { diff: state.diffs[url]?.diff ?? null, loading: false, error: 'sem conexão com o servidor' } } });
     return false;
   }
-  lastAsk = Date.now();
   clearDiffTimer(url);
   diffTimers.set(url, setTimeout(() => {
     diffTimers.delete(url);
@@ -160,7 +154,6 @@ const EMPTY_SESSION = (sessionId: string, error: string): SessionPrs => ({ sessi
 export function requestSessionPrs(sessionId: string, hydrate: boolean): boolean {
   if (state.unavailable === 'refused') return false;
   if (!sender?.({ t: 'prs-session-get', sessionId, hydrate })) return false;
-  lastAsk = Date.now();
   if (!hydrate) return true;
   settleSession(sessionId, { hydrating: true });
   // A dropped frame or a box on an older agent never answers: stop the skeleton.
@@ -244,6 +237,5 @@ export function resetPrsBus(): void {
   for (const t of sessionTimers.values()) clearTimeout(t);
   sessionTimers.clear();
   clearListTimer();
-  lastAsk = 0;
   state = EMPTY;
 }
