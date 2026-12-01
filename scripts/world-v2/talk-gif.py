@@ -20,7 +20,8 @@ SALA_CENTER = (1760, 1360)
 SALA = (1600, 1216, 320, 288)
 SEAT_DROP = 6
 FOOT_PAD = 2
-SPEED = rg.AVATAR_TILES_PER_S * 32
+SPEED = rg.AVATAR_TILES_PER_S * 32 * rg.RUN_MULT
+FIT_STEPS = ((32, 1, 2), (24, 1, 2), (16, 1, 2), (16, 2, 5))
 LEAD_MS = 500
 SIT_GAP_MS = 700
 TALK_MS = 6000
@@ -185,8 +186,8 @@ class Cast:
 
     def cell(self, k, s):
         sp = self.s[k]
-        a = sp.anims[s["anim"]]
-        i = int(s["now"] // rg.WALK_FRAME_MS) % a["frames"] if s["anim"] == "walk" else int(s["now"] * a["fps"] // 1000) % a["frames"]
+        a = sp.anims[sp.gait if s["anim"] == "walk" else s["anim"]]
+        i = int(s["now"] // rg.RUN_FRAME_MS) % a["frames"] if s["anim"] == "walk" else int(s["now"] * a["fps"] // 1000) % a["frames"]
         row = a["rows"][s["face"]]
         return sp.sheet.crop((i * sp.fw, row * sp.fh, (i + 1) * sp.fw, (row + 1) * sp.fh))
 
@@ -249,7 +250,7 @@ def main():
     base, over = rg.split_map(m)
     cast = Cast([b for b, _ in CAST])
     frames = [draw(f, base, over, cast) for f in sim]
-    for colors, keep, of in (rg.FIT_STEPS[:1] if a.smoke else rg.FIT_STEPS):
+    for colors, keep, of in (FIT_STEPS[:1] if a.smoke else FIT_STEPS):
         data = rg.encode(frames, colors, keep, of)
         if not a.max_bytes or len(data) <= a.max_bytes:
             break
