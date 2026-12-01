@@ -206,7 +206,7 @@ describe('PrDiffFileCard paths', () => {
   it('wrapPaths keeps the file name whole with a middle ellipsis and no mid-word break', () => {
     const long = { ...file, path: 'src/a/AdvancedSearchFilterPanel.test.tsx' };
     const { container } = render(<PrDiffFileCard {...props} file={long} wrapPaths />);
-    const line = container.querySelector('button span.flex.min-w-0')!;
+    const line = container.querySelector('button span.flex-col > span:last-child')!;
     expect(line.textContent).toBe('AdvancedSearchFilterPanel.test.tsx');
     expect(line.children[0].className).toContain('truncate');
     expect(line.children[1].className).toContain('shrink-0');

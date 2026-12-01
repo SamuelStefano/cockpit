@@ -51,7 +51,7 @@ export const PrDiffFileCard = memo(function PrDiffFileCard({ file, rows, open, v
     <section id={fileAnchor(file.path)} className="scroll-mt-14 overflow-clip rounded-xl border border-neutral-800 bg-neutral-950 [content-visibility:auto] [contain-intrinsic-size:auto_3rem]">
       <header className={`sticky top-0 z-10 bg-neutral-900/95 px-2 py-1.5 backdrop-blur-sm ${wrapPaths ? 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2' : 'flex items-center gap-2'} ${open ? 'border-b border-neutral-800' : ''}`}>
         <button
-          type="button" onClick={() => onToggle(file.path, !open)} aria-expanded={open} title={file.path}
+          type="button" onClick={() => onToggle(file.path, !open)} aria-expanded={open} title={wrapPaths ? file.path : undefined}
           className={`flex min-w-0 flex-1 ${wrapPaths ? 'col-start-1 row-span-2 row-start-1' : ''} items-center gap-1.5 rounded-md py-1 text-left ${tokens.focusRing}`}
         >
           <Icon name={open ? 'chevronDown' : 'chevronRight'} size={14} className="shrink-0 text-neutral-500" />
@@ -65,7 +65,7 @@ export const PrDiffFileCard = memo(function PrDiffFileCard({ file, rows, open, v
                 </span>
               </span>
             )
-            : <span className={`min-w-0 truncate font-mono text-[12px] ${viewed ? 'text-neutral-500' : 'text-neutral-200'}`} dir="rtl">
+            : <span className={`min-w-0 truncate font-mono text-[12px] ${viewed ? 'text-neutral-500' : 'text-neutral-200'}`} title={file.path} dir="rtl">
               <bdi><span className="text-neutral-500">{dir}</span>{name}</bdi>
             </span>}
           {change && <Badge tone={change.tone}>{change.label}</Badge>}
