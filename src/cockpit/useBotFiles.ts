@@ -10,6 +10,7 @@ export type BotFileSave = { status: 'saving' } | { status: 'saved'; mtime?: numb
 
 export interface BotFiles {
   botFiles: Record<string, BotFile[]>;
+  botFilesErrors: Record<string, string>;
   botFileData: Record<string, BotFileData>;
   onBotFilesGet: (botId: string) => void;
   onBotFileGet: (botId: string, path: string, force?: boolean) => void;
@@ -34,6 +35,7 @@ export function useBotFiles(send: (m: ClientMsg) => boolean): BotFiles {
   const [botFiles, setBotFiles] = useState<Record<string, BotFile[]>>({});
   const [botFileData, setBotFileData] = useState<Record<string, BotFileData>>({});
   const [botFileSaves, setBotFileSaves] = useState<Record<string, BotFileSave>>({});
+  const [botFilesErrors, setBotFilesErrors] = useState<Record<string, string>>({});
   const asked = useRef(new Set<string>());
 
   const put = useCallback((key: string, v: BotFileData) => {
@@ -48,6 +50,10 @@ export function useBotFiles(send: (m: ClientMsg) => boolean): BotFiles {
   const onMsg = useCallback((msg: ServerMsg) => {
     if (msg.t === 'team-files') {
       setBotFiles((prev) => ({ ...prev, [msg.botId]: msg.items }));
+      setBotFilesErrors((prev) => {
+        const { [msg.botId]: _old, ...rest } = prev;
+        return msg.error ? { ...rest, [msg.botId]: msg.error } : rest;
+      });
       return true;
     }
     if (msg.t === 'team-file') {
@@ -84,5 +90,5 @@ export function useBotFiles(send: (m: ClientMsg) => boolean): BotFiles {
     return true;
   }, [send]);
 
-  return { botFiles, botFileData, onBotFilesGet, onBotFileGet, botFileSaves, onBotFilePut, onMsg };
+  return { botFiles, botFilesErrors, botFileData, onBotFilesGet, onBotFileGet, botFileSaves, onBotFilePut, onMsg };
 }

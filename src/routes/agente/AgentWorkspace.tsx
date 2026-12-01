@@ -10,9 +10,9 @@ import { WorkspaceEditor } from './WorkspaceEditor';
 import { useWorkspaceEditor } from './useWorkspaceEditor';
 import { isEditablePath } from './workspace-edit';
 
-interface AgentWorkspaceProps { botId: string; api: BotFilesApi; connected: boolean; canEdit?: boolean }
+interface AgentWorkspaceProps { botId: string; api: BotFilesApi; connected: boolean; canEdit?: boolean; worksElsewhere?: boolean }
 
-export function AgentWorkspace({ botId, api, connected, canEdit = false }: AgentWorkspaceProps) {
+export function AgentWorkspace({ botId, api, connected, canEdit = false, worksElsewhere = false }: AgentWorkspaceProps) {
   const t = useBotFilesTab(botId, api, connected);
   const openText = t.openData?.status === 'ok' ? t.openData.text : undefined;
   const ed = useWorkspaceEditor(botId, api, { text: openText, mtime: t.openData?.status === 'ok' ? t.openData.mtime : undefined });
@@ -24,9 +24,21 @@ export function AgentWorkspace({ botId, api, connected, canEdit = false }: Agent
   const createSettings = () => { if (!discard()) return; t.open(BOT_SETTINGS_PATHS[0]); ed.startNew(BOT_SETTINGS_PATHS[0], '{}'); };
   const newFile = editable && <NewFileField exists={exists} onCreate={create} />;
   if (!t.loaded) return <SkeletonCards />;
+  const listError = api.botFilesErrors?.[botId];
+  if (listError && !ed.draft) {
+    return (
+      <EmptyState size="sm" icon="file" title="Não deu para carregar os arquivos" description={listError}>
+        <Button variant="secondary" size="sm" icon="rotate" onClick={t.refresh} disabled={!connected}>Tentar de novo</Button>
+      </EmptyState>
+    );
+  }
+  const folder = `bots/${botId}/workspace`;
+  const emptyNote = worksElsewhere
+    ? `Esta aba mostra só a pasta ${folder}. Este agente trabalha em outra pasta, então o que ele cria lá não aparece aqui.`
+    : `O que for salvo em ${folder} aparece aqui.`;
   if (!t.groups.length && !ed.draft) {
     return (
-      <EmptyState size="sm" icon="file" title="Nenhum arquivo ainda" description="O que o bot salvar no espaço de trabalho dele aparece aqui.">
+      <EmptyState size="sm" icon="file" title="Nenhum arquivo ainda" description={<span className="wrap-anywhere">{emptyNote}</span>}>
         {newFile}
         <SettingsGroup files={settings} openPath={t.openPath} editable={editable} onPick={() => undefined} onCreate={createSettings} />
       </EmptyState>

@@ -24,6 +24,7 @@ export interface TeamTrafficApi {
 
 export interface BotFilesApi {
   botFiles: Record<string, BotFile[]>;
+  botFilesErrors?: Record<string, string>;
   botFileData: Record<string, BotFileData>;
   onBotFilesGet: (botId: string) => void;
   onBotFileGet: (botId: string, path: string, force?: boolean) => void;

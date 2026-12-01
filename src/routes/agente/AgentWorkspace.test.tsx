@@ -146,3 +146,35 @@ describe('AgentWorkspace', () => {
     expect((r.getByRole('button', { name: 'Salvar' }) as HTMLButtonElement).disabled).toBe(false);
   });
 });
+
+describe('AgentWorkspace empty states', () => {
+  const empty = (over: Partial<BotFilesApi> = {}) => api({ botFiles: { capo1: [] }, ...over });
+
+  it('says a full-profile agent works elsewhere, naming only the relative folder', () => {
+    const r = render(<AgentWorkspace botId="capo1" api={empty()} connected worksElsewhere />);
+    expect(r.container.textContent).toContain('trabalha em outra pasta');
+    expect(r.container.textContent).toContain('bots/capo1/workspace');
+    expect(r.container.textContent).not.toContain('/home');
+  });
+
+  it('stays neutral for a restricted agent', () => {
+    const r = render(<AgentWorkspace botId="capo1" api={empty()} connected />);
+    expect(r.container.textContent).not.toContain('outra pasta');
+    expect(r.container.textContent).toContain('bots/capo1/workspace');
+  });
+
+  it('shows a listing error as an error, not as an empty folder', () => {
+    const a = empty({ botFilesErrors: { capo1: 'bot não encontrado' } });
+    const r = render(<AgentWorkspace botId="capo1" api={a} connected worksElsewhere />);
+    expect(r.queryByText('Nenhum arquivo ainda')).toBeNull();
+    expect(r.getByText('Não deu para carregar os arquivos')).toBeTruthy();
+    fireEvent.click(r.getByRole('button', { name: 'Tentar de novo' }));
+    expect(a.onBotFilesGet).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not look empty while loading', () => {
+    const r = render(<AgentWorkspace botId="capo1" api={api({ botFiles: {} })} connected worksElsewhere />);
+    expect(r.queryByText('Nenhum arquivo ainda')).toBeNull();
+    expect(r.container.textContent).not.toContain('outra pasta');
+  });
+});

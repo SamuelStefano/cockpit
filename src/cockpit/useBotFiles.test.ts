@@ -11,6 +11,14 @@ const mount = () => {
 };
 
 describe('useBotFiles', () => {
+  it('keeps the listing error apart from an empty folder and clears it on success', () => {
+    const { result } = renderHook(() => useBotFiles(() => true));
+    act(() => { result.current.onMsg({ t: 'team-files', botId: 'capo1', items: [], error: 'bot não encontrado' }); });
+    expect(result.current.botFilesErrors.capo1).toBe('bot não encontrado');
+    act(() => { result.current.onMsg({ t: 'team-files', botId: 'capo1', items: [] }); });
+    expect(result.current.botFilesErrors.capo1).toBeUndefined();
+  });
+
   it('keeps the listing per bot', () => {
     const { result } = mount();
     const items = [{ path: 'a.md', size: 3, mtime: 1 }];
