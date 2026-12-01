@@ -19,6 +19,17 @@ describe('useBotFiles', () => {
     expect(result.current.botFilesErrors.capo1).toBeUndefined();
   });
 
+  it('keeps the earlier list when a refresh fails, but counts it as an answer', () => {
+    const { result } = renderHook(() => useBotFiles(() => true));
+    const items = [{ path: 'a.md', size: 3, mtime: 1 }];
+    act(() => { result.current.onMsg({ t: 'team-files', botId: 'capo1', items }); });
+    const seq = result.current.botFilesSeq.capo1;
+    act(() => { result.current.onMsg({ t: 'team-files', botId: 'capo1', items: [], error: 'falhou' }); });
+    expect(result.current.botFiles.capo1).toEqual(items);
+    expect(result.current.botFilesErrors.capo1).toBe('falhou');
+    expect(result.current.botFilesSeq.capo1).toBe(seq + 1);
+  });
+
   it('keeps the listing per bot', () => {
     const { result } = mount();
     const items = [{ path: 'a.md', size: 3, mtime: 1 }];

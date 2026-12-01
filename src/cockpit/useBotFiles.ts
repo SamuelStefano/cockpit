@@ -11,6 +11,8 @@ export type BotFileSave = { status: 'saving' } | { status: 'saved'; mtime?: numb
 export interface BotFiles {
   botFiles: Record<string, BotFile[]>;
   botFilesErrors: Record<string, string>;
+  // Bumps on every listing answer, so a failed refresh (list unchanged) is still seen as an answer.
+  botFilesSeq: Record<string, number>;
   botFileData: Record<string, BotFileData>;
   onBotFilesGet: (botId: string) => void;
   onBotFileGet: (botId: string, path: string, force?: boolean) => void;
@@ -36,6 +38,7 @@ export function useBotFiles(send: (m: ClientMsg) => boolean): BotFiles {
   const [botFileData, setBotFileData] = useState<Record<string, BotFileData>>({});
   const [botFileSaves, setBotFileSaves] = useState<Record<string, BotFileSave>>({});
   const [botFilesErrors, setBotFilesErrors] = useState<Record<string, string>>({});
+  const [botFilesSeq, setBotFilesSeq] = useState<Record<string, number>>({});
   const asked = useRef(new Set<string>());
 
   const put = useCallback((key: string, v: BotFileData) => {
@@ -49,7 +52,9 @@ export function useBotFiles(send: (m: ClientMsg) => boolean): BotFiles {
 
   const onMsg = useCallback((msg: ServerMsg) => {
     if (msg.t === 'team-files') {
-      setBotFiles((prev) => ({ ...prev, [msg.botId]: msg.items }));
+      // A failed refresh keeps the list already on screen; only a first load falls back to the (empty) items.
+      setBotFiles((prev) => ({ ...prev, [msg.botId]: msg.error ? (prev[msg.botId] ?? msg.items) : msg.items }));
+      setBotFilesSeq((prev) => ({ ...prev, [msg.botId]: (prev[msg.botId] ?? 0) + 1 }));
       setBotFilesErrors((prev) => {
         const { [msg.botId]: _old, ...rest } = prev;
         return msg.error ? { ...rest, [msg.botId]: msg.error } : rest;
@@ -90,5 +95,5 @@ export function useBotFiles(send: (m: ClientMsg) => boolean): BotFiles {
     return true;
   }, [send]);
 
-  return { botFiles, botFilesErrors, botFileData, onBotFilesGet, onBotFileGet, botFileSaves, onBotFilePut, onMsg };
+  return { botFiles, botFilesErrors, botFilesSeq, botFileData, onBotFilesGet, onBotFileGet, botFileSaves, onBotFilePut, onMsg };
 }

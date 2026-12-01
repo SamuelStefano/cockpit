@@ -84,7 +84,7 @@ export function Agente({ agentId, tab, views, api, connected, isAdmin, isMobile,
   const tabs: TabItem<AgentTab>[] = [
     { id: 'perfil', label: 'Perfil' },
     { id: 'rotinas', label: 'Rotinas', count: api.crons.filter((c) => c.botId === bot.id).length },
-    { id: 'arquivos', label: 'Arquivos', count: api.botFiles[bot.id]?.length },
+    { id: 'arquivos', label: 'Arquivos', count: api.botFilesErrors?.[bot.id] && !api.botFiles[bot.id]?.length ? undefined : api.botFiles[bot.id]?.length },
     { id: 'versoes', label: 'Versões' },
     { id: 'computador', label: 'Computador' },
   ];
@@ -101,7 +101,7 @@ export function Agente({ agentId, tab, views, api, connected, isAdmin, isMobile,
         </div>
       )}
       {tab === 'rotinas' && <RoutinesTab botId={bot.id} bots={api.bots} api={api} connected={connected} onChat={onChat} />}
-      {tab === 'arquivos' && <AgentWorkspace botId={bot.id} api={api} connected={connected} canEdit worksElsewhere={worksElsewhere(bot)} />}
+      {tab === 'arquivos' && <AgentWorkspace botId={bot.id} api={api} connected={connected} canEdit worksElsewhere={worksElsewhere(bot, isAdmin)} />}
       {tab === 'versoes' && <AgentVersions botId={bot.id} api={api} connected={connected} isAdmin={isAdmin} />}
       {tab === 'computador' && <BotComputer bot={bot} state={state} />}
     </>
