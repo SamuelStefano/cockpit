@@ -21,6 +21,7 @@ const CHANGE = {
 
 // Past this the highlighter costs more than the colour is worth on a phone.
 const HIGHLIGHT_MAX_ROWS = 1500;
+const touch = 'pointer-coarse:min-h-11 pointer-coarse:min-w-11';
 
 interface PrDiffFileCardProps {
   file: DiffFileView['file'];
@@ -64,8 +65,8 @@ export const PrDiffFileCard = memo(function PrDiffFileCard({ file, rows, open, v
         <span className="shrink-0 font-mono text-[12px] tabular-nums">
           <span className="text-emerald-400">+{file.additions}</span> <span className="text-red-400">−{file.deletions}</span>
         </span>
-        <IconButton icon="copy" size="xs" label="Copiar caminho" className="hidden sm:inline-flex" onClick={() => { void navigator.clipboard?.writeText(file.path).then(() => toast('Caminho copiado')); }} />
-        <IconButton icon="external" size="xs" label="Abrir arquivo no GitHub" onClick={() => { const tab = window.open('about:blank', '_blank'); void githubFileUrl(prUrl, file.path).then((u) => { if (tab) { tab.opener = null; tab.location.href = u; } }); }} />
+        <IconButton icon="copy" size="xs" label="Copiar caminho" className={`${wrapPaths ? touch : 'hidden sm:inline-flex'}`} onClick={() => { void navigator.clipboard?.writeText(file.path).then(() => toast('Caminho copiado')); }} />
+        <IconButton icon="external" size="xs" label="Abrir arquivo no GitHub" className={wrapPaths ? touch : undefined} onClick={() => { const tab = window.open('about:blank', '_blank'); void githubFileUrl(prUrl, file.path).then((u) => { if (tab) { tab.opener = null; tab.location.href = u; } }); }} />
         <label className="flex shrink-0 cursor-pointer items-center gap-1.5 pr-1 text-[12px] text-neutral-500">
           <Checkbox checked={viewed} onChange={() => onViewed(file)} label={viewed ? 'Desmarcar como visto' : 'Marcar como visto'} />
           <span className="hidden sm:inline">Visto</span>
@@ -73,7 +74,7 @@ export const PrDiffFileCard = memo(function PrDiffFileCard({ file, rows, open, v
       </header>
       {open && (
         <>
-          {file.previousPath && <p className="border-b border-neutral-800/80 px-3 py-1.5 font-mono text-[12px] text-neutral-400 break-all">antes: {file.previousPath}</p>}
+          {file.previousPath && <p className={`border-b border-neutral-800/80 px-3 py-1.5 font-mono text-[12px] ${wrapPaths ? 'break-all text-neutral-400' : 'text-neutral-500'}`}>antes: {file.previousPath}</p>}
           {fileThreads.loose.length > 0 && (
             <div className="space-y-2 border-b border-neutral-800/80 p-3">
               {fileThreads.loose.map((t, i) => <PrThreadNote key={i} thread={t} />)}

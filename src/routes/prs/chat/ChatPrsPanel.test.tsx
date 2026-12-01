@@ -3,6 +3,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { PrSummary, SessionPrs } from '../../../../shared/prs';
 import { PrDiffFileCard } from '../PrDiffFileCard';
+import { MergeModal } from '../MergeModal';
+import { useMergeFlow } from '../useMergeFlow';
 import { prsDispatch, resetPrsBus, setPrsSender } from '../prs-bus';
 import { ChatPrsPanel } from './ChatPrsPanel';
 import { useChatPrs } from './useChatPrs';
@@ -155,5 +157,49 @@ describe('PrDiffFileCard paths', () => {
     const span = container.querySelector(`span[title="${file.path}"]`)!;
     expect(span.className).toContain('truncate');
     expect(span.getAttribute('dir')).toBe('rtl');
+  });
+});
+
+describe('PrDiffFileCard touch targets', () => {
+  const file = { path: 'src/a.tsx', additions: 1, deletions: 0, change: 'modified' as const };
+  const props = { file, rows: [], open: false, viewed: false, prUrl: 'https://github.com/a/b/pull/1', threads: [], wrap: false, onToggle: vi.fn(), onViewed: vi.fn() };
+
+  it('wrapPaths: copy and open-in-GitHub are visible on the phone with 44px targets', () => {
+    render(<PrDiffFileCard {...props} wrapPaths />);
+    for (const name of ['Copiar caminho', 'Abrir arquivo no GitHub']) {
+      const b = screen.getByLabelText(name);
+      expect(b.className).toContain('pointer-coarse:min-h-11');
+      expect(b.className).toContain('pointer-coarse:min-w-11');
+      expect(b.className).not.toContain('hidden');
+    }
+  });
+
+  it('the PR center keeps its copy button hidden on the phone', () => {
+    render(<PrDiffFileCard {...props} />);
+    expect(screen.getByLabelText('Copiar caminho').className).toContain('hidden sm:inline-flex');
+  });
+});
+
+describe('merge with typed confirmation', () => {
+  const risky = pr(7, { risk: 'unsafe', riskReasons: ['migration'] });
+  const sent = vi.fn();
+  function M() {
+    const flow = useMergeFlow(risky);
+    return <><button onClick={flow.start}>go</button><MergeModal pr={risky} flow={flow} /></>;
+  }
+  beforeEach(() => { sent.mockClear(); setPrsSender((m) => { sent(m); return true; }); });
+
+  it('Enter with the wrong text does not merge; Enter with web#7 does', async () => {
+    render(<M />);
+    fireEvent.click(screen.getByText('go'));
+    const input = screen.getByLabelText('Confirmação do merge');
+    fireEvent.change(input, { target: { value: 'web#8' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(sent).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: 'web#7' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await act(async () => {});
+    expect(sent).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(sent.mock.calls[0][0])).toContain('web#7');
   });
 });
