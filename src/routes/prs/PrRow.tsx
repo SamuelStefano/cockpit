@@ -13,7 +13,7 @@ export function PrRow({ pr, active, onSelect, hideRepo = false, tag, stateChip =
       className={`block min-h-12 w-full rounded-2xl border px-3 py-2.5 text-left transition ${
         active ? 'border-orange-500/40 bg-orange-500/6' : 'border-neutral-800 bg-neutral-900/60 hover:border-neutral-700'}`}
     >
-      <span className="block truncate text-[14px] font-medium text-neutral-100">{pr.title}</span>
+      <span className={`block text-[14px] font-medium text-neutral-100 ${stateChip ? 'line-clamp-2 break-words' : 'truncate'}`}>{pr.title}</span>
       <span className="mt-0.5 block truncate font-mono text-[12px] text-neutral-500">
         #{pr.number}{!hideRepo && ` · ${repoName(pr.repo)}`} · {pr.state === 'merged' ? `mergeada ${when}` : pr.state === 'closed' ? `fechada ${when}` : when}{tag && !stateChip && ` · ${tag}`}
       </span>
