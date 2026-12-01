@@ -123,6 +123,7 @@ export function ChatPrsPanel({ state: s, deps }: ChatPrsPanelProps) {
           >
             <div className="p-3">
               {!wide && (summary || received) && <p className="mb-3 text-[12px] text-neutral-400">{[summary, received].filter(Boolean).join(' · ')}</p>}
+              {!wide && repos > 0 && <Button variant="secondary" size="sm" icon="gitPullRequest" onClick={go(onAllPrs)} className={`mb-4 ${touch}`}>Todas as PRs</Button>}
               {list}
             </div>
           </div>
