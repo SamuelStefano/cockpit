@@ -59,7 +59,7 @@ describe('ChatPrsPanel states', () => {
 
   it('phone list screen is titled with the PR count and still goes back to the chat', () => {
     render(<Harness />);
-    frame({ prs: [pr(1), pr(2)] });
+    frame({ prs: [pr(1), pr(2)], createdUrls: [pr(1).url, pr(2).url] });
     open();
     const back = screen.getByText('PRs desta conversa (2)').closest('button')!;
     expect(back.getAttribute('aria-label')).toBe('Voltar à conversa');
