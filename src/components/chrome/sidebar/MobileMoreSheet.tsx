@@ -2,6 +2,7 @@ import { BottomSheet } from '../../primitives/Sheet';
 import { ProfileMenu } from '../../ProfileMenu';
 import type { ConnState } from '../../primitives';
 import type { Route } from '../../../useRoute';
+import { isLibraryRoute } from '../library/library-tabs';
 import { canOpen } from '../rail/rail-order';
 import type { NavRole } from '../nav-routes';
 import { SidebarItem } from './SidebarItem';
@@ -30,7 +31,7 @@ export function MobileMoreSheet({ role, route, pending, conn, account, onNavigat
           {canOpen(role, '/equipe') && (
             <SidebarItem icon="users" label="Equipe" expanded active={route === '/equipe'} onClick={go('/equipe')} count={pending} />
           )}
-          {canOpen(role, '/explorar') && <SidebarItem icon="compass" label="Explorar" expanded active={route === '/explorar'} onClick={go('/explorar')} />}
+          {canOpen(role, '/biblioteca') && <SidebarItem icon="book" label="Biblioteca" expanded active={isLibraryRoute(route)} onClick={go('/biblioteca')} />}
           <SidebarItem icon="search" label="Buscar" expanded onClick={() => { onClose(); onSearch(); }} />
           {canOpen(role, '/configuracoes') && <SidebarItem icon="sliders" label="Configurações" expanded active={route === '/configuracoes'} onClick={go('/configuracoes')} />}
           <div className="mt-2 border-t border-neutral-800 pt-2">

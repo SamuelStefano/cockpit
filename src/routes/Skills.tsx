@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Badge, Button, PageTitle, EmptyState, IconButton, SkeletonCards, Tabs } from '../components/primitives';
+import { Button, EmptyState, IconButton, SkeletonCards, Tabs } from '../components/primitives';
 import { useIsMobile } from '../app/useIsMobile';
 import { TopBarAction } from '../components/chrome/sidebar/TopBarSlot';
 import { useLoadStalled } from '../lib/useLoadStalled';
@@ -68,7 +68,7 @@ export function Skills(p: Props) {
   if (skillId) {
     return (
       <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-neutral-950">
-        <div className="scroll-thin flex-1 overflow-y-auto p-4 md:p-6">
+        <div className="scroll-thin flex-1 overflow-y-auto p-4 lg:p-7">
           {!connected ? <SkillsOffline /> : (
             <SkillPage skill={skills.find((s) => s.id === skillId)} doc={p.openSkill} skillId={skillId} bots={p.bots} loaded={loaded} onBack={() => p.onNavigate('')} onVersions={p.versions && (() => p.versions?.open(skillId))}
               onToggleAgent={p.onToggleAgent && ((sid, botId, on) => { const b = p.bots.find((x) => x.id === botId); if (b) p.onToggleAgent?.(botWithSkillToggled(b, skills, sid, on)); })} />
@@ -81,25 +81,24 @@ export function Skills(p: Props) {
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-neutral-950">
-      <header className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-5 max-lg:hidden md:px-6">
-        <PageTitle icon="sparkles" tone="violet">Skills</PageTitle>
-        <Badge tone="neutral">{skills.length}</Badge>
-        <p className="text-[13px] text-neutral-500">O que cada agente sabe fazer. Ligue por agente na página dele.</p>
-        {!phone && <div className="ml-auto"><SkillsSearch value={v.query} onChange={v.setQuery} inputRef={v.searchRef} /></div>}
-      </header>
       <TopBarAction>
         <IconButton icon="search" label="Filtrar skills" side="bottom" aria-pressed={showSearch} onClick={() => setSearchOpen((o) => !o)} className="pointer-coarse:h-11 pointer-coarse:w-11" />
       </TopBarAction>
-      {phone && showSearch && <div className="shrink-0 px-4 pt-1"><SkillsSearch value={v.query} onChange={v.setQuery} inputRef={v.searchRef} /></div>}
+      {phone && showSearch && <div className="shrink-0 px-4 pt-3"><SkillsSearch value={v.query} onChange={v.setQuery} inputRef={v.searchRef} /></div>}
       {!connected ? (
         <SkillsOffline />
       ) : (
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <Tabs items={tabs} active={v.tab} onChange={v.setTab} className="mt-2 overflow-x-auto px-4 lg:mt-3" compact
-            right={registry && <Button variant="ghost" size="sm" icon="rotate" loading={registryLoading} onClick={() => onRegistryGet(true)}
-              aria-label="Atualizar o registro" title="Atualizar o registro" className="max-sm:w-7 max-sm:gap-0 max-sm:px-0"><span className="max-sm:sr-only">Registro</span></Button>} />
-          <div className="scroll-thin flex-1 overflow-y-auto p-4">
-            <div className="mx-auto w-full max-w-240">
+          <Tabs items={tabs} active={v.tab} onChange={v.setTab} className="mt-2 overflow-x-auto px-4 lg:px-7" compact
+            right={(
+              <div className="flex items-center gap-2">
+                {!phone && <SkillsSearch value={v.query} onChange={v.setQuery} inputRef={v.searchRef} />}
+                {registry && <Button variant="ghost" size="sm" icon="rotate" loading={registryLoading} onClick={() => onRegistryGet(true)}
+                  aria-label="Atualizar o registro" title="Atualizar o registro" className="max-sm:w-8 max-sm:gap-0 max-sm:px-0"><span className="max-sm:sr-only">Registro</span></Button>}
+              </div>
+            )} />
+          <div className="scroll-thin flex-1 overflow-y-auto p-4 lg:p-7">
+            <div className="mx-auto w-full max-w-350">
               {v.tab === 'installed' ? (
                 !loaded ? (
                   stalled ? (

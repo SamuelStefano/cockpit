@@ -37,7 +37,7 @@ export function Connect() {
           Do celular ou de outro PC, basta logar na mesma conta: o relay roteia <span className="font-medium text-neutral-300">por-conta</span>, então só você alcança o seu agente.
         </StepCard>
       </div>
-      <div className="mt-4 rounded-xl border border-neutral-800 bg-neutral-950/60 p-4 text-[13px] leading-relaxed text-neutral-400">
+      <div className="mt-4 rounded-xl border border-neutral-800 bg-neutral-950/60 p-4 text-[14px] leading-relaxed text-neutral-400">
         <p className="font-medium text-neutral-200">O que o comando faz</p>
         <ul className="mt-2 list-disc space-y-1 pl-4">
           {COMMAND_DOES.map((t) => <li key={t}>{t}</li>)}

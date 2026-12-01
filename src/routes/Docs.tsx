@@ -4,7 +4,7 @@ import { SECTIONS } from './docs-data';
 import { DocSections } from './docs/sections';
 import { revealIn } from './docs/reveal';
 
-// Documentação do app, 100% client-side (conteúdo estático). Uma rota só, com
+// Documentação do app, 100% client-side (conteúdo estático): aba da Biblioteca, com
 // navegação por seções (scrollspy) à esquerda e cartões explicativos. Sem dados
 // do backend: é manual de uso, sempre disponível mesmo offline. O conteúdo vive
 // em ./docs/sections.tsx (texto) e ./docs-data.ts (dados); aqui fica só a casca
@@ -52,19 +52,15 @@ export function Docs() {
       {/* Nav lateral (scrollspy) — só desktop */}
       {/* Scrolls on its own: with 20+ sections the list ran past the viewport and
           the last entries could not be reached. */}
-      <aside ref={navRef} className="scroll-thin hidden w-60 shrink-0 overflow-y-auto border-r border-neutral-800/80 lg:block">
-        <div className="p-4">
-          <div className="mb-4 px-2">
-            <div className="font-mono text-[15px] font-semibold lowercase tracking-tight text-neutral-100">documentação</div>
-            <div className="mt-0.5 text-[12px] text-neutral-500">manual do Deck</div>
-          </div>
-          <nav className="space-y-0.5">
+      <aside ref={navRef} className="scroll-thin hidden w-64 shrink-0 overflow-y-auto border-r border-neutral-800/80 lg:block">
+        <div className="p-3">
+          <nav aria-label="Seções da documentação" className="space-y-0.5">
             {SECTIONS.map((s) => (
               <button
                 key={s.id}
                 data-sec={s.id}
                 onClick={() => jump(s.id)}
-                className={`flex w-full items-center gap-2.5 rounded-lg border px-2.5 py-2 text-left text-[13px] transition ${tokens.focusRing}
+                className={`flex min-h-9 w-full items-center gap-2.5 rounded-lg border px-2.5 py-2 text-left text-[14px] transition ${tokens.focusRing}
                   ${active === s.id ? 'border-orange-500/40 bg-orange-500/15 font-medium text-orange-300' : 'border-transparent text-neutral-500 hover:bg-neutral-900 hover:text-neutral-300'}`}
               >
                 <Icon name={s.icon} size={14} className="shrink-0" />
@@ -85,7 +81,7 @@ export function Docs() {
                 key={s.id}
                 data-sec={s.id}
                 onClick={() => jump(s.id)}
-                className={`flex shrink-0 h-9 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-[12px] transition
+                className={`flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-[13px] transition
                   ${active === s.id ? 'border-orange-500/40 bg-orange-500/15 text-orange-300' : 'border-neutral-800 text-neutral-500'}`}
               >
                 <Icon name={s.icon} size={12} /> {s.label}
@@ -94,7 +90,7 @@ export function Docs() {
           </div>
         </div>
 
-        <div className="mx-auto max-w-4xl px-5 py-8 sm:px-8 sm:py-10">
+        <div className="mx-auto max-w-4xl px-5 py-8 sm:px-8 sm:py-10 xl:max-w-5xl xl:px-12">
           <DocSections year={year} />
         </div>
       </div>

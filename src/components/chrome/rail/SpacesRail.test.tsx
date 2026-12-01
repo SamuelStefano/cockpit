@@ -70,8 +70,8 @@ describe('SpacesRail', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Equipe' }));
     expect(p.nav).toHaveBeenCalledWith('/equipe');
     expect(screen.getByLabelText('2 pendentes')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Explorar' }));
-    expect(p.nav).toHaveBeenCalledWith('/explorar');
+    fireEvent.click(screen.getByRole('button', { name: 'Biblioteca' }));
+    expect(p.nav).toHaveBeenCalledWith('/biblioteca');
     fireEvent.click(screen.getByRole('button', { name: /^Comandos/ }));
     expect(p.onPalette).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByRole('button', { name: 'Configurações' }));
@@ -87,7 +87,7 @@ describe('SpacesRail', () => {
 
   it('never shows a student a route they cannot open', () => {
     setup({ role: 'student' });
-    for (const name of ['Trabalho', 'Equipe', 'Explorar']) expect(screen.queryByRole('button', { name })).toBeNull();
+    for (const name of ['Trabalho', 'Equipe', 'Biblioteca']) expect(screen.queryByRole('button', { name })).toBeNull();
     expect(screen.getByRole('button', { name: 'Configurações' })).toBeTruthy();
     expect(screen.getByRole('button', { name: /^Comandos/ })).toBeTruthy();
   });

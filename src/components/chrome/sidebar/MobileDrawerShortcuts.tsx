@@ -19,7 +19,7 @@ export function drawerShortcuts(role: NavRole, views: BotView[]): Shortcut[] {
     canOpen(role, '/equipe') ? { label: 'Equipe', icon: 'users', to: '/equipe', count: pendingRequests(views) } : null,
     canOpen(role, '/agentes') ? { label: 'Agentes', icon: 'users', to: '/agentes' } : null,
     work ? { label: 'Trabalho', icon: 'grip', to: work } : null,
-    canOpen(role, '/explorar') ? { label: 'Explorar', icon: 'compass', to: '/explorar' } : null,
+    canOpen(role, '/biblioteca') ? { label: 'Biblioteca', icon: 'book', to: '/biblioteca' } : null,
   ];
   return all.filter((s): s is Shortcut => !!s);
 }

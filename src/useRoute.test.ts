@@ -13,10 +13,14 @@ describe('useRoute', () => {
     expect(result.current.route).toBe('/configuracoes/pessoas');
   });
 
-  it('abre /explorar', () => {
-    history.replaceState(null, '', '/explorar');
-    const { result } = renderHook(() => useRoute());
-    expect(result.current.route).toBe('/explorar');
+  it('opens the three Biblioteca routes', () => {
+    for (const p of ['/biblioteca', '/biblioteca/docs', '/biblioteca/mais'] as const) {
+      history.replaceState(null, '', p);
+      const { result, unmount } = renderHook(() => useRoute());
+      expect(result.current).toMatchObject({ route: p, skillId: '' });
+      expect(location.pathname).toBe(p);
+      unmount();
+    }
   });
 
   it('/painel e /uso redirecionam pra Configurações', () => {
@@ -82,12 +86,12 @@ describe('useRoute', () => {
   });
 
   it('nav pra rota atual é no-op (não duplica history)', () => {
-    history.replaceState(null, '', '/configuracoes/skills');
+    history.replaceState(null, '', '/biblioteca/docs');
     const { result } = renderHook(() => useRoute());
     const before = history.length;
-    act(() => result.current.nav('/configuracoes/skills'));
+    act(() => result.current.nav('/biblioteca/docs'));
     expect(history.length).toBe(before);
-    expect(result.current.route).toBe('/configuracoes/skills');
+    expect(result.current.route).toBe('/biblioteca/docs');
   });
 
   it('/c/<id> é a view de chat com o id extraído (decodificado)', () => {
@@ -145,8 +149,8 @@ describe('useRoute', () => {
       history.pushState(null, '', '/docs');
       window.dispatchEvent(new PopStateEvent('popstate'));
     });
-    expect(result.current.route).toBe('/configuracoes/docs');
-    expect(location.pathname).toBe('/configuracoes/docs');
+    expect(result.current.route).toBe('/biblioteca/docs');
+    expect(location.pathname).toBe('/biblioteca/docs');
   });
 
   it('parses /agentes/:id with its tab, and the bare list', () => {
@@ -194,31 +198,37 @@ describe('useRoute', () => {
     expect(result.current.agentId).toBe('loja');
   });
 
-  it('/configuracoes/skills/<id> opens the skill page', () => {
-    history.replaceState(null, '', '/configuracoes/skills/deck-ops');
+  it('/biblioteca/skills/<id> opens the skill page on the Skills tab', () => {
+    history.replaceState(null, '', '/biblioteca/skills/deck-ops');
     const { result } = renderHook(() => useRoute());
-    expect(result.current.route).toBe('/configuracoes/skills');
+    expect(result.current.route).toBe('/biblioteca');
     expect(result.current.skillId).toBe('deck-ops');
     act(() => result.current.navSkill(''));
-    expect(location.pathname).toBe('/configuracoes/skills');
+    expect(location.pathname).toBe('/biblioteca');
     expect(result.current.skillId).toBe('');
     act(() => result.current.navSkill('a b'));
-    expect(location.pathname).toBe('/configuracoes/skills/a%20b');
+    expect(location.pathname).toBe('/biblioteca/skills/a%20b');
     expect(result.current.skillId).toBe('a b');
   });
 
-  it('old /skills and /skills/<id> redirect into Configurações without a new history entry', () => {
+  it('every old Skills, Docs and Explorar URL redirects without a new history entry, keeping query and hash', () => {
     const before = history.length;
-    history.replaceState(null, '', '/skills');
-    const a = renderHook(() => useRoute());
-    expect(a.result.current).toMatchObject({ route: '/configuracoes/skills', skillId: '' });
-    expect(location.pathname).toBe('/configuracoes/skills');
-    a.unmount();
-    history.replaceState(null, '', '/skills/deck-ops?x=1#h');
-    const b = renderHook(() => useRoute());
-    expect(b.result.current).toMatchObject({ route: '/configuracoes/skills', skillId: 'deck-ops' });
-    expect(location.pathname + location.search + location.hash).toBe('/configuracoes/skills/deck-ops?x=1#h');
-    b.unmount();
+    for (const [from, to, skillId] of [
+      ['/skills', '/biblioteca', ''],
+      ['/skills/', '/biblioteca', ''],
+      ['/skills/deck-ops?x=1#h', '/biblioteca/skills/deck-ops?x=1#h', 'deck-ops'],
+      ['/configuracoes/skills', '/biblioteca', ''],
+      ['/configuracoes/skills/deck-ops?x=1#h', '/biblioteca/skills/deck-ops?x=1#h', 'deck-ops'],
+      ['/docs?q=1#fila', '/biblioteca/docs?q=1#fila', ''],
+      ['/configuracoes/docs#fila', '/biblioteca/docs#fila', ''],
+      ['/explorar?x=1#h', '/biblioteca/mais?x=1#h', ''],
+    ] as const) {
+      history.replaceState(null, '', from);
+      const { result, unmount } = renderHook(() => useRoute());
+      expect(result.current.skillId).toBe(skillId);
+      expect(location.pathname + location.search + location.hash).toBe(to);
+      unmount();
+    }
     expect(history.length).toBe(before);
   });
 
@@ -237,27 +247,29 @@ describe('useRoute', () => {
     }
   });
 
-  it('old /docs redirects to Configurações Docs', () => {
-    history.replaceState(null, '', '/docs');
-    const { result } = renderHook(() => useRoute());
-    expect(result.current.route).toBe('/configuracoes/docs');
-    expect(location.pathname).toBe('/configuracoes/docs');
-  });
-
-  it('skillPath builds the new deep link', () => {
-    expect(skillPath('x')).toBe('/configuracoes/skills/x');
-    expect(skillPath('')).toBe('/configuracoes/skills');
+  it('skillPath builds the deep link', () => {
+    expect(skillPath('x')).toBe('/biblioteca/skills/x');
+    expect(skillPath('')).toBe('/biblioteca');
   });
 });
 
 describe('legacyRedirect', () => {
   it('maps the moved screens and leaves the rest alone', () => {
-    expect(legacyRedirect('/skills', '', '')).toBe('/configuracoes/skills');
-    expect(legacyRedirect('/skills/a', '', '')).toBe('/configuracoes/skills/a');
+    expect(legacyRedirect('/skills', '', '')).toBe('/biblioteca');
+    expect(legacyRedirect('/skills/a', '', '')).toBe('/biblioteca/skills/a');
+    expect(legacyRedirect('/configuracoes/skills/a', '#h', '?q=1')).toBe('/biblioteca/skills/a?q=1#h');
     expect(legacyRedirect('/skillsfoo', '', '')).toBeNull();
+    expect(legacyRedirect('/configuracoes/skillsfoo', '', '')).toBeNull();
+    expect(legacyRedirect('/docsfoo', '', '')).toBeNull();
+    expect(legacyRedirect('/configuracoes/docsfoo', '', '')).toBeNull();
+    expect(legacyRedirect('/explorarfoo', '', '')).toBeNull();
+    expect(legacyRedirect('/explorar', '#x', '?a=1')).toBe('/biblioteca/mais?a=1#x');
+    expect(legacyRedirect('/biblioteca/skills', '', '')).toBe('/biblioteca');
     expect(legacyRedirect('/conexoes/github', '', '?installation_id=1')).toBe('/configuracoes/conexoes?installation_id=1');
-    expect(legacyRedirect('/docs', '#x', '')).toBe('/configuracoes/docs#x');
-    expect(legacyRedirect('/configuracoes/skills', '', '')).toBeNull();
+    expect(legacyRedirect('/docs', '#x', '')).toBe('/biblioteca/docs#x');
+    expect(legacyRedirect('/configuracoes/docs', '', '')).toBe('/biblioteca/docs');
+    expect(legacyRedirect('/biblioteca', '', '')).toBeNull();
+    expect(legacyRedirect('/biblioteca/skills/a', '', '')).toBeNull();
   });
 
   it('opens the Store as the reserved agent id under /agentes', () => {

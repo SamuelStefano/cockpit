@@ -8,18 +8,18 @@ afterEach(cleanup);
 const base = { route: '/agentes' as const, pending: 2, conn: 'connected' as const, account: {}, onNavigate: vi.fn(), onSearch: vi.fn(), onClose: vi.fn() };
 
 describe('MobileMoreSheet', () => {
-  it('lists Equipe with its count, Explorar, Buscar and Configurações for an admin', () => {
+  it('lists Equipe with its count, Biblioteca, Buscar and Configurações for an admin', () => {
     render(<MobileMoreSheet {...base} role="admin" />);
     expect(screen.getByRole('button', { name: 'Equipe' })).toBeTruthy();
     expect(screen.getByTitle('2 esperando você')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Explorar' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Biblioteca' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Buscar' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Configurações' })).toBeTruthy();
   });
   it('hides what a student cannot open', () => {
     render(<MobileMoreSheet {...base} role="student" />);
     expect(screen.queryByRole('button', { name: 'Equipe' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Explorar' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Biblioteca' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Configurações' })).toBeTruthy();
   });
   it('navigates and closes', () => {
