@@ -22,7 +22,7 @@ const PLAIN: Record<DiffRow['t'], string> = { add: 'text-emerald-200', del: 'tex
 const num = 'w-11 shrink-0 select-none px-1.5 text-right tabular-nums';
 
 const PIN_BG: Record<DiffRow['t'], string> = { add: 'bg-[#081913]', del: 'bg-[#1e0d0d]', ctx: 'bg-[#070707]', hunk: 'bg-[#081319]' };
-const pin = (on: boolean, t: DiffRow['t'], col: 0 | 1) => (on ? `sticky z-1 ${col ? 'left-11' : 'left-0'} ${PIN_BG[t]}` : '');
+const pin = (on: boolean, t: DiffRow['t'], col: 0 | 1) => (on ? `sticky z-1 ${col ? 'left-0 sm:left-11' : 'left-0 max-sm:hidden'} ${PIN_BG[t]}` : '');
 
 const MARK: Partial<Record<DiffRow['t'], string>> = { add: 'rounded-[3px] bg-emerald-400/30', del: 'rounded-[3px] bg-red-400/30' };
 
@@ -56,7 +56,7 @@ export const PrDiffRows = memo(function PrDiffRows({ rows, tokens, wrap, threads
               ) : (
                 <div className={`flex ${ROW[r.t]}`}>
                   <span className={`${num} ${GUTTER[r.t]} ${pin(sticky, r.t, 0)}`}>{r.oldLn || ''}</span>
-                  <span className={`${num} ${GUTTER[r.t]} ${pin(sticky, r.t, 1)}`}>{r.newLn || ''}</span>
+                  <span className={`${num} ${GUTTER[r.t]} ${pin(sticky, r.t, 1)}`}>{sticky ? <><span className="sm:hidden">{r.newLn || r.oldLn || ''}</span><span className="max-sm:hidden">{r.newLn || ''}</span></> : r.newLn || ''}</span>
                   <span aria-hidden className={`w-5 shrink-0 select-none text-center ${r.t === 'add' ? 'text-emerald-400' : 'text-red-400'}`}>{SIGN[r.t]}</span>
                   <span className={`min-w-0 flex-1 pr-4 ${wrap ? 'whitespace-pre-wrap break-all' : 'whitespace-pre'}`}><Code row={r} tokens={tokens?.[i]} range={marks.get(i)} /></span>
                 </div>

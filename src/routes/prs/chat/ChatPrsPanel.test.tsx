@@ -65,6 +65,14 @@ describe('ChatPrsPanel states', () => {
     expect(back.getAttribute('aria-label')).toBe('Voltar à conversa');
   });
 
+  it('citada is a neutral chip, not part of the meta line', () => {
+    render(<Harness />);
+    frame({ prs: [pr(1, { state: 'merged', mergedAt: '2026-01-02T00:00:00Z' })], mentionedUrls: [pr(1).url] });
+    open();
+    const chip = screen.getByText('citada');
+    expect(chip.className).toContain('rounded-full');
+  });
+
   it('partial list warns, offers retry and shows no time text', () => {
     render(<Harness />);
     frame({ prs: [pr(1)], error: 'x' });
@@ -204,6 +212,13 @@ describe('PrDiffFileCard paths', () => {
     expect(line.children[1].className).toContain('shrink-0');
     expect(container.innerHTML).not.toContain('break-all');
     expect(container.innerHTML).not.toContain('<wbr');
+  });
+
+  it('wrapPaths code uses one pinned line-number column on the phone', () => {
+    const rows = [{ t: 'add', oldLn: 0, newLn: 3, text: 'x' }, { t: 'del', oldLn: 4, newLn: 0, text: 'y' }] as never;
+    const { container } = render(<PrDiffFileCard {...props} open rows={rows} wrapPaths />);
+    expect(container.innerHTML).toContain('max-sm:hidden');
+    expect(container.textContent).toContain('4');
   });
 
   it('default keeps the truncated rtl path', () => {

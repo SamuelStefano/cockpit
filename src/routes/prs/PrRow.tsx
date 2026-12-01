@@ -15,10 +15,11 @@ export function PrRow({ pr, active, onSelect, hideRepo = false, tag, stateChip =
     >
       <span className="block truncate text-[14px] font-medium text-neutral-100">{pr.title}</span>
       <span className="mt-0.5 block truncate font-mono text-[12px] text-neutral-500">
-        #{pr.number}{!hideRepo && ` · ${repoName(pr.repo)}`} · {pr.state === 'merged' ? `mergeada ${when}` : pr.state === 'closed' ? `fechada ${when}` : when}{tag && ` · ${tag}`}
+        #{pr.number}{!hideRepo && ` · ${repoName(pr.repo)}`} · {pr.state === 'merged' ? `mergeada ${when}` : pr.state === 'closed' ? `fechada ${when}` : when}{tag && !stateChip && ` · ${tag}`}
       </span>
       <span className="mt-1.5 flex flex-wrap items-center gap-1">
         {stateChip && pr.state === 'merged' && <Badge tone="purple">Mergeada</Badge>}
+        {stateChip && tag && <Badge>{tag}</Badge>}
         <PrBadges pr={pr} />
         <span className="ml-auto font-mono text-[12px]">
           <span className="text-green-400">+{pr.additions}</span> <span className="text-red-400">−{pr.deletions}</span>
