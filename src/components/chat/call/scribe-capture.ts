@@ -1,6 +1,6 @@
 import { requestSttToken } from '../../../cockpit/tts-bus';
 import { ScribeTranscript, toPcm16 } from './scribe-transcript';
-import { normalizeDictation, punctuateDictation } from '../speech-normalize';
+import { normalizeDictation } from '../speech-normalize';
 import type { Heard } from './useCallRecognizer';
 
 const SCRIBE_URL = 'wss://api.elevenlabs.io/v1/speech-to-text/realtime';
@@ -72,7 +72,7 @@ export function startScribe({ onHeard, onFatal, onUnavailable }: Handlers): Scri
   let heard = false;
 
   const report = (text: string, isFinal: boolean) => {
-    const clean = punctuateDictation(normalizeDictation(text), isFinal);
+    const clean = normalizeDictation(text);
     if (!clean) return;
     heard = true;
     onHeard({ text: clean, isFinal, confidence: 0 });

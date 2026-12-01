@@ -230,10 +230,10 @@ export function useSpeechInput(value: string, setValue: (v: string) => void, foc
     setListening(true);
     let heard = '';
     scribeRef.current = startScribe({
-      onHeard: ({ text }) => {
+      onHeard: ({ text, isFinal }) => {
         if (!wantRef.current) return;
         heard = text;
-        setValueRef.current(joinTranscript(baseRef.current, text));
+        setValueRef.current(joinTranscript(baseRef.current, punctuateDictation(text, isFinal)));
       },
       onFatal: (message) => {
         scribeRef.current = null;
