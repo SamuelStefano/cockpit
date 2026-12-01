@@ -21,6 +21,7 @@ const CHANGE = {
 
 // Past this the highlighter costs more than the colour is worth on a phone.
 const HIGHLIGHT_MAX_ROWS = 1500;
+const touch = 'pointer-coarse:min-h-11 pointer-coarse:min-w-11';
 
 interface PrDiffFileCardProps {
   file: DiffFileView['file'];
@@ -30,11 +31,12 @@ interface PrDiffFileCardProps {
   prUrl: string;
   threads: PrReviewThread[];
   wrap: boolean;
+  wrapPaths?: boolean;
   onToggle: (path: string, open: boolean) => void;
   onViewed: (file: DiffFileView['file']) => void;
 }
 
-export const PrDiffFileCard = memo(function PrDiffFileCard({ file, rows, open, viewed, prUrl, threads, wrap, onToggle, onViewed }: PrDiffFileCardProps) {
+export const PrDiffFileCard = memo(function PrDiffFileCard({ file, rows, open, viewed, prUrl, threads, wrap, wrapPaths = false, onToggle, onViewed }: PrDiffFileCardProps) {
   const { dir, name } = splitPath(file.path);
   const code = useMemo(() => (open && rows.length <= HIGHLIGHT_MAX_ROWS ? rows.map((r) => (r.t === 'hunk' ? '' : r.text)).join('\n') : ''), [open, rows]);
   const shiki = useShikiTokens(code, langOf(file.path));
@@ -45,39 +47,48 @@ export const PrDiffFileCard = memo(function PrDiffFileCard({ file, rows, open, v
 
   return (
     <section id={fileAnchor(file.path)} className="scroll-mt-14 overflow-clip rounded-xl border border-neutral-800 bg-neutral-950 [content-visibility:auto] [contain-intrinsic-size:auto_3rem]">
-      <header className={`sticky top-0 z-10 flex items-center gap-2 bg-neutral-900/95 px-2 py-1.5 backdrop-blur-sm ${open ? 'border-b border-neutral-800' : ''}`}>
+      <header className={`sticky top-0 z-10 bg-neutral-900/95 px-2 py-1.5 backdrop-blur-sm ${wrapPaths ? 'flex flex-col gap-0.5' : 'flex items-center gap-2'} ${open ? 'border-b border-neutral-800' : ''}`}>
         <button
-          type="button" onClick={() => onToggle(file.path, !open)} aria-expanded={open}
+          type="button" onClick={() => onToggle(file.path, !open)} aria-expanded={open} title={wrapPaths ? file.path : undefined} aria-label={wrapPaths ? file.path : undefined}
           className={`flex min-w-0 flex-1 items-center gap-1.5 rounded-md py-1 text-left ${tokens.focusRing}`}
         >
           <Icon name={open ? 'chevronDown' : 'chevronRight'} size={14} className="shrink-0 text-neutral-500" />
-          <span className={`min-w-0 truncate font-mono text-[12px] ${viewed ? 'text-neutral-500' : 'text-neutral-200'}`} title={file.path} dir="rtl">
-            <bdi><span className="text-neutral-500">{dir}</span>{name}</bdi>
-          </span>
+          {wrapPaths
+            ? <span className="min-w-0 flex-1 font-mono text-[12px] leading-snug text-neutral-400">
+              {dir.split(/(?<=\/)/).map((seg, i) => <span key={i}>{seg}<wbr /></span>)}
+              <span className={`[overflow-wrap:anywhere] ${viewed ? 'text-neutral-400' : 'text-neutral-100'}`}>{name}</span>
+            </span>
+            : <span className={`min-w-0 truncate font-mono text-[12px] ${viewed ? 'text-neutral-500' : 'text-neutral-200'}`} title={file.path} dir="rtl">
+              <bdi><span className="text-neutral-500">{dir}</span>{name}</bdi>
+            </span>}
           {change && <Badge tone={change.tone}>{change.label}</Badge>}
           {isGenerated(file.path) && <Badge>Gerado</Badge>}
           {noteCount > 0 && <Badge tone="orange">{noteCount} {noteCount === 1 ? 'comentário' : 'comentários'}</Badge>}
         </button>
-        <span className="shrink-0 font-mono text-[12px] tabular-nums">
-          <span className="text-emerald-400">+{file.additions}</span> <span className="text-red-400">−{file.deletions}</span>
+        <span className={wrapPaths ? 'flex items-center justify-between gap-2 pl-5' : 'contents'}>
+          <span className="shrink-0 font-mono text-[12px] tabular-nums">
+            <span className="text-emerald-400">+{file.additions}</span> <span className="text-red-400">−{file.deletions}</span>
+          </span>
+          <span className={wrapPaths ? 'flex shrink-0 items-center gap-1' : 'contents'}>
+            <IconButton icon="copy" size="xs" label="Copiar caminho" className={`${wrapPaths ? touch : 'hidden sm:inline-flex'}`} onClick={() => { void navigator.clipboard?.writeText(file.path).then(() => toast('Caminho copiado')); }} />
+            <IconButton icon="external" size="xs" label="Abrir arquivo no GitHub" className={wrapPaths ? touch : undefined} onClick={() => { const tab = window.open('about:blank', '_blank'); void githubFileUrl(prUrl, file.path).then((u) => { if (tab) { tab.opener = null; tab.location.href = u; } }); }} />
+            <label className={`flex shrink-0 cursor-pointer items-center gap-1.5 pr-1 text-[12px] text-neutral-500 ${wrapPaths ? `${touch} justify-center` : ''}`}>
+              <Checkbox checked={viewed} onChange={() => onViewed(file)} label={viewed ? 'Desmarcar como visto' : 'Marcar como visto'} />
+              <span className="hidden sm:inline">Visto</span>
+            </label>
+          </span>
         </span>
-        <IconButton icon="copy" size="xs" label="Copiar caminho" className="hidden sm:inline-flex" onClick={() => { void navigator.clipboard?.writeText(file.path).then(() => toast('Caminho copiado')); }} />
-        <IconButton icon="external" size="xs" label="Abrir arquivo no GitHub" onClick={() => { const tab = window.open('about:blank', '_blank'); void githubFileUrl(prUrl, file.path).then((u) => { if (tab) { tab.opener = null; tab.location.href = u; } }); }} />
-        <label className="flex shrink-0 cursor-pointer items-center gap-1.5 pr-1 text-[12px] text-neutral-500">
-          <Checkbox checked={viewed} onChange={() => onViewed(file)} label={viewed ? 'Desmarcar como visto' : 'Marcar como visto'} />
-          <span className="hidden sm:inline">Visto</span>
-        </label>
       </header>
       {open && (
         <>
-          {file.previousPath && <p className="border-b border-neutral-800/80 px-3 py-1.5 font-mono text-[12px] text-neutral-500">antes: {file.previousPath}</p>}
+          {file.previousPath && <p className={`border-b border-neutral-800/80 px-3 py-1.5 font-mono text-[12px] ${wrapPaths ? 'break-all text-neutral-400' : 'text-neutral-500'}`}>antes: {file.previousPath}</p>}
           {fileThreads.loose.length > 0 && (
             <div className="space-y-2 border-b border-neutral-800/80 p-3">
               {fileThreads.loose.map((t, i) => <PrThreadNote key={i} thread={t} />)}
             </div>
           )}
           {rows.length > 0
-            ? <PrDiffRows rows={rows} tokens={code ? shiki : null} wrap={wrap} threads={fileThreads} marks={marks} />
+            ? <PrDiffRows rows={rows} tokens={code ? shiki : null} wrap={wrap} threads={fileThreads} marks={marks} sticky={wrapPaths} />
             : <p className="px-3 py-3 text-[13px] text-neutral-500">{file.patch === undefined ? 'Sem diff de texto: arquivo binário, grande demais ou só renomeado.' : 'Nada mudou no conteúdo.'}</p>}
           {file.patchTruncated && <p className="border-t border-neutral-800/80 px-3 py-2 text-[12px] text-yellow-400">Diff cortado: arquivo grande demais. O resto está no GitHub.</p>}
         </>

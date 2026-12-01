@@ -1,6 +1,7 @@
+import type { ReactNode } from 'react';
 import { tokens } from './tokens';
 
-export interface SegmentedItem<T extends string> { id: T; label: string }
+export interface SegmentedItem<T extends string> { id: T; label: ReactNode }
 
 interface SegmentedProps<T extends string> {
   items: SegmentedItem<T>[];

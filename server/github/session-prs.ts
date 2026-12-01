@@ -76,9 +76,15 @@ async function batch(query: string, vars: Record<string, string>): Promise<{ dat
   }
 }
 
-async function hydrate(urls: string[]): Promise<{ prs: PrSummary[]; error?: string }> {
-  const sessions = peekPrSessions(CONFIG.projectsDir);
-  const byUrl = new Map<string, PrSummary>();
+const REPO_TIMEOUT_MS = 8_000;
+const REPO_CONCURRENCY = 4;
+
+export interface HydrateOptions { repoTimeoutMs?: number; concurrency?: number }
+export interface HydrateProgress { prs: PrSummary[]; error?: string; loadingRepos: string[] }
+
+const repoOf = (url: string): string => PR_URL_RE.exec(url)?.[1] ?? url;
+
+async function fetchRepoChunks(urls: string[], sessions: ReadonlyMap<string, string>, into: Map<string, PrSummary>): Promise<string | undefined> {
   let error: string | undefined;
   for (let i = 0; i < urls.length; i += CHUNK) {
     const chunk = urls.slice(i, i + CHUNK);
@@ -90,10 +96,51 @@ async function hydrate(urls: string[]): Promise<{ prs: PrSummary[]; error?: stri
     if (raw.error) error = raw.error;
     chunk.forEach((u, j) => {
       const pr = prFromNode(raw.data?.[`p${j}`], sessions);
-      if (pr) byUrl.set(u, pr);
+      if (pr) into.set(u, pr);
     });
   }
-  return { prs: urls.map((u) => byUrl.get(u)).filter((p): p is PrSummary => !!p), error };
+  return error;
+}
+
+// Repos run in parallel (capped: the box has little RAM). A repo that outlives its
+// timeout stops blocking the answer but keeps running: its PRs arrive through `onPart`
+// and `settled` resolves once every straggler is done.
+async function hydrate(urls: string[], onPart?: (p: HydrateProgress) => void, opts: HydrateOptions = {}): Promise<{ prs: PrSummary[]; error?: string; settled: Promise<{ prs: PrSummary[]; error?: string }> }> {
+  const timeoutMs = opts.repoTimeoutMs ?? REPO_TIMEOUT_MS;
+  const sessions = peekPrSessions(CONFIG.projectsDir);
+  const byUrl = new Map<string, PrSummary>();
+  const byRepo = new Map<string, string[]>();
+  for (const u of urls) { const r = repoOf(u); byRepo.set(r, [...(byRepo.get(r) ?? []), u]); }
+  const loading = new Set(byRepo.keys());
+  const errors = new Map<string, string>();
+  const ordered = () => urls.map((u) => byUrl.get(u)).filter((p): p is PrSummary => !!p);
+  const firstError = () => [...errors.values()][0];
+  const emit = () => { if (byUrl.size) onPart?.({ prs: ordered(), error: firstError(), loadingRepos: [...loading] }); };
+  const stragglers: Promise<void>[] = [];
+
+  const runRepo = async (repo: string): Promise<void> => {
+    const job = fetchRepoChunks(byRepo.get(repo) ?? [], sessions, byUrl).then((err) => {
+      loading.delete(repo);
+      if (err) errors.set(repo, err); else errors.delete(repo);
+      emit();
+    }, (e) => { loading.delete(repo); errors.set(repo, ghError(e)); });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<'late'>((res) => { timer = setTimeout(() => res('late'), timeoutMs); });
+    const outcome = await Promise.race([job.then(() => 'done' as const), late]);
+    clearTimeout(timer);
+    if (outcome === 'late') {
+      errors.set(repo, `${repo}: o GitHub demorou demais`);
+      stragglers.push(job);
+    }
+  };
+
+  const queue = [...byRepo.keys()];
+  const worker = async () => { for (let r = queue.shift(); r !== undefined; r = queue.shift()) await runRepo(r); };
+  await Promise.all(Array.from({ length: Math.min(opts.concurrency ?? REPO_CONCURRENCY, queue.length) }, worker));
+  const prs = ordered();
+  const error = firstError();
+  const settled = Promise.all(stragglers).then(() => ({ prs: ordered(), error: firstError() }));
+  return { prs, error, settled };
 }
 
 // A merge changes what every hydrated list should say; the next ask re-reads GitHub.
@@ -106,7 +153,7 @@ function remember<V>(map: Map<string, V>, key: string, value: V): void {
   if (map.size > CACHE_MAX) map.delete(map.keys().next().value as string);
 }
 
-export async function getSessionPrs(sessionId: string, wantPrs: boolean): Promise<SessionPrs> {
+export async function getSessionPrs(sessionId: string, wantPrs: boolean, onPart?: (s: SessionPrs) => void, opts?: HydrateOptions): Promise<SessionPrs> {
   const path = sessionPath(sessionId);
   if (!path) return { sessionId, createdUrls: [], mentionedUrls: [], error: 'sessão inválida' };
   const { createdUrls, mentionedUrls } = await readLists(sessionId, path);
@@ -116,8 +163,12 @@ export async function getSessionPrs(sessionId: string, wantPrs: boolean): Promis
   const key = urls.join('\n');
   const hit = hydrated.get(sessionId);
   if (hit && hit.key === key && Date.now() - hit.at < HYDRATE_TTL_MS) return { ...out, prs: hit.prs };
-  const { prs, error } = await hydrate(urls);
+  const { prs, error, settled } = await hydrate(urls, onPart && ((p) => onPart({ ...out, prs: p.prs, error: p.error, loadingRepos: p.loadingRepos })), opts);
+  void settled.then((all) => {
+    if (all.error) return;
+    remember(hydrated, sessionId, { at: Date.now(), key, prs: all.prs });
+    if (all.prs.length !== prs.length) onPart?.({ ...out, prs: all.prs });
+  });
   if (!prs.length && error) return { ...out, error };
-  if (!error) remember(hydrated, sessionId, { at: Date.now(), key, prs });
   return { ...out, prs, error };
 }

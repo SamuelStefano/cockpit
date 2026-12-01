@@ -1,4 +1,5 @@
 import type { ClientMsg, ServerMsg } from '../../../shared/protocol';
+import { loadStoredSession, loadStoredSnapshot, saveStoredSession, saveStoredSnapshot } from './prs-store';
 import type { PrDetail, PrDiff, PrsSnapshot, SessionPrs } from '../../../shared/prs';
 
 // Bridge between the /prs page and the socket owned by useCockpit — same shape as
@@ -8,7 +9,9 @@ export interface DetailEntry { detail: PrDetail | null; loading: boolean; error?
 export interface DiffEntry { diff: PrDiff | null; loading: boolean; error?: string }
 // `hydrating`: the full list was asked and has not answered; the count-only ask
 // answering first must not make the panel look done.
-export interface SessionEntry { session: SessionPrs | null; hydrating: boolean }
+// `receivedAt`: when this client got the last COMPLETE list (the server does not stamp it).
+// `partial`: the shown list came with an error. `stale`: a refresh failed over a complete list.
+export interface SessionEntry { session: SessionPrs | null; hydrating: boolean; receivedAt?: number; partial?: boolean; stale?: boolean }
 export interface MergeResult { ok: boolean; message?: string }
 
 // `refused`: the box answered the PR frames with a generic error (an agent older than the
@@ -17,6 +20,8 @@ export type PrsUnavailable = 'refused' | 'timeout';
 
 export interface PrsState {
   snapshot: PrsSnapshot | null;
+  // When this client got the shown snapshot; a painted-from-storage one keeps its old time.
+  snapshotAt?: number;
   loading: boolean;
   unavailable: PrsUnavailable | null;
   details: Record<string, DetailEntry>;
@@ -96,6 +101,10 @@ export const getPrsState = (): PrsState => state;
 export function requestPrs(force = false): boolean {
   if (state.unavailable === 'refused' && !force) return false;
   if (!sender?.({ t: 'prs-get', force })) return false;
+  if (!state.snapshot) {
+    const stored = loadStoredSnapshot();
+    if (stored) set({ snapshot: stored.snapshot, snapshotAt: stored.receivedAt });
+  }
   startListTimer();
   set({ loading: true, unavailable: null });
   return true;
@@ -154,14 +163,30 @@ const EMPTY_SESSION = (sessionId: string, error: string): SessionPrs => ({ sessi
 export function requestSessionPrs(sessionId: string, hydrate: boolean): boolean {
   if (state.unavailable === 'refused') return false;
   if (!sender?.({ t: 'prs-session-get', sessionId, hydrate })) return false;
+  const prior = state.sessions[sessionId];
+  if (!prior?.session?.prs) {
+    const stored = loadStoredSession(sessionId);
+    if (stored) set({ sessions: { ...state.sessions, [sessionId]: { ...prior, session: stored.session, hydrating: false, receivedAt: stored.receivedAt } } });
+  }
   if (!hydrate) return true;
   settleSession(sessionId, { hydrating: true });
+  armSessionTimer(sessionId);
+  return true;
+}
+
+function armSessionTimer(sessionId: string): void {
+  const prevTimer = sessionTimers.get(sessionId);
+  if (prevTimer) clearTimeout(prevTimer);
   // A dropped frame or a box on an older agent never answers: stop the skeleton.
   sessionTimers.set(sessionId, setTimeout(() => {
-    const prev = state.sessions[sessionId]?.session;
-    settleSession(sessionId, { hydrating: false, session: prev ? { ...prev, error: 'O servidor não respondeu.' } : EMPTY_SESSION(sessionId, 'O servidor não respondeu.') });
+    const prevEntry = state.sessions[sessionId];
+    const prev = prevEntry?.session;
+    settleSession(sessionId, {
+      hydrating: false,
+      session: prev ? { ...prev, error: 'O servidor não respondeu.' } : EMPTY_SESSION(sessionId, 'O servidor não respondeu.'),
+      stale: !!prev?.prs && !prevEntry?.partial,
+    });
   }, SESSION_TIMEOUT_MS));
-  return true;
 }
 
 export function mergePr(url: string, confirm?: string): Promise<MergeResult> {
@@ -199,7 +224,10 @@ function markMergedInSessions(url: string): void {
 export function prsDispatch(msg: ServerMsg): void {
   if (msg.t === 'prs') {
     if (msg.pending === true) startListTimer(); else clearListTimer();
-    set({ snapshot: msg.snapshot, loading: msg.pending === true, unavailable: null });
+    const settled = msg.pending !== true;
+    const at = settled ? Date.now() : state.snapshotAt;
+    if (settled && !msg.snapshot.error) saveStoredSnapshot(msg.snapshot, at ?? Date.now());
+    set({ snapshot: msg.snapshot, snapshotAt: at, loading: !settled, unavailable: null });
     return;
   }
   if (msg.t === 'prs-diff') {
@@ -211,10 +239,28 @@ export function prsDispatch(msg: ServerMsg): void {
     const id = msg.session.sessionId;
     const prev = state.sessions[id];
     const full = !!msg.session.prs || !!msg.session.error;
-    // A count-only answer must not wipe the hydrated list the panel is showing.
-    const session = msg.session.prs || !prev?.session?.prs ? msg.session : { ...msg.session, prs: prev.session.prs };
-    if (full || !prev?.hydrating) settleSession(id, { session, hydrating: false });
-    else set({ sessions: { ...state.sessions, [id]: { session, hydrating: true } } });
+    const list = msg.session.prs ?? prev?.session?.prs;
+    // A count-only or error-only answer must not wipe the hydrated list the panel is showing.
+    const session: SessionPrs = msg.session.prs || !list
+      ? msg.session
+      : msg.session.error
+        ? { ...prev!.session!, error: msg.session.error }
+        : { ...msg.session, prs: list };
+    const flags: Partial<SessionEntry> = {};
+    if (msg.session.loadingRepos?.length && msg.session.prs) {
+      armSessionTimer(id);
+      // Repos still loading keep the PRs the last list had, so the panel never shrinks and regrows.
+      const loadingRepos = new Set(msg.session.loadingRepos);
+      const held = (prev?.session?.prs ?? []).filter((p) => loadingRepos.has(p.repo) && !msg.session.prs?.some((n) => n.url === p.url));
+      set({ sessions: { ...state.sessions, [id]: { ...prev, session: { ...msg.session, prs: [...msg.session.prs, ...held] }, hydrating: true } } });
+      return;
+    }
+    if (msg.session.prs && !msg.session.error) Object.assign(flags, { receivedAt: Date.now(), partial: false, stale: false });
+    else if (msg.session.prs) Object.assign(flags, { partial: true, stale: false });
+    else if (msg.session.error && list) Object.assign(flags, prev?.partial ? { partial: true } : { stale: true });
+    if (flags.receivedAt) saveStoredSession(id, session, flags.receivedAt);
+    if (full || !prev?.hydrating) settleSession(id, { session, hydrating: false, ...flags });
+    else set({ sessions: { ...state.sessions, [id]: { ...prev, session, hydrating: true, ...flags } } });
     return;
   }
   if (msg.t === 'prs-detail') {
