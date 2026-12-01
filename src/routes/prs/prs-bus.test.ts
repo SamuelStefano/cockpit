@@ -5,7 +5,7 @@ import { getPrsState, prsDispatch, requestSessionPrs, resetPrsBus, setPrsSender 
 const pr = (n: number): PrSummary => ({
   url: `https://github.com/acme/web/pull/${n}`, number: n, title: `PR ${n}`, repo: 'acme/web', author: 'ana', state: 'open', isDraft: false,
   createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z', headRef: 'f', baseRef: 'main', additions: 1, deletions: 0, changedFiles: 1,
-  checks: 'success', review: 'none', mergeable: 'mergeable', risk: 'safe', riskReasons: [],
+  checks: 'success', review: 'none', mergeable: 'ok', risk: 'safe', riskReasons: [],
 } as PrSummary);
 
 const frame = (s: Partial<SessionPrs>) => prsDispatch({ t: 'prs-session', session: { sessionId: 's1', createdUrls: [], mentionedUrls: [], ...s } } as never);
