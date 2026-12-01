@@ -3,6 +3,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { PrSummary, SessionPrs } from '../../../../shared/prs';
 import { PrDiffFileCard } from '../PrDiffFileCard';
+import { PrDiffRows } from '../PrDiffRows';
+import { PrDetailPanel } from '../PrDetailPanel';
 import { MergeModal } from '../MergeModal';
 import { useMergeFlow } from '../useMergeFlow';
 import { notePrsRefusal, prsDispatch, resetPrsBus, setPrsSender } from '../prs-bus';
@@ -61,8 +63,10 @@ describe('ChatPrsPanel states', () => {
     render(<Harness />);
     frame({ prs: [pr(1), pr(2)], createdUrls: [pr(1).url, pr(2).url] });
     open();
-    const back = screen.getByText('PRs desta conversa (2)').closest('button')!;
+    const back = screen.getByText('Voltar').closest('button')!;
     expect(back.getAttribute('aria-label')).toBe('Voltar à conversa');
+    expect(screen.getByRole('heading', { name: 'PRs desta conversa' })).toBeTruthy();
+    expect(screen.getByLabelText('Todas as PRs').className).toContain('pointer-coarse:min-h-11');
   });
 
   it('citada is a neutral chip, not part of the meta line', () => {
@@ -111,7 +115,8 @@ describe('ChatPrsPanel states', () => {
     expect(screen.getByText('Não deu para carregar as PRs')).toBeTruthy();
     expect(screen.getByText('Suas PRs continuam lá.')).toBeTruthy();
     expect(screen.getByText('Tentar de novo')).toBeTruthy();
-    expect(screen.getAllByText('Voltar à conversa')).toHaveLength(2);
+    expect(screen.getAllByText('Voltar à conversa')).toHaveLength(1);
+    expect(screen.getByLabelText('Voltar à conversa')).toBeTruthy();
     expect(screen.queryByText(/GitHub não respondeu/)).toBeNull();
   });
 
@@ -204,7 +209,7 @@ describe('ChatPrsPanel navigation', () => {
     render(<Harness />);
     frame({ prs: [pr(1)] });
     open();
-    fireEvent.click(screen.getByText('Voltar à conversa'));
+    fireEvent.click(screen.getByLabelText('Voltar à conversa'));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
@@ -291,5 +296,48 @@ describe('merge with typed confirmation', () => {
     await act(async () => {});
     expect(sent).toHaveBeenCalledTimes(1);
     expect(JSON.stringify(sent.mock.calls[0][0])).toContain('web#7');
+  });
+});
+
+describe('chat visual details', () => {
+  const detail = { body: '', checkRuns: [{ name: 'ci', state: 'failure' }], comments: [], threads: [], commitCount: 2, commits: [], files: [] } as never;
+  const panel = (wrapPaths: boolean) => render(
+    <PrDetailPanel pr={pr(1, { checks: 'failure', changedFiles: 3 })} entry={{ detail } as never} canMerge onRetry={vi.fn()} wrapPaths={wrapPaths} ciFirst={wrapPaths} {...deps} />,
+  );
+
+  it('tabs are one scrollable line with the count beside the label and 44px targets', () => {
+    panel(true);
+    expect(screen.getByRole('radio', { name: /Código 3/ })).toBeTruthy();
+    const group = screen.getByRole('radiogroup');
+    expect(group.className).toContain('[&_[role=radio]]:pointer-coarse:min-h-11');
+    expect(group.className).toContain('min-w-max');
+    expect(group.className).toContain('whitespace-nowrap');
+    expect(group.parentElement!.className).toContain('overflow-x-auto');
+  });
+
+  it('failing checks mark is red', () => {
+    panel(true);
+    const mark = screen.getByText('✕');
+    expect(mark.className).toContain('text-red-400');
+  });
+
+  it('Revisar com IA is a ghost button next to the actions', () => {
+    panel(true);
+    expect(screen.getByText('Revisar com IA').closest('button')!.className).not.toContain('border');
+  });
+
+  it('author sits in the same nowrap group as the PR number', () => {
+    panel(true);
+    const group = screen.getByText('· ana').parentElement!;
+    expect(group.className).toContain('whitespace-nowrap');
+    expect(group.textContent).toContain('acme/web#1');
+  });
+
+  it('diff rows use a single line-number column on the phone when sticky', () => {
+    const rows = [{ t: 'del', text: 'a', oldLn: 4 }, { t: 'add', text: 'b', newLn: 4 }] as never;
+    const { container } = render(<PrDiffRows rows={rows} tokens={null} wrap={false} threads={{ byOld: new Map(), byNew: new Map(), loose: [], count: 0 } as never} marks={new Map()} sticky />);
+    const first = container.querySelector('.flex > span')!;
+    expect(first.className).toContain('max-sm:hidden');
+    expect(container.querySelector('.sm\\:hidden')!.textContent).toBe('4');
   });
 });

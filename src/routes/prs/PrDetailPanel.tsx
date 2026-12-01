@@ -42,8 +42,9 @@ export function PrDetailPanel({ pr, entry, canMerge, onRetry, hideSessionLink = 
       <header className="space-y-2">
         <h2 className="text-[18px] font-semibold leading-snug text-neutral-100">{pr.title}</h2>
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[12px] text-neutral-500">
-          <Badge href={pr.url} tone="orange">{pr.repo}#{pr.number}</Badge>
-          {wrapPaths && <span>· {pr.author}</span>}
+          {wrapPaths
+            ? <span className="flex items-center gap-1.5 whitespace-nowrap"><Badge href={pr.url} tone="orange">{pr.repo}#{pr.number}</Badge><span>· {pr.author}</span></span>
+            : <Badge href={pr.url} tone="orange">{pr.repo}#{pr.number}</Badge>}
           <span className="flex min-w-0 items-center gap-1.5">
             <span className="truncate rounded-md bg-neutral-900 px-1.5 py-0.5 text-neutral-300">{pr.headRef}</span>
             <Icon name="chevronRight" size={12} className="shrink-0" />
@@ -55,7 +56,7 @@ export function PrDetailPanel({ pr, entry, canMerge, onRetry, hideSessionLink = 
       </header>
       <PrActions pr={hideSessionLink ? { ...pr, sessionId: undefined } : pr} sendTo={pr.sessionId} detail={detail} canMerge={canMerge} ciFirst={ciFirst} {...deps} />
       {wrapPaths
-        ? <EdgeScroll className="scroll-thin overflow-x-auto" fadeFrom="from-neutral-950"><Segmented items={chatTabs(detailTabs(pr, detail))} value={tab} onChange={setTab} label="Seções da PR" className="min-w-max [&_[role=radio]]:min-h-11 [&_[role=radio]]:whitespace-nowrap [&_[role=radio]]:px-3" /></EdgeScroll>
+        ? <EdgeScroll className="scroll-thin overflow-x-auto" fadeFrom="from-neutral-950"><Segmented items={chatTabs(detailTabs(pr, detail))} value={tab} onChange={setTab} label="Seções da PR" className="min-w-max [&_[role=radio]]:pointer-coarse:min-h-11 [&_[role=radio]]:whitespace-nowrap [&_[role=radio]]:px-3" /></EdgeScroll>
         : <Segmented items={detailTabs(pr, detail)} value={tab} onChange={setTab} label="Seções da PR" />}
       {entry?.error && !detail && tab !== 'code' && (
         <div className="flex items-center gap-2 text-[13px] text-red-400">

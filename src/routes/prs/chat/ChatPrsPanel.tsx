@@ -93,7 +93,7 @@ export function ChatPrsPanel({ state: s, deps }: ChatPrsPanelProps) {
     );
   }
 
-  const backLabel = !wide && s.count > 0 ? `PRs desta conversa (${s.count})` : 'Voltar à conversa';
+  const backLabel = !wide && detailScreen && s.count > 0 ? `PRs desta conversa (${s.count})` : wide ? 'Voltar à conversa' : 'Voltar';
   const onBack = detailScreen ? () => s.select(null) : close;
 
   return (
@@ -110,10 +110,13 @@ export function ChatPrsPanel({ state: s, deps }: ChatPrsPanelProps) {
             {summary && <span className="min-w-0 truncate text-[12px] text-neutral-400">{summary}</span>}
           </>
         )}
+        {!wide && listScreen && <h1 className="min-w-0 truncate text-[14px] font-semibold text-neutral-100">PRs desta conversa</h1>}
         <span className="ml-auto" />
         {wide && received && <span className="shrink-0 text-[12px] text-neutral-400">{received}</span>}
         <Button variant="ghost" size="xs" square icon="rotate" loading={s.refreshing} onClick={s.refresh} title="Atualizar" aria-label="Atualizar" className={touch} />
-        {wide && <Button variant="secondary" size="xs" icon="gitPullRequest" onClick={go(onAllPrs)}>Todas as PRs</Button>}
+        {wide
+          ? <Button variant="secondary" size="xs" icon="gitPullRequest" onClick={go(onAllPrs)}>Todas as PRs</Button>
+          : listScreen && repos > 0 && <Button variant="ghost" size="xs" square icon="gitPullRequest" onClick={go(onAllPrs)} title="Todas as PRs" aria-label="Todas as PRs" className={touch} />}
       </header>
       <div className="flex min-h-0 min-w-0 flex-1">
         {listScreen && (
@@ -123,7 +126,6 @@ export function ChatPrsPanel({ state: s, deps }: ChatPrsPanelProps) {
           >
             <div className="p-3">
               {!wide && (summary || received) && <p className="mb-3 text-[12px] text-neutral-400">{[summary, received].filter(Boolean).join(' · ')}</p>}
-              {!wide && repos > 0 && <Button variant="secondary" size="sm" icon="gitPullRequest" onClick={go(onAllPrs)} className={`mb-4 ${touch}`}>Todas as PRs</Button>}
               {list}
             </div>
           </div>
