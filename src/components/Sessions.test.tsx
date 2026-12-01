@@ -96,7 +96,8 @@ describe('SessionsPanel palette button', () => {
     render(<SessionsPanel {...base} onPalette={onPalette} />);
     const search = screen.getByRole('searchbox', { name: 'Buscar conversas' });
     const button = screen.getByRole('button', { name: /^Comandos/ });
-    expect(search.closest('.flex')).toBe(button.closest('.flex'));
+    expect(search.closest('.pt-1\\.5')).toBe(button.closest('.pt-1\\.5'));
+    expect(search.closest('.pt-1\\.5')).not.toBeNull();
     fireEvent.click(button);
     expect(onPalette).toHaveBeenCalledOnce();
   });
