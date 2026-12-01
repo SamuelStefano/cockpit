@@ -87,6 +87,22 @@ describe('rotateBot', () => {
 });
 
 describe('old session after rotate', () => {
+  it('a late bind from a turn on the retired session does not undo the rotation', async () => {
+    writeHandoff('state: x');
+    await rotateBot('vegeta1', idle);
+    expect(await bindBotSession('vegeta1', OLD)).toBeNull();
+    expect((await getTeam())[0]).toMatchObject({ previousSessionIds: [OLD], rotatedAt: expect.any(Number) });
+    expect((await getTeam())[0].sessionId).toBeUndefined();
+  });
+
+  it('a late bind does not replace the new session either', async () => {
+    writeHandoff('state: x');
+    await rotateBot('vegeta1', idle);
+    await bindBotSession('vegeta1', NEW);
+    expect(await bindBotSession('vegeta1', OLD)).toBeNull();
+    expect((await getTeam())[0].sessionId).toBe(NEW);
+  });
+
   it('keeps the old id and still speaks as the bot, resuming the current session', async () => {
     writeHandoff('state: x');
     await rotateBot('vegeta1', idle);
