@@ -88,7 +88,7 @@ describe('SpacesRail', () => {
     setup();
     fireEvent.click(screen.getByRole('button', { name: 'Perfil' }));
     const names = within(screen.getByRole('navigation', { name: 'Rotas' })).getAllByRole('button').map((b) => b.getAttribute('aria-label'));
-    expect(names).toEqual(['Canvas', 'Pull requests', 'Pontos', 'Loja', 'Rotinas']);
+    expect(names).toEqual(['Pull requests', 'Pontos', 'Graph']);
   });
 
   it('never shows a student a route they cannot open', () => {
