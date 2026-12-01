@@ -43,6 +43,13 @@ describe('ChatPrsPanel states', () => {
     expect(screen.getByRole('dialog')).toBeTruthy();
   });
 
+  it('merged PR shows the Mergeada chip in the chat list', () => {
+    render(<Harness />);
+    frame({ prs: [pr(1, { state: 'merged', mergedAt: '2026-01-02T00:00:00Z' }), pr(2)] });
+    open();
+    expect(screen.getAllByText('Mergeada').length).toBe(1);
+  });
+
   it('partial list warns, offers retry and shows no time text', () => {
     render(<Harness />);
     frame({ prs: [pr(1)], error: 'x' });
@@ -148,8 +155,15 @@ describe('PrDiffFileCard paths', () => {
     const { container } = render(<PrDiffFileCard {...props} wrapPaths />);
     const span = container.querySelector(`span[title="${file.path}"]`)!;
     expect(span.textContent).toBe(file.path);
-    expect(span.className).toContain('break-all');
+    expect(span.className).toContain('[overflow-wrap:anywhere]');
+    expect(span.className).not.toContain('break-all');
     expect(span.className).not.toContain('truncate');
+  });
+
+  it('wrapPaths offers a break opportunity after every slash', () => {
+    const { container } = render(<PrDiffFileCard {...props} wrapPaths />);
+    const span = container.querySelector(`span[title="${file.path}"]`)!;
+    expect(span.querySelectorAll('wbr').length).toBe(file.path.split('/').length - 1);
   });
 
   it('default keeps the truncated rtl path', () => {

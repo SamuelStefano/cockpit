@@ -1,10 +1,11 @@
 import type { PrSummary } from '../../../shared/prs';
+import { Badge } from '../../components/primitives/Badge';
 import { PrBadges } from './PrBadges';
 import { relativeTime, repoName } from './prs-view';
 
-interface PrRowProps { pr: PrSummary; active: boolean; onSelect: (url: string) => void; hideRepo?: boolean; tag?: string }
+interface PrRowProps { pr: PrSummary; active: boolean; onSelect: (url: string) => void; hideRepo?: boolean; tag?: string; stateChip?: boolean }
 
-export function PrRow({ pr, active, onSelect, hideRepo = false, tag }: PrRowProps) {
+export function PrRow({ pr, active, onSelect, hideRepo = false, tag, stateChip = false }: PrRowProps) {
   const when = relativeTime(pr.mergedAt ?? pr.updatedAt);
   return (
     <button
@@ -17,6 +18,7 @@ export function PrRow({ pr, active, onSelect, hideRepo = false, tag }: PrRowProp
         #{pr.number}{!hideRepo && ` · ${repoName(pr.repo)}`} · {pr.state === 'merged' ? `mergeada ${when}` : pr.state === 'closed' ? `fechada ${when}` : when}{tag && ` · ${tag}`}
       </span>
       <span className="mt-1.5 flex flex-wrap items-center gap-1">
+        {stateChip && pr.state === 'merged' && <Badge tone="purple">Mergeada</Badge>}
         <PrBadges pr={pr} />
         <span className="ml-auto font-mono text-[12px]">
           <span className="text-green-400">+{pr.additions}</span> <span className="text-red-400">−{pr.deletions}</span>

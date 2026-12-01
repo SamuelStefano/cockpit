@@ -20,7 +20,7 @@ export function ChatPrsRepoGroup({ group, created, selectedUrl, onSelect }: Chat
         <Icon name="external" size={13} className="shrink-0 text-neutral-600 transition group-hover:text-neutral-300" />
       </a>
       <div className="space-y-2">
-        {group.prs.map((p) => <PrRow key={p.url} pr={p} active={p.url === selectedUrl} onSelect={onSelect} hideRepo tag={created.has(p.url) ? undefined : 'citada'} />)}
+        {group.prs.map((p) => <PrRow key={p.url} pr={p} active={p.url === selectedUrl} onSelect={onSelect} hideRepo stateChip tag={created.has(p.url) ? undefined : 'citada'} />)}
       </div>
     </section>
   );

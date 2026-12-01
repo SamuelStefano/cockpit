@@ -46,7 +46,9 @@ export function PrDetailPanel({ pr, entry, canMerge, onRetry, hideSessionLink = 
         <div className="flex flex-wrap gap-1"><PrBadges pr={pr} /></div>
       </header>
       <PrActions pr={hideSessionLink ? { ...pr, sessionId: undefined } : pr} sendTo={pr.sessionId} detail={detail} canMerge={canMerge} {...deps} />
-      <Segmented items={detailTabs(pr, detail)} value={tab} onChange={setTab} label="Seções da PR" />
+      {wrapPaths
+        ? <div className="scroll-thin max-w-full overflow-x-auto"><Segmented items={detailTabs(pr, detail)} value={tab} onChange={setTab} label="Seções da PR" className="min-w-max [&_[role=radio]]:whitespace-nowrap" /></div>
+        : <Segmented items={detailTabs(pr, detail)} value={tab} onChange={setTab} label="Seções da PR" />}
       {entry?.error && !detail && tab !== 'code' && (
         <div className="flex items-center gap-2 text-[13px] text-red-400">
           <span>{entry.error}</span>

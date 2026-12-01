@@ -36,6 +36,8 @@ interface PrDiffFileCardProps {
   onViewed: (file: DiffFileView['file']) => void;
 }
 
+const breakAfterSlash = (s: string) => s.split('/').flatMap((seg, i, a) => (i < a.length - 1 ? [seg, '/', <wbr key={i} />] : [seg]));
+
 export const PrDiffFileCard = memo(function PrDiffFileCard({ file, rows, open, viewed, prUrl, threads, wrap, wrapPaths = false, onToggle, onViewed }: PrDiffFileCardProps) {
   const { dir, name } = splitPath(file.path);
   const code = useMemo(() => (open && rows.length <= HIGHLIGHT_MAX_ROWS ? rows.map((r) => (r.t === 'hunk' ? '' : r.text)).join('\n') : ''), [open, rows]);
@@ -54,7 +56,7 @@ export const PrDiffFileCard = memo(function PrDiffFileCard({ file, rows, open, v
         >
           <Icon name={open ? 'chevronDown' : 'chevronRight'} size={14} className="shrink-0 text-neutral-500" />
           {wrapPaths
-            ? <span className={`min-w-0 flex-1 break-all font-mono text-[12px] ${viewed ? 'text-neutral-400' : 'text-neutral-200'}`} title={file.path}><span className="text-neutral-400">{dir}</span>{name}</span>
+            ? <span className={`min-w-0 flex-1 break-words [overflow-wrap:anywhere] font-mono text-[12px] ${viewed ? 'text-neutral-400' : 'text-neutral-200'}`} title={file.path}><span className="text-neutral-400">{breakAfterSlash(dir)}</span>{breakAfterSlash(name)}</span>
             : <span className={`min-w-0 truncate font-mono text-[12px] ${viewed ? 'text-neutral-500' : 'text-neutral-200'}`} title={file.path} dir="rtl">
               <bdi><span className="text-neutral-500">{dir}</span>{name}</bdi>
             </span>}
