@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import type { PermMode } from '../../../shared/protocol';
 import { classifySlash } from './slash';
+import { navigateTo } from '../../lib/route-nav';
 import { nextRecall, type Caret } from './recall';
 import { stripAnsiArrows } from './ansi-keys';
 import { suggestCompletion, clipGhost } from './suggest';
@@ -126,6 +127,7 @@ export function useChatInput(args: UseChatInputArgs) {
       case 'help': onShowHelp?.(); return a.rest ?? '';
       case 'new': onNew(); return a.rest ?? '';
       case 'model': setModel(a.model); break;
+      case 'open': navigateTo(a.path); break;
       case 'mode':
         setMode(a.mode);
         if (a.rest) {
