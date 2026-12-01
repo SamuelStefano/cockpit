@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { joinTranscript, SPEECH_LANG } from './speech';
-import { normalizeDictation } from './speech-normalize';
+import { normalizeDictation, punctuateDictation } from './speech-normalize';
 import { speechErrorMessage, isFatalSpeechError, noCaptureMessage, KEYBOARD_DICTATION_HINT } from './speech-errors';
 import { rememberEngineFailure, hasRecentEngineFailure } from './speech-fallback';
 // No toque a Web Speech API costuma faltar (iOS Safari/webviews) ou ser instável
@@ -168,7 +168,7 @@ export function useSpeechInput(value: string, setValue: (v: string) => void, foc
         if (r.isFinal) finalRef.current += normalizeDictation(r[0].transcript);
         else interim += normalizeDictation(r[0].transcript);
       }
-      setValueRef.current(joinTranscript(baseRef.current, finalRef.current + interim));
+      setValueRef.current(joinTranscript(baseRef.current, punctuateDictation(finalRef.current + interim, !interim.trim())));
     };
     rec.onerror = (e) => { lastErrorRef.current = e?.error ?? 'unknown'; };
     const ended = () => {
