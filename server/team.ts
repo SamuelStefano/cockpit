@@ -80,8 +80,9 @@ export function bindBotSession(id: string, sessionId: string, now = Date.now()):
     const all = await getTeam();
     const bot = all.find((b) => b.id === id);
     if (!bot || bot.sessionId === sessionId) return null;
+    // A rotated-out session never comes back: a late turn on it would undo the rotation.
+    if (bot.previousSessionIds?.includes(sessionId)) return null;
     bot.sessionId = sessionId;
-    if (bot.previousSessionIds) bot.previousSessionIds = bot.previousSessionIds.filter((x) => x !== sessionId);
     delete bot.rotatedAt;
     bot.updatedAt = now;
     await writeTeam(all);
