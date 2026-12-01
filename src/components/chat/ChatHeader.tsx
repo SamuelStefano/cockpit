@@ -1,4 +1,5 @@
-import { useContext, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useState, type ReactNode } from 'react';
+import { onUsageRequest } from './model-events';
 import { IconButton, Popover } from '../primitives';
 import { KanbanModal } from '../planner/KanbanModal';
 import { todayPendingCount } from '../../planner/planner-logic';
@@ -79,6 +80,8 @@ export function ChatHeader({ session, messages, isEmpty, contextTokens, contextM
   const ctx = contextMeter(contextTokens, contextModel);
   const phoneMenu = !!onMenu;
   const reading = phoneMenu && usage && !inShell() ? readUsage(usage) : null;
+  const sheetUsage = !!reading;
+  useEffect(() => (sheetUsage ? onUsageRequest(() => setUsageOpen(true)) : undefined), [sheetUsage]);
   const usageHot = !!reading && (reading.paused || reading.warn || (reading.s.pct ?? 0) >= 85);
   const ctxHot = (ctx?.pct ?? 0) >= 85;
   const kanbanPending = phoneTeam?.kanban ? todayPendingCount(phoneTeam.kanban.planner.tasks) : 0;
@@ -167,7 +170,7 @@ export function ChatHeader({ session, messages, isEmpty, contextTokens, contextM
         {teamSlot}
         {prs(false)}
         {terminalButton}
-        {usage && !inShell() && <UsageDock {...usage} />}
+        {usage && !inShell() && <UsageDock {...usage} listenSlash={!sheetUsage} />}
         {moreMenu}
       </div>
       {confirm}

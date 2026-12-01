@@ -89,4 +89,8 @@ describe('classifySlash keeps the text after the command', () => {
   it('keeps multi-line text instead of falling through to the model', () => {
     expect(classifySlash('/auto step one\nstep two')).toEqual({ kind: 'mode', mode: 'auto', rest: 'step one\nstep two' });
   });
+  it('opens the usage view for /usage and /cost', () => {
+    expect(classifySlash('/usage')).toEqual({ kind: 'open', path: '/configuracoes/uso' });
+    expect(classifySlash('/cost')).toEqual({ kind: 'open', path: '/configuracoes/uso' });
+  });
 });

@@ -1092,7 +1092,9 @@ export async function handle(ws: WebSocket, msg: ClientMsg, role?: Role, ctx: Ha
     }
     case 'team-rotate': {
       const botId = typeof msg.botId === 'string' ? msg.botId : '';
-      const r = await rotateBot(botId, (b) => !!botLiveKey(b.id, b.sessionId));
+      // botLiveKey only sees this process; the agent and the loopback server both run turns.
+      const elsewhere = new Set(await readBusyElsewhereSessionIds().catch(() => [] as string[]));
+      const r = await rotateBot(botId, (b) => !!botLiveKey(b.id, b.sessionId) || (!!b.sessionId && elsewhere.has(b.sessionId)));
       if (r.ok) { broadcast({ t: 'team', bots: r.bots }); send(ws, { t: 'team-rotate-result', botId, ok: true, words: r.words }); }
       else send(ws, { t: 'team-rotate-result', botId, ok: false, error: r.error });
       return;
@@ -1475,7 +1477,8 @@ export async function handle(ws: WebSocket, msg: ClientMsg, role?: Role, ctx: Ha
       const disallowedSkills = [...new Set([...(await resolveSkillDeny(msg.skills)), ...(await botDenyRules(bot))])];
       // The human's next message in the bot's thread is the answer, picked or typed.
       if (bot && msg.auto !== true) clearBotQuestion(bot.botId);
-      const resumeId = bot?.resumeId ?? msg.sessionId;
+      // A bot turn already weighed msg.sessionId: undefined here means "start fresh".
+      const resumeId = bot ? bot.resumeId : msg.sessionId;
       // Sessão ocupada → triador decide o destino (esperar/responder/prioridade/
       // juntar). Livre → roda direto como antes.
       const opts = {
@@ -1616,7 +1619,7 @@ export async function handle(ws: WebSocket, msg: ClientMsg, role?: Role, ctx: Ha
       const disallowedSkills = [...new Set([...(await resolveSkillDeny(msg.skills)), ...(await botDenyRules(bot))])];
       const r = addParked(msg.sessionKey, {
         prompt: msg.text,
-        resumeId: bot?.resumeId ?? msg.sessionId,
+        resumeId: bot ? bot.resumeId : msg.sessionId,
         mode: bot?.mode ?? msg.mode,
         model: bot?.model ?? msg.model,
         effort: bot?.effort ?? msg.effort,
