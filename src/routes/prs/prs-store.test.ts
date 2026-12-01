@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PrSummary, PrsSnapshot } from '../../../shared/prs';
+import { boxStore } from '../../cockpit/boxes-store';
 import { loadStoredSession, loadStoredSnapshot, saveStoredSession, saveStoredSnapshot } from './prs-store';
 
 const mem = () => {
@@ -8,6 +9,20 @@ const mem = () => {
 };
 const pr = (n: number) => ({ url: `https://github.com/a/b/pull/${n}`, number: n, repo: 'a/b' }) as PrSummary;
 const snap = (n: number): PrsSnapshot => ({ fetchedAt: 1, mine: Array.from({ length: n }, (_, i) => pr(i)), merged: [], review: [], mergedSinceDays: 30, mergedTruncated: false });
+
+describe('prs-store per box', () => {
+  it('a list saved under one box is invisible under another', () => {
+    const s = mem();
+    boxStore.setPref('box-a');
+    saveStoredSession('s1', { sessionId: 's1', createdUrls: [], mentionedUrls: [], prs: [pr(1)] }, 5, s);
+    expect(loadStoredSession('s1', s)).not.toBeNull();
+    boxStore.setPref('box-b');
+    expect(loadStoredSession('s1', s)).toBeNull();
+    boxStore.setPref('box-a');
+    expect(loadStoredSession('s1', s)?.receivedAt).toBe(5);
+    boxStore.setPref(null);
+  });
+});
 
 describe('prs-store', () => {
   it('round-trips a session without its error and loading flags', () => {

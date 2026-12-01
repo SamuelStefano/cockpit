@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PrSummary, SessionPrs } from '../../../shared/prs';
 import type { ClientMsg } from '../../../shared/protocol';
-import { clearPrsUnavailable, getPrsState, notePrsRefusal, prsDispatch, requestPrs, requestSessionPrs, resetPrsBus, setPrsSender } from './prs-bus';
+import { clearPrsUnavailable, getPrsState, notePrsRefusal, prsDispatch, requestPrDetail, requestPrs, requestSessionPrs, resetPrsBus, setPrsSender } from './prs-bus';
 
 const sent: ClientMsg[] = [];
 
@@ -178,6 +178,19 @@ describe('PR frames refused by an older box', () => {
     notePrsRefusal('prs-get');
     clearPrsUnavailable();
     expect(getPrsState().unavailable).toBeNull();
+  });
+});
+
+describe('detail does not wait for the list', () => {
+  it('asks for and receives a PR detail while a slow repo is still loading', () => {
+    requestSessionPrs('s1', true);
+    frame({ prs: [pr(1)], loadingRepos: ['acme/slow'] });
+    expect(entry().hydrating).toBe(true);
+    expect(requestPrDetail(pr(1).url)).toBe(true);
+    expect(sent.at(-1)).toMatchObject({ t: 'prs-detail-get', url: pr(1).url });
+    prsDispatch({ t: 'prs-detail', url: pr(1).url, detail: { ...pr(1), body: 'b', files: [], filesTruncated: false, checkRuns: [], comments: [], threads: [], commits: [], commitCount: 0 } } as never);
+    expect(getPrsState().details[pr(1).url]?.detail?.body).toBe('b');
+    expect(entry().hydrating).toBe(true);
   });
 });
 

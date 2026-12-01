@@ -1,9 +1,11 @@
 import type { PrsSnapshot, SessionPrs } from '../../../shared/prs';
+import { currentBoxId } from '../../cockpit/boxes-store';
 
 // Last good lists, kept across reloads so the panel paints before the box answers.
 // Bump the version when PrSummary changes shape: an older entry is dropped, not painted.
-const SESSIONS_KEY = 'cockpit.prs.sessions.v1';
-const SNAPSHOT_KEY = 'cockpit.prs.snapshot.v1';
+// Keyed by box: another machine's list must never paint under this one's name.
+const sessionsKey = () => `cockpit.prs.sessions.v1.${currentBoxId() ?? 'local'}`;
+const snapshotKey = () => `cockpit.prs.snapshot.v1.${currentBoxId() ?? 'local'}`;
 const MAX_SESSIONS = 20;
 const MAX_PRS_PER_LIST = 60;
 
@@ -30,7 +32,7 @@ function writeJson(key: string, value: unknown, store: Store | null): void {
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 function readSessions(store: Store | null): Record<string, StoredSession> {
-  const raw = readJson(SESSIONS_KEY, store);
+  const raw = readJson(sessionsKey(), store);
   if (!isObj(raw)) return {};
   const out: Record<string, StoredSession> = {};
   for (const [id, e] of Object.entries(raw)) {
@@ -50,11 +52,11 @@ export function saveStoredSession(sessionId: string, session: SessionPrs, receiv
   delete all[sessionId];
   const entry: StoredSession = { session: { ...session, error: undefined, loadingRepos: undefined, prs: session.prs.slice(0, MAX_PRS_PER_LIST) }, receivedAt };
   const kept = Object.entries({ ...all, [sessionId]: entry }).sort((a, b) => b[1].receivedAt - a[1].receivedAt).slice(0, MAX_SESSIONS);
-  writeJson(SESSIONS_KEY, Object.fromEntries(kept), store);
+  writeJson(sessionsKey(), Object.fromEntries(kept), store);
 }
 
 export function loadStoredSnapshot(store: Store | null = defaultStore()): StoredSnapshot | null {
-  const raw = readJson(SNAPSHOT_KEY, store);
+  const raw = readJson(snapshotKey(), store);
   if (!isObj(raw) || typeof raw.receivedAt !== 'number' || !isObj(raw.snapshot)) return null;
   const s = raw.snapshot;
   if (!Array.isArray(s.mine) || !Array.isArray(s.merged) || !Array.isArray(s.review)) return null;
@@ -64,5 +66,5 @@ export function loadStoredSnapshot(store: Store | null = defaultStore()): Stored
 export function saveStoredSnapshot(snapshot: PrsSnapshot, receivedAt: number, store: Store | null = defaultStore()): void {
   if (snapshot.error) return;
   const cap = <T>(l: T[]) => l.slice(0, MAX_PRS_PER_LIST * 2);
-  writeJson(SNAPSHOT_KEY, { snapshot: { ...snapshot, mine: cap(snapshot.mine), merged: cap(snapshot.merged), review: cap(snapshot.review) }, receivedAt }, store);
+  writeJson(snapshotKey(), { snapshot: { ...snapshot, mine: cap(snapshot.mine), merged: cap(snapshot.merged), review: cap(snapshot.review) }, receivedAt }, store);
 }
