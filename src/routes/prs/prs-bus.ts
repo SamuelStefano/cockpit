@@ -11,9 +11,14 @@ export interface DiffEntry { diff: PrDiff | null; loading: boolean; error?: stri
 export interface SessionEntry { session: SessionPrs | null; hydrating: boolean }
 export interface MergeResult { ok: boolean; message?: string }
 
+// `refused`: the box answered the PR frames with a generic error (an agent older than the
+// relay's permissions); `timeout`: it never answered. Both mean "update the Deck there".
+export type PrsUnavailable = 'refused' | 'timeout';
+
 export interface PrsState {
   snapshot: PrsSnapshot | null;
   loading: boolean;
+  unavailable: PrsUnavailable | null;
   details: Record<string, DetailEntry>;
   diffs: Record<string, DiffEntry>;
   sessions: Record<string, SessionEntry>;
@@ -22,7 +27,7 @@ export interface PrsState {
 type Pending = { done: (r: MergeResult) => void; timer: ReturnType<typeof setTimeout> };
 
 let sender: ((m: ClientMsg) => boolean) | null = null;
-const EMPTY: PrsState = { snapshot: null, loading: false, details: {}, diffs: {}, sessions: {} };
+const EMPTY: PrsState = { snapshot: null, loading: false, unavailable: null, details: {}, diffs: {}, sessions: {} };
 let state: PrsState = EMPTY;
 const listeners = new Set<() => void>();
 const pending = new Map<string, Pending>();
@@ -35,8 +40,53 @@ function set(next: Partial<PrsState>): void {
   for (const l of listeners) l();
 }
 
+const LIST_TIMEOUT_MS = 20_000;
+const REFUSAL_WINDOW_MS = 6_000;
+let listTimer: ReturnType<typeof setTimeout> | null = null;
+let lastAsk = 0;
+
+export const PRS_UNAVAILABLE_MESSAGE: Record<PrsUnavailable, string> = {
+  refused: 'Esta máquina recusou o pedido de PRs, provavelmente porque o Deck dela está desatualizado. Atualize o Deck nela e tente de novo.',
+  timeout: 'Esta máquina não respondeu. Se o Deck dela está desatualizado, atualize o Deck nela e tente de novo.',
+};
+
+function clearListTimer(): void {
+  if (listTimer) clearTimeout(listTimer);
+  listTimer = null;
+}
+
+function startListTimer(): void {
+  clearListTimer();
+  listTimer = setTimeout(() => {
+    listTimer = null;
+    if (!state.loading) return;
+    set({ loading: false, unavailable: state.snapshot ? state.unavailable : 'timeout' });
+  }, LIST_TIMEOUT_MS);
+}
+
 export function setPrsSender(fn: ((m: ClientMsg) => boolean) | null): void {
   sender = fn;
+  if (fn && state.unavailable) set({ unavailable: null });
+}
+
+export function clearPrsUnavailable(): void {
+  if (state.unavailable) set({ unavailable: null });
+}
+
+// The relay answers a PR frame it does not know with a keyless generic error. Claims it only
+// right after a PR ask, so a refusal of anything else still reaches the user.
+export function notePrsRefusal(message: string, now = Date.now()): boolean {
+  if (!/sem permiss/i.test(message) || now - lastAsk > REFUSAL_WINDOW_MS) return false;
+  clearListTimer();
+  const error = PRS_UNAVAILABLE_MESSAGE.refused;
+  function stop<T extends { loading: boolean; error?: string }>(m: Record<string, T>): Record<string, T> {
+    return Object.fromEntries(Object.entries(m).map(([k, e]) => [k, e.loading ? ({ ...e, loading: false, error } as T) : e]));
+  }
+  for (const t of sessionTimers.values()) clearTimeout(t);
+  sessionTimers.clear();
+  const sessions = Object.fromEntries(Object.entries(state.sessions).map(([id, e]) => [id, e.hydrating ? { ...e, hydrating: false } : e]));
+  set({ loading: false, unavailable: 'refused', details: stop(state.details), diffs: stop(state.diffs), sessions });
+  return true;
 }
 
 export function subscribePrs(l: () => void): () => void {
@@ -47,13 +97,18 @@ export function subscribePrs(l: () => void): () => void {
 export const getPrsState = (): PrsState => state;
 
 export function requestPrs(force = false): boolean {
+  if (state.unavailable === 'refused' && !force) return false;
   if (!sender?.({ t: 'prs-get', force })) return false;
-  set({ loading: true });
+  lastAsk = Date.now();
+  startListTimer();
+  set({ loading: true, unavailable: null });
   return true;
 }
 
 export function requestPrDetail(url: string): boolean {
+  if (state.unavailable === 'refused') return false;
   if (!sender?.({ t: 'prs-detail-get', url })) return false;
+  lastAsk = Date.now();
   const prev = state.details[url];
   set({ details: { ...state.details, [url]: { detail: prev?.detail ?? null, loading: true } } });
   return true;
@@ -75,6 +130,7 @@ export function requestPrDiff(url: string): boolean {
     set({ diffs: { ...state.diffs, [url]: { diff: state.diffs[url]?.diff ?? null, loading: false, error: 'sem conexão com o servidor' } } });
     return false;
   }
+  lastAsk = Date.now();
   clearDiffTimer(url);
   diffTimers.set(url, setTimeout(() => {
     diffTimers.delete(url);
@@ -102,7 +158,9 @@ function settleSession(sessionId: string, patch: Partial<SessionEntry>): void {
 const EMPTY_SESSION = (sessionId: string, error: string): SessionPrs => ({ sessionId, createdUrls: [], mentionedUrls: [], error });
 
 export function requestSessionPrs(sessionId: string, hydrate: boolean): boolean {
+  if (state.unavailable === 'refused') return false;
   if (!sender?.({ t: 'prs-session-get', sessionId, hydrate })) return false;
+  lastAsk = Date.now();
   if (!hydrate) return true;
   settleSession(sessionId, { hydrating: true });
   // A dropped frame or a box on an older agent never answers: stop the skeleton.
@@ -146,7 +204,11 @@ function markMergedInSessions(url: string): void {
 }
 
 export function prsDispatch(msg: ServerMsg): void {
-  if (msg.t === 'prs') { set({ snapshot: msg.snapshot, loading: msg.pending === true }); return; }
+  if (msg.t === 'prs') {
+    if (msg.pending === true) startListTimer(); else clearListTimer();
+    set({ snapshot: msg.snapshot, loading: msg.pending === true, unavailable: null });
+    return;
+  }
   if (msg.t === 'prs-diff') {
     clearDiffTimer(msg.url);
     set({ diffs: { ...state.diffs, [msg.url]: { diff: msg.diff ?? state.diffs[msg.url]?.diff ?? null, loading: false, error: msg.error } } });
@@ -181,5 +243,7 @@ export function resetPrsBus(): void {
   for (const url of [...diffTimers.keys()]) clearDiffTimer(url);
   for (const t of sessionTimers.values()) clearTimeout(t);
   sessionTimers.clear();
+  clearListTimer();
+  lastAsk = 0;
   state = EMPTY;
 }

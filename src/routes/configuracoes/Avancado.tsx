@@ -5,6 +5,8 @@ import type { Caps } from '../../../shared/protocol';
 import { SwitchRow } from './SwitchRow';
 import { SettingsCard } from './SettingsCard';
 import { useAdminOpToast } from './useAdminOpToast';
+import { navigateTo } from '../../lib/route-nav';
+import { AGENT_EXECUTOR, agentPath } from '../../useRoute';
 
 interface AvancadoProps {
   caps: Caps | null | undefined;
@@ -36,6 +38,10 @@ export function Avancado({ caps, bypass, setBypass, isRoot, isMobile, adminOp, o
             trailing={<Button variant="ghost" size="sm" icon="terminal" onClick={onOpenTerminal}>Abrir</Button>}
           />
         )}
+        <ListRow
+          label="Executor" hint="Jobs pesados que rodam fora desta máquina"
+          trailing={<Button variant="ghost" size="sm" icon="cpu" onClick={() => navigateTo(agentPath(AGENT_EXECUTOR))}>Abrir</Button>}
+        />
         {isRoot && (
           <ListRow
             label="Reiniciar o Deck"
