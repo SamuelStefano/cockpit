@@ -44,9 +44,9 @@ export function DesktopShell(p: DesktopShellProps) {
       <SpacesRail
         bitState={p.bitState} views={p.agents} selectedAgentId={s.space.agentId} onAll={s.space.selectAll} onAgent={s.onAgent}
         onNewAgent={p.onNewAgent} onAddBox={s.onAddBox}
-        collapsed={s.collapsed} onExpand={s.toggle} onNew={p.onNew}
+        collapsed={s.collapsed} onExpand={s.toggle} onNew={p.onNew} onPalette={p.onPalette}
         chatSessions={p.chatSessions} chatRunning={p.running} activeChatId={p.activeSessionId} onSelectChat={p.onSelectSession}
-        role={p.role} route={p.route} nav={p.nav} navCounts={p.navCounts} pendingCount={s.pendingCount} onPalette={p.onPalette} account={p.account} conn={p.conn}
+        role={p.role} route={p.route} nav={p.nav} navCounts={p.navCounts} pendingCount={s.pendingCount} account={p.account} conn={p.conn}
       />
       {!s.collapsed && (
         <aside aria-label="Navegação principal" className="relative z-20 flex h-full w-72 shrink-0 flex-col border-r border-(--border) bg-(--bg-deep)">
@@ -54,7 +54,7 @@ export function DesktopShell(p: DesktopShellProps) {
             <AgentSpaceSide
               view={s.view} chief={s.chief} sessions={p.sessions} activeSessionId={p.activeSessionId} running={p.running}
               onOpenThread={p.onOpenAgent} onSelectSession={p.onSelectSession} onRotate={p.onRotateAgent}
-              onWorkspace={(id) => p.navAgent(id, 'arquivos')} onProfile={(id) => p.navAgent(id)} onCollapse={s.toggle} onNew={p.onNew}
+              onWorkspace={(id) => p.navAgent(id, 'arquivos')} onProfile={(id) => p.navAgent(id)} onCollapse={s.toggle} onNew={p.onNew} onPalette={p.onPalette}
             />
           ) : (
             <AllSpaceSide sessions={p.sessionsPanel} onNew={p.onNew} onCollapse={s.toggle} onManageAgents={() => p.nav('/agentes')} />

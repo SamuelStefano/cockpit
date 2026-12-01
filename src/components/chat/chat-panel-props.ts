@@ -38,7 +38,6 @@ export interface AgentSwitch {
 // Phone header: the team shortcuts that live in the "…" menu instead of the bar.
 export interface PhoneTeam {
   kanban?: { planner: PlannerApi; bots?: TeamBot[] };
-  onVila?: () => void;
 }
 
 export interface ChatAgentHeader {
