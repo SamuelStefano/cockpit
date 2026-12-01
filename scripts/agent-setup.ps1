@@ -135,6 +135,7 @@ if (-not `$mutex.WaitOne(0)) { exit 0 }
 `$env:DECK_RELAY_URL = '$QRelay'
 `$env:DECK_AGENT_DIR = '$QAgent'
 `$env:DECK_AGENT_ROLE = '$Role'
+`$env:DECK_AGENT_TERMINAL = '1'
 `$env:DECK_SUPERVISED = '1'
 `$env:NPM_CONFIG_PREFIX = '$QNpm'
 Set-Location '$QSrc'
