@@ -40,7 +40,7 @@ export function Avancado({ caps, bypass, setBypass, isRoot, isMobile, adminOp, o
         )}
         <ListRow
           label="Executor" hint="Status e fila de jobs pesados"
-          trailing={<Button variant="ghost" size="sm" icon="cpu" onClick={() => navigateTo(agentPath(AGENT_EXECUTOR))}>Abrir</Button>}
+          trailing={<Button variant="ghost" size="sm" icon="cpu" aria-label="Abrir o Executor" onClick={() => navigateTo(agentPath(AGENT_EXECUTOR))}>Abrir</Button>}
         />
         {isRoot && (
           <ListRow

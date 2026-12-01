@@ -104,4 +104,18 @@ describe('AgentList', () => {
     render(<AgentList views={team} onChat={vi.fn()} onWorkspace={vi.fn()} onProfile={vi.fn()} />);
     expect(screen.queryByRole('button', { name: 'Mais ações de gro' })).toBeNull();
   });
+
+  it('lists waiting agents first, then working, then the rest', () => {
+    render(<AgentList views={team} onChat={vi.fn()} onWorkspace={vi.fn()} onProfile={vi.fn()} />);
+    const names = screen.getAllByRole('listitem').map((li) => within(li).getByRole('button', { name: /^Perfil de/ }).getAttribute('aria-label'));
+    expect(names).toEqual(['Perfil de gro', 'Perfil de lead', 'Perfil de free']);
+  });
+
+  it('renders a responsive grid of cards', () => {
+    render(<AgentList views={team} onChat={vi.fn()} onWorkspace={vi.fn()} onProfile={vi.fn()} />);
+    const list = screen.getByRole('list');
+    expect(list.className).toContain('grid-cols-1');
+    expect(list.className).toContain('sm:grid-cols-2');
+    expect(list.className).toContain('2xl:grid-cols-4');
+  });
 });

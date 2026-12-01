@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { navFor, roleRedirect } from './nav-routes';
+import { navFor, roleRedirect, navLabel } from './nav-routes';
 
 describe('Skills, Conexões and Docs moved into Configurações', () => {
   it('are no longer standalone menu entries', () => {
@@ -30,6 +30,35 @@ describe('navLabel', () => {
     expect(navLabel('/pontos')).toBe('Pontos');
     expect(navLabel('/equipe/memoria')).toBe('Memória');
     expect(navLabel('/configuracoes/uso')).toBe('Configurações');
+  });
+});
+
+describe('lean menu', () => {
+  it('gives a student Chat, Pull requests, Agentes and Configurações only', () => {
+    expect(navFor('student').map((n) => n.to)).toEqual(['/', '/prs', '/agentes', '/configuracoes']);
+  });
+
+  it('opens Pull requests to every role and keeps Pontos for root', () => {
+    for (const role of ['root', 'admin', 'student'] as const) expect(navFor(role).some((n) => n.to === '/prs')).toBe(true);
+    expect(navFor('root').some((n) => n.to === '/pontos')).toBe(true);
+    for (const role of ['admin', 'student'] as const) expect(navFor(role).some((n) => n.to === '/pontos')).toBe(false);
+  });
+
+  it('keeps an admin on /graph by URL while the menu lists it for root only', () => {
+    expect(roleRedirect('admin', '/graph')).toBeNull();
+    expect(roleRedirect('root', '/graph')).toBeNull();
+    expect(navFor('admin').some((n) => n.to === '/graph')).toBe(true);
+  });
+
+  it('keeps a student on /prs and moves an admin off /pontos', () => {
+    expect(roleRedirect('student', '/prs')).toBeNull();
+    expect(roleRedirect('admin', '/pontos')).toBe('/');
+  });
+
+  it('renames the folded team routes for page titles', () => {
+    expect(navLabel('/agentes')).toBe('Agentes');
+    expect(navLabel('/equipe')).toBe('Pedidos');
+    expect(navLabel('/equipe/mundo')).toBe('Vila');
   });
 });
 

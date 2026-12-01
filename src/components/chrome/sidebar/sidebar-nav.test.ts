@@ -1,17 +1,22 @@
 import { describe, it, expect } from 'vitest';
-import { sidebarNav, canOpenSettings } from './sidebar-nav';
+import { sidebarNav, canOpenSettings, isAgentsRoute } from './sidebar-nav';
 
 describe('sidebarNav', () => {
-  it('lays out every work surface for root; Pull requests and Pontos are root-only, Graph is off the nav', () => {
-    expect(sidebarNav('root').map((i) => i.label)).toEqual(['Canvas', 'Pull requests', 'Pontos', 'Loja', 'Rotinas']);
+  it('lists Pull requests, Pontos and Graph for root', () => {
+    expect(sidebarNav('root').map((i) => i.label)).toEqual(['Pull requests', 'Pontos', 'Graph']);
   });
 
-  it('gives admin the same list', () => {
-    expect(sidebarNav('admin').map((i) => i.label)).toEqual(['Canvas', 'Loja', 'Rotinas']);
+  it('lists only Pull requests for admin: Pontos and Graph stay root-only in the menu', () => {
+    expect(sidebarNav('admin').map((i) => i.label)).toEqual(['Pull requests']);
   });
 
-  it('keeps a student off every side route: navFor still gates every entry', () => {
-    expect(sidebarNav('student').map((i) => i.label)).toEqual([]);
+  it('lists Pull requests for a student too, and nothing else', () => {
+    expect(sidebarNav('student').map((i) => i.label)).toEqual(['Pull requests']);
     expect(canOpenSettings('student')).toBe(true);
+  });
+
+  it('lights Agentes on both URL trees', () => {
+    for (const r of ['/agentes', '/agentes/loja', '/equipe', '/equipe/mundo']) expect(isAgentsRoute(r)).toBe(true);
+    expect(isAgentsRoute('/canvas')).toBe(false);
   });
 });

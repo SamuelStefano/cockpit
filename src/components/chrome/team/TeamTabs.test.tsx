@@ -9,17 +9,30 @@ afterEach(cleanup);
 describe('TeamTabs', () => {
   it('lists the tabs of the role and marks the active one', () => {
     render(<TeamTabs role="admin" active="rotinas" />);
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Pedidos', 'Rotinas', 'Memória', 'Mundo']);
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Agentes', 'Pedidos', 'Rotinas', 'Memória', 'Loja', 'Vila']);
     expect(screen.getByRole('tab', { name: /Rotinas/ }).getAttribute('aria-selected')).toBe('true');
   });
 
-  it('renders nothing for a student', () => {
-    const { container } = render(<TeamTabs role="student" active="pedidos" />);
+  it('renders nothing for a student: Agentes is their only tab', () => {
+    const { container } = render(<TeamTabs role="student" active="agentes" />);
     expect(container.innerHTML).toBe('');
   });
 
+  it('marks Agentes on /agentes, Loja on the Store and Vila on the world', () => {
+    for (const [id, name] of [['agentes', /Agentes/], ['loja', /Loja/], ['mundo', /Vila/]] as const) {
+      render(<TeamTabs role="root" active={id} />);
+      expect(screen.getByRole('tab', { name }).getAttribute('aria-selected')).toBe('true');
+      cleanup();
+    }
+  });
+
+  it('has no Reuniões or Executor tab', () => {
+    render(<TeamTabs role="admin" active="agentes" />);
+    expect(screen.queryByRole('tab', { name: /Reuniões|Executor/ })).toBeNull();
+  });
+
   it('filters by the allow list', () => {
-    render(<TeamTabs role="admin" active="rotinas" allow={['pedidos', 'rotinas']} />);
+    render(<TeamTabs role="admin" active="rotinas" allow={['agentes', 'pedidos', 'rotinas']} />);
     expect(screen.queryByRole('tab', { name: /Memória/ })).toBeNull();
   });
 
@@ -30,8 +43,10 @@ describe('TeamTabs', () => {
 
   it('navigates to the route of a tab', () => {
     render(<TeamTabs role="admin" active="pedidos" />);
-    fireEvent.click(screen.getByRole('tab', { name: /Mundo/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /Vila/ }));
     expect(location.pathname).toBe('/equipe/mundo');
+    fireEvent.click(screen.getByRole('tab', { name: /Loja/ }));
+    expect(location.pathname).toBe('/agentes/loja');
   });
 
   it('renders the actions slot', () => {
@@ -45,6 +60,6 @@ describe('TeamTabs', () => {
     expect(row.className).toContain('max-lg:flex-wrap');
     expect(screen.getByRole('tablist').parentElement!.className).toContain('max-lg:basis-full');
     expect(screen.getByText('Modo gravação').parentElement!.className).toContain('max-lg:w-full');
-    expect(screen.getAllByRole('tab')).toHaveLength(4);
+    expect(screen.getAllByRole('tab')).toHaveLength(6);
   });
 });

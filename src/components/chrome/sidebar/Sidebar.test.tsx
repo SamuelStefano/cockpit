@@ -59,9 +59,9 @@ describe('Sidebar', () => {
     expect(screen.queryByRole('navigation', { name: 'Rotas' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Perfil' }));
     const names = within(screen.getByRole('navigation', { name: 'Rotas' })).getAllByRole('button').map((b) => b.getAttribute('aria-label'));
-    expect(names).toEqual(['Canvas', 'Pull requests', 'Pontos', 'Loja', 'Rotinas']);
-    fireEvent.click(screen.getByRole('button', { name: 'Rotinas' }));
-    expect(p.nav).toHaveBeenCalledWith('/equipe/rotinas');
+    expect(names).toEqual(['Pull requests', 'Pontos', 'Graph']);
+    fireEvent.click(screen.getByRole('button', { name: 'Graph' }));
+    expect(p.nav).toHaveBeenCalledWith('/graph');
     expect(screen.queryByRole('navigation', { name: 'Rotas' })).toBeNull();
   });
 
@@ -70,6 +70,30 @@ describe('Sidebar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Configurações' }));
     expect(p.nav).toHaveBeenCalledWith('/configuracoes');
     expect(screen.queryByRole('button', { name: /^Uso do plano/ })).toBeNull();
+  });
+
+  it('keeps Canvas, Loja and Rotinas out of the account menu for every role', () => {
+    for (const role of ['root', 'admin', 'student'] as const) {
+      setup({ role });
+      fireEvent.click(screen.getByRole('button', { name: 'Perfil' }));
+      for (const name of ['Canvas', 'Loja', 'Rotinas']) expect(screen.queryByRole('button', { name })).toBeNull();
+      expect(screen.getByRole('button', { name: 'Pull requests' })).toBeTruthy();
+      cleanup();
+    }
+  });
+
+  it('hides Pontos and Graph from an admin and a student', () => {
+    for (const role of ['admin', 'student'] as const) {
+      setup({ role });
+      fireEvent.click(screen.getByRole('button', { name: 'Perfil' }));
+      for (const name of ['Pontos', 'Graph']) expect(screen.queryByRole('button', { name })).toBeNull();
+      cleanup();
+    }
+  });
+
+  it('drops the header palette button in the phone drawer, where the list has its own', () => {
+    setup({ drawer: { onClose: vi.fn() }, sessions: <div>lista</div> });
+    expect(screen.queryByRole('button', { name: /^Comandos/ })).toBeNull();
   });
 
   it('keeps a student on Configurações only (no Equipe, Rotinas or Memória)', () => {
@@ -87,32 +111,13 @@ describe('Sidebar', () => {
     setup();
     fireEvent.click(screen.getByRole('button', { name: 'Recolher barra lateral' }));
     fireEvent.click(screen.getByRole('button', { name: 'Perfil' }));
-    expect(screen.getByRole('button', { name: 'Canvas' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Pull requests' })).toBeTruthy();
   });
 
   it('marks the current route', () => {
-    setup({ route: '/canvas' });
+    setup({ route: '/prs' });
     fireEvent.click(screen.getByRole('button', { name: 'Perfil' }));
-    expect(screen.getByRole('button', { name: 'Canvas' }).getAttribute('aria-current')).toBe('page');
-  });
-
-  it('offers the Store to admin and root, opening /agentes/loja, and hides it from a student', () => {
-    for (const role of ['admin', 'root'] as const) {
-      const p = setup({ role });
-      fireEvent.click(screen.getByRole('button', { name: 'Perfil' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Loja' }));
-      expect(p.nav).toHaveBeenCalledWith('/agentes/loja');
-      cleanup();
-    }
-    setup({ role: 'student' });
-    fireEvent.click(screen.getByRole('button', { name: 'Perfil' }));
-    expect(screen.queryByRole('button', { name: 'Loja' })).toBeNull();
-  });
-
-  it('marks Loja as current on the Store route', () => {
-    setup({ route: '/agentes/loja' });
-    fireEvent.click(screen.getByRole('button', { name: 'Perfil' }));
-    expect(screen.getByRole('button', { name: 'Loja' }).getAttribute('aria-current')).toBe('page');
+    expect(screen.getByRole('button', { name: 'Pull requests' }).getAttribute('aria-current')).toBe('page');
   });
 
   it('embeds the conversations list only while expanded', () => {

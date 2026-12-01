@@ -89,3 +89,20 @@ describe('SessionsPanel archive with undo', () => {
     expect(onDelete).toHaveBeenCalledWith('abc');
   });
 });
+
+describe('SessionsPanel palette button', () => {
+  it('sits beside the conversation search and opens the palette', () => {
+    const onPalette = vi.fn();
+    render(<SessionsPanel {...base} onPalette={onPalette} />);
+    const search = screen.getByRole('searchbox', { name: 'Buscar conversas' });
+    const button = screen.getByRole('button', { name: /^Comandos/ });
+    expect(search.closest('.flex')).toBe(button.closest('.flex'));
+    fireEvent.click(button);
+    expect(onPalette).toHaveBeenCalledOnce();
+  });
+
+  it('shows no button without the callback', () => {
+    render(<SessionsPanel {...base} />);
+    expect(screen.queryByRole('button', { name: /^Comandos/ })).toBeNull();
+  });
+});
