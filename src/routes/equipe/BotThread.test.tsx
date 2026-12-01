@@ -7,11 +7,12 @@ import type { TermApi } from '../../cockpit/useTerminals';
 import type { BotComputerApi } from './equipe-props';
 import { BotComputerProvider } from './computer-context';
 import { BotThread } from './BotThread';
+import { TerminalToggleContext } from '../../lib/terminal-toggle-context';
 import type { BotView } from './team-view';
 
 // The header lives in the ChatPanel now: the stub renders what BotThread hands it.
 vi.mock('../../components/Chat', () => ({
-  ChatPanel: ({ botDecor }: { botDecor?: ChatBotDecor }) => <div><span>chat</span>{botDecor?.header?.actions}</div>,
+  ChatPanel: ({ botDecor, onTerminal }: { botDecor?: ChatBotDecor; onTerminal?: () => void }) => <div><span>chat</span>{botDecor?.header?.actions}{onTerminal && <button onClick={onTerminal}>Abrir terminais</button>}</div>,
 }));
 vi.mock('../../components/Xterm', () => ({
   XtermView: ({ id, botId }: { id: string; botId?: string }) => <div data-testid="xterm">{id}:{botId}</div>,
@@ -23,12 +24,14 @@ const bot = { id: 'capo1', name: 'Capo', label: '', instructions: '', mascot: { 
 const view: BotView = { bot, key: 'bot-capo1', preview: '', unread: false, state: 'working' };
 const computer: BotComputerData = { cwd: '~/.cockpit/bots/capo1/workspace', files: 1, bytes: 10, truncated: false, termId: 'bot-capo1', termAlive: true, preview: ['$ ls', 'sk-secret'] };
 
-function renderThread(isAdmin = true) {
+function renderThread(isAdmin = true, toggle: (() => void) | null = null) {
   const api: BotComputerApi = { botComputers: { capo1: { status: 'ok', computer } }, onBotComputerGet: vi.fn() };
   const chatProps = { messages: [], session: null, onQuote: vi.fn() } as unknown as ChatPanelProps;
   return render(
     <BotComputerProvider bot={bot} state="working" api={api} term={{} as TermApi} connected isAdmin={isAdmin} isMobile={false}>
-      <BotThread view={view} chatProps={chatProps} bots={[bot]} log={[]} files={{ botFileData: {}, onBotFileGet: vi.fn() }} />
+      <TerminalToggleContext.Provider value={toggle ? { onTerminal: toggle } : null}>
+        <BotThread view={view} chatProps={chatProps} bots={[bot]} log={[]} files={{ botFileData: {}, onBotFileGet: vi.fn() }} />
+      </TerminalToggleContext.Provider>
     </BotComputerProvider>,
   );
 }
@@ -56,5 +59,17 @@ describe('BotThread computer levels', () => {
     fireEvent.click(assumir);
     expect(r.queryByTestId('xterm')).toBeNull();
     expect(r.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('BotThread terminal toggle', () => {
+  it('gets the layout terminal button, like a plain chat tab', () => {
+    const toggle = vi.fn();
+    const r = renderThread(true, toggle);
+    fireEvent.click(r.getByRole('button', { name: 'Abrir terminais' }));
+    expect(toggle).toHaveBeenCalledTimes(1);
+  });
+  it('shows no button when the layout offers none', () => {
+    expect(renderThread().queryByRole('button', { name: 'Abrir terminais' })).toBeNull();
   });
 });
