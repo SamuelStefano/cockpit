@@ -16,6 +16,7 @@ const GUTTER: Record<DiffRow['t'], string> = {
   ctx: 'text-neutral-600',
   hunk: 'bg-sky-500/8 text-sky-300/50',
 };
+const GUTTER_STICKY: Partial<Record<DiffRow['t'], string>> = { add: 'text-emerald-300/85', del: 'text-red-300/85' };
 const SIGN: Record<DiffRow['t'], string> = { add: '+', del: '−', ctx: '', hunk: '' };
 const PLAIN: Record<DiffRow['t'], string> = { add: 'text-emerald-200', del: 'text-red-200', ctx: 'text-neutral-400', hunk: '' };
 
@@ -55,8 +56,8 @@ export const PrDiffRows = memo(function PrDiffRows({ rows, tokens, wrap, threads
                 </div>
               ) : (
                 <div className={`flex ${ROW[r.t]}`}>
-                  <span className={`${num} ${GUTTER[r.t]} ${pin(sticky, r.t, 0)}`}>{r.oldLn || ''}</span>
-                  <span className={`${num} ${GUTTER[r.t]} ${pin(sticky, r.t, 1)}`}>{sticky ? <><span className="sm:hidden">{r.newLn || r.oldLn || ''}</span><span className="max-sm:hidden">{r.newLn || ''}</span></> : r.newLn || ''}</span>
+                  <span className={`${num} ${(sticky && GUTTER_STICKY[r.t]) || GUTTER[r.t]} ${pin(sticky, r.t, 0)}`}>{r.oldLn || ''}</span>
+                  <span className={`${num} ${(sticky && GUTTER_STICKY[r.t]) || GUTTER[r.t]} ${pin(sticky, r.t, 1)}`}>{sticky ? <><span className="sm:hidden">{r.newLn || r.oldLn || ''}</span><span className="max-sm:hidden">{r.newLn || ''}</span></> : r.newLn || ''}</span>
                   <span aria-hidden className={`w-5 shrink-0 select-none text-center ${r.t === 'add' ? 'text-emerald-400' : 'text-red-400'}`}>{SIGN[r.t]}</span>
                   <span className={`min-w-0 flex-1 pr-4 ${wrap ? 'whitespace-pre-wrap break-all' : 'whitespace-pre'}`}><Code row={r} tokens={tokens?.[i]} range={marks.get(i)} /></span>
                 </div>

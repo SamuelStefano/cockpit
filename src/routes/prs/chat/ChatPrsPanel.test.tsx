@@ -218,21 +218,23 @@ describe('PrDiffFileCard paths', () => {
   const file = { path: 'src/very/long/directory/name/component.tsx', additions: 1, deletions: 0, change: 'modified' as const };
   const props = { file, rows: [], open: false, viewed: false, prUrl: 'https://github.com/a/b/pull/1', threads: [], wrap: false, onToggle: vi.fn(), onViewed: vi.fn() };
 
-  it('wrapPaths puts the directory on its own line, truncated at the start', () => {
-    const { container } = render(<PrDiffFileCard {...props} wrapPaths />);
-    const dir = container.querySelector('span[dir="rtl"]')!;
-    expect(dir.textContent).toBe('src/very/long/directory/name/');
-    expect(dir.className).toContain('truncate');
+  it('wrapPaths shows the whole path on one wrapping line that breaks only after a slash', () => {
+    const long = { ...file, path: 'src/features/search/AdvancedSearchFilterPanel.test.tsx' };
+    const { container } = render(<PrDiffFileCard {...props} file={long} wrapPaths />);
+    const path = container.querySelector('button[aria-expanded]')!;
+    expect(path.textContent).toBe(long.path);
+    expect(container.querySelectorAll('wbr')).toHaveLength(3);
+    expect(container.querySelector('[dir="rtl"]')).toBeNull();
+    expect(path.innerHTML).not.toContain('truncate');
   });
 
-  it('wrapPaths shows the whole file name on its own line with an end ellipsis only', () => {
-    const long = { ...file, path: 'src/a/AdvancedSearchFilterPanel.test.tsx' };
-    const { container } = render(<PrDiffFileCard {...props} file={long} wrapPaths />);
-    const name = container.querySelector('button[aria-hidden="true"]')!;
-    expect(name.textContent).toBe('AdvancedSearchFilterPanel.test.tsx');
-    expect(name.className).toContain('truncate');
-    expect(name.className).toContain('col-span-2');
-    expect(container.innerHTML).not.toContain('<wbr');
+  it('wrapPaths keeps the file name in the bright tone and puts stats and actions on a second row', () => {
+    const { container } = render(<PrDiffFileCard {...props} wrapPaths />);
+    const name = [...container.querySelectorAll('span')].find((s) => s.textContent === 'component.tsx')!;
+    expect(name.className).toContain('text-neutral-100');
+    const header = container.querySelector('header')!;
+    expect(header.className).toContain('flex-col');
+    expect(header.textContent).toContain('+1');
   });
 
   it('wrapPaths header icons are 44px touch targets', () => {
