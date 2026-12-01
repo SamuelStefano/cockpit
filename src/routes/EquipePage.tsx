@@ -14,6 +14,7 @@ import { TeamWorld } from './equipe/TeamWorld';
 import type { TalkState } from './equipe/world/talk-state';
 import type { TeamState } from '../../shared/team-state';
 import type { MeetingInput, TeamMeeting } from '../../shared/team-meeting';
+import type { TeamMessage } from '../../shared/team-messages';
 
 export type Tab = 'rotinas' | 'memoria' | 'mundo';
 
@@ -31,6 +32,7 @@ interface EquipePageProps {
   teamState?: TeamState | null;
   onTeamStateGet?: () => void;
   meetings?: TeamMeeting[];
+  teamMessages?: TeamMessage[];
   onMeetingsGet?: () => void;
   onMeetingStart?: (input: MeetingInput) => void;
   teamPaused?: boolean;
@@ -76,7 +78,7 @@ export function EquipePage(p: EquipePageProps) {
         <TeamWorld
           state={p.teamState ?? null} connected={connected} onRefresh={p.onTeamStateGet} bots={p.bots} meetings={p.meetings ?? []}
           onMeetingsGet={p.onMeetingsGet ?? (() => {})} onMeetingStart={p.onMeetingStart ?? (() => {})}
-          paused={p.teamPaused ?? false} onPauseSet={p.onTeamPauseSet}
+          paused={p.teamPaused ?? false} onPauseSet={p.onTeamPauseSet} teamMessages={p.teamMessages}
           talk={p.talk} onTalkOpen={p.onTalkOpen} onTalkSend={p.onTalkSend} onTalkClose={p.onTalkClose} />
         </div>
       </div>

@@ -150,3 +150,26 @@ describe('deriveWorld doing', () => {
     expect(JSON.stringify(w)).not.toContain('secret');
   });
 });
+
+describe('talks', () => {
+  const now = 1_000_000;
+  const msg = (from: string, to: string, ago: number, status: 'delivered' | 'queued' = 'delivered') => ({ from, to, ts: now - ago, status });
+  const meet = (talks: ReturnType<typeof msg>[], over: Parameters<typeof deriveWorld>[1] = {}) => deriveWorld(state(), { now, talks, ...over }).npcs.filter((n) => n.meeting).map((n) => n.id).sort();
+
+  it('seats both bots of a recent delivered message in the room', () => {
+    expect(meet([msg('a', 'b', 10_000)])).toEqual(['a', 'b']);
+  });
+  it('ignores old, queued, self, unknown and village messages', () => {
+    expect(meet([msg('a', 'b', 100_000), msg('a', 'c', 1000, 'queued'), msg('a', 'a', 1000), msg('a', 'zz', 1000), msg('village', 'b', 1000)])).toEqual([]);
+  });
+  it('keeps at most four pairs, newest first', () => {
+    const ids = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8', 'p9', 'p10'];
+    const s = state({ bots: ids.map((id) => ({ id, name: id, role: 'cargo', status: 'idle' as const })) });
+    const talks = [msg('p1', 'p2', 50_000), msg('p3', 'p4', 40_000), msg('p5', 'p6', 30_000), msg('p7', 'p8', 20_000), msg('p9', 'p10', 10_000)];
+    const out = deriveWorld(s, { now, talks }).npcs.filter((n) => n.meeting).map((n) => n.id).sort();
+    expect(out).toEqual(['p3', 'p4', 'p5', 'p6', 'p7', 'p8', 'p9', 'p10'].sort());
+  });
+  it('yields to a real meeting', () => {
+    expect(meet([msg('a', 'b', 1000)], { meeting: { participantIds: ['c'] } })).toEqual(['c']);
+  });
+});
