@@ -24,7 +24,7 @@ export function UsedBy({ skillId, bots, usedBy, onToggle }: Props) {
                 <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${on ? 'left-4.5' : 'left-0.5'}`} />
               </button>
             ) : (
-              <span className={`text-[12px] ${on ? 'text-green-400' : 'text-neutral-600'}`}>{on ? 'ligada' : 'desligada'}</span>
+              <span className={`text-[13px] ${on ? 'text-green-400' : 'text-neutral-600'}`}>{on ? 'ligada' : 'desligada'}</span>
             )}
           </div>
         );

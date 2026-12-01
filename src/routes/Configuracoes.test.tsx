@@ -30,24 +30,22 @@ vi.mock('./AdminInventory', () => ({ AdminInventory: () => <div>inventory-panel<
 const withHealth = { ...(cockpit as object), health: { host: 'h' } } as never;
 
 describe('Configuracoes embedded pages', () => {
-  const pages = { skills: <div>skills-page</div>, conexoes: <div>conexoes-page</div>, docs: <div>docs-page</div> };
+  const pages = { conexoes: <div>conexoes-page</div> };
   const at = (role: NavRole, route: Route, nav: (to: Route) => void = noop) => render(
     <Configuracoes route={route} role={role} nav={nav} isMobile={false} connected cockpit={cockpit} account={{}} usageDock={dock} onOpenSession={noop} onOpenTerminal={noop} pages={pages} />,
   );
-  it('renders each page for an admin', () => {
-    for (const [route, text] of [['/configuracoes/skills', 'skills-page'], ['/configuracoes/conexoes', 'conexoes-page'], ['/configuracoes/docs', 'docs-page']] as const) {
-      at('admin', route);
-      expect(screen.getByText(text)).toBeTruthy();
-      cleanup();
-    }
+  it('renders Conexões for an admin', () => {
+    at('admin', '/configuracoes/conexoes');
+    expect(screen.getByText('conexoes-page')).toBeTruthy();
   });
-  it('lists the three sections in the side nav for an admin, not for a student', () => {
-    at('admin', '/configuracoes/skills');
+  it('lists Conexões in the side nav for an admin, with no Skills or Docs', () => {
+    at('admin', '/configuracoes/conexoes');
     const text = screen.getByRole('navigation', { name: 'Seções de configurações' }).textContent ?? '';
-    for (const l of ['Skills', 'Conexões', 'Docs']) expect(text).toContain(l);
+    expect(text).toContain('Conexões');
+    for (const l of ['Skills', 'Docs']) expect(text).not.toContain(l);
   });
-  it('sends a student away from the moved pages and never renders them', () => {
-    for (const route of ['/configuracoes/skills', '/configuracoes/conexoes', '/configuracoes/docs'] as const) {
+  it('sends a student away from Conexões and never renders it', () => {
+    for (const route of ['/configuracoes/conexoes'] as const) {
       const nav = vi.fn();
       at('student', route, nav);
       expect(nav).toHaveBeenCalledWith('/configuracoes');
@@ -90,10 +88,10 @@ describe('Configuracoes', () => {
     expect(nav).toHaveBeenCalledWith('/configuracoes');
   });
 
-  it('admin: eight sections, no Pessoas', () => {
+  it('admin: six sections, no Pessoas', () => {
     mount('admin');
     const nav = screen.getByRole('navigation', { name: 'Seções de configurações' });
-    expect(nav.textContent).toBe('ContaUsoMáquinaMáquinasSkillsConexõesDocsAvançado');
+    expect(nav.textContent).toBe('ContaUsoMáquinaMáquinasConexõesAvançado');
   });
 
   it('root: Avançado holds bypass, terminal and restart', () => {

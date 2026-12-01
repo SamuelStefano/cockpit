@@ -26,8 +26,8 @@ export function PackPanel({ view, installing, compact, onInstall, onOpen }: Prop
             <Badge tone="orange">pack</Badge>
             <Badge tone={complete ? 'green' : 'neutral'}>{installedCount}/{members.length} instaladas</Badge>
           </div>
-          <h3 className="text-[14px] font-semibold text-neutral-100">{pack.name}</h3>
-          {!compact && pack.description && <p className="mt-0.5 max-w-2xl text-[13px] leading-snug text-neutral-500">{pack.description}</p>}
+          <h3 className="text-[15px] font-semibold text-neutral-100">{pack.name}</h3>
+          {!compact && pack.description && <p className="mt-0.5 max-w-2xl text-[14px] leading-snug text-neutral-400">{pack.description}</p>}
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {missingSuggested.length > 0 && complete && (

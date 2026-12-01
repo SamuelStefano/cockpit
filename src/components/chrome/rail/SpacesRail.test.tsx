@@ -68,6 +68,8 @@ describe('SpacesRail', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Agentes' }));
     expect(p.nav).toHaveBeenCalledWith('/agentes');
     expect(screen.getByLabelText('2 pendentes')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Biblioteca' }));
+    expect(p.nav).toHaveBeenCalledWith('/biblioteca');
     fireEvent.click(screen.getByRole('button', { name: 'Configurações' }));
     expect(p.nav).toHaveBeenCalledWith('/configuracoes');
     for (const name of ['Trabalho', 'Equipe', 'Explorar']) expect(screen.queryByRole('button', { name })).toBeNull();
@@ -93,7 +95,7 @@ describe('SpacesRail', () => {
 
   it('never shows a student a route they cannot open', () => {
     setup({ role: 'student' });
-    for (const name of ['Trabalho', 'Equipe', 'Explorar']) expect(screen.queryByRole('button', { name })).toBeNull();
+    for (const name of ['Trabalho', 'Equipe', 'Explorar', 'Biblioteca']) expect(screen.queryByRole('button', { name })).toBeNull();
     expect(screen.getByRole('button', { name: 'Agentes' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Configurações' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Trabalho' })).toBeNull();

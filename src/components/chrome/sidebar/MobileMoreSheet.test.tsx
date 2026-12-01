@@ -12,7 +12,7 @@ const menu = () => within(screen.getByRole('navigation', { name: 'Rotas' })).get
 describe('MobileMoreSheet', () => {
   it('holds the account menu only: no Equipe, Explorar, Buscar or Configurações rows', () => {
     render(<MobileMoreSheet {...base} role="admin" />);
-    for (const name of ['Equipe', 'Explorar', 'Buscar', 'Configurações']) expect(screen.queryByRole('button', { name })).toBeNull();
+    for (const name of ['Equipe', 'Explorar', 'Biblioteca', 'Buscar', 'Configurações']) expect(screen.queryByRole('button', { name })).toBeNull();
   });
   it('lists each role its own account-menu routes', () => {
     for (const [role, names] of [['root', ['Pull requests', 'Pontos', 'Graph']], ['admin', ['Pull requests']], ['student', ['Pull requests']]] as const) {

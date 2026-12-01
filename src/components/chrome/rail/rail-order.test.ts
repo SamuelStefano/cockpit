@@ -80,8 +80,8 @@ describe('railTone', () => {
 describe('role targets', () => {
   it('never opens a route outside the role menu', () => {
     expect(canOpen('student', '/equipe')).toBe(false);
-    expect(canOpen('student', '/explorar')).toBe(false);
-    expect(canOpen('admin', '/explorar')).toBe(true);
+    expect(canOpen('student', '/biblioteca')).toBe(false);
+    expect(canOpen('admin', '/biblioteca')).toBe(true);
     expect(canOpen('student', '/prs')).toBe(true);
     expect(canOpen('student', '/agentes')).toBe(true);
   });

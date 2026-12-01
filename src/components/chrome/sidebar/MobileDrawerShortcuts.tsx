@@ -16,6 +16,7 @@ interface Shortcut { label: string; icon: IconName; to: Route; count?: number }
 export function drawerShortcuts(role: NavRole, views: BotView[]): Shortcut[] {
   const all: (Shortcut | null)[] = [
     canOpen(role, '/agentes') ? { label: 'Agentes', icon: 'users', to: '/agentes', count: pendingRequests(views) } : null,
+    canOpen(role, '/biblioteca') ? { label: 'Biblioteca', icon: 'book', to: '/biblioteca' } : null,
     canOpen(role, '/configuracoes') ? { label: 'Ajustes', icon: 'sliders', to: '/configuracoes' } : null,
   ];
   return all.filter((s): s is Shortcut => !!s);

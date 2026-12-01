@@ -7,8 +7,10 @@ import { RouteFallback } from './RouteFallback';
 import { ChunkErrorBoundary } from './ChunkErrorBoundary';
 import {
   Pontos,
-  Graph, Canvas, DesignSystem, Onboarding, EquipePage, EquipeHome, Agente, Base, Arcade, Prs, Explorar,
+  Graph, Canvas, DesignSystem, Onboarding, EquipePage, EquipeHome, Agente, Base, Arcade, Prs,
 } from './lazyRoutes';
+import { LibraryRoute } from './LibraryRoute';
+import { isLibraryRoute } from '../components/chrome/library/library-tabs';
 import type { ChatPanelProps } from '../components/chat/chat-panel-props';
 import type { TerminalsPanelProps } from '../components/Terminals';
 import type { Terminal } from '../data/types';
@@ -40,6 +42,7 @@ interface MobileState {
 interface RouteContentProps {
   route: Route;
   agentRoute?: { id: string; tab: AgentTab; open: (id: string, tab?: AgentTab) => void };
+  skillRoute: { id: string; open: (id: string) => void };
   isMobile: boolean;
   isAdmin: boolean;
   capsKnown: boolean;
@@ -54,7 +57,7 @@ interface RouteContentProps {
   mobile: MobileState;
 }
 
-export function RouteContent({ route, agentRoute, isMobile, isAdmin, capsKnown, isRoot, connected, cockpit, chatProps, termProps, onOpenSession, agent, layout, mobile }: RouteContentProps) {
+export function RouteContent({ route, agentRoute, skillRoute, isMobile, isAdmin, capsKnown, isRoot, connected, cockpit, chatProps, termProps, onOpenSession, agent, layout, mobile }: RouteContentProps) {
   const c = cockpit;
   const { onSendTo, onLaunchAgent, onTeamStateGet } = c;
   const role: NavRole = isRoot ? 'root' : isAdmin ? 'admin' : 'student';
@@ -86,7 +89,9 @@ export function RouteContent({ route, agentRoute, isMobile, isAdmin, capsKnown, 
       );
     }
     if (route === '/arcade') return <Arcade />;
-    if (route === '/explorar' && isAdmin) return <Explorar role={isRoot ? 'root' : 'admin'} onOpen={navigateTo} />;
+    if (isLibraryRoute(route) && isAdmin) {
+      return <LibraryRoute route={route} role={isRoot ? 'root' : 'admin'} cockpit={c} connected={connected} isAdmin={isAdmin} isRoot={isRoot} skillRoute={skillRoute} />;
+    }
     if (route === '/prs') {
       return <Prs connected={prsReady} onOpenSession={onOpenSession} onSendTo={c.onSendTo} onLaunchAgent={c.onLaunchAgent} />;
     }

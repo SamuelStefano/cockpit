@@ -8,9 +8,9 @@ afterEach(cleanup);
 const view = (id: string, state = 'idle') => ({ bot: { id, name: id, mascot: 'bit' }, state }) as never;
 
 describe('MobileDrawerShortcuts', () => {
-  it('shows Agentes with the pending count and Ajustes, nothing else', () => {
+  it('shows Agentes with the pending count, Biblioteca and Ajustes to an admin, nothing else', () => {
     render(<MobileDrawerShortcuts role="admin" views={[view('a', 'waiting'), view('b')]} onNavigate={vi.fn()} />);
-    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['1Agentes', 'Ajustes']);
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['1Agentes', 'Biblioteca', 'Ajustes']);
   });
 
   it('navigates on tap', () => {
@@ -24,6 +24,6 @@ describe('MobileDrawerShortcuts', () => {
   it('gives a student the same two shortcuts', () => {
     render(<MobileDrawerShortcuts role="student" views={[]} onNavigate={vi.fn()} />);
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Agentes', 'Ajustes']);
-    for (const name of ['Equipe', 'Trabalho', 'Explorar']) expect(screen.queryByRole('button', { name })).toBeNull();
+    for (const name of ['Equipe', 'Trabalho', 'Explorar', 'Biblioteca']) expect(screen.queryByRole('button', { name })).toBeNull();
   });
 });

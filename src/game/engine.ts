@@ -97,7 +97,7 @@ export function claimOnce(state: GameState, key: string, stamp: string): { state
 export function normalizeRoute(route: string): string {
   const path = route.split(/[?#]/)[0];
   if (path.startsWith('/configuracoes')) return '/configuracoes';
-  if (path.startsWith('/skills')) return '/skills';
+  if (path === '/biblioteca' || path.startsWith('/biblioteca/')) return '/biblioteca';
   if (path.startsWith('/c/')) return '/';
   if (path.startsWith('/agentes')) return '/agentes';
   return path || '/';
