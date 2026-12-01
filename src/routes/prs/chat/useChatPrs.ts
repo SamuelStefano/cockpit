@@ -25,7 +25,8 @@ export function useChatPrs(sessionId: string, markers: number, connected: boolea
   // Side by side there is room for the code at once; on a phone the list comes first.
   const fallback = open && !picked && typeof window !== 'undefined' && window.matchMedia?.(WIDE).matches ? groups[0]?.prs[0]?.url ?? null : null;
   const selectedUrl = picked ?? fallback;
-  const selected = prs.find((p) => p.url === selectedUrl) ?? null;
+  // The detail frame stands in for the summary while the list is still loading.
+  const selected = prs.find((p) => p.url === selectedUrl) ?? (selectedUrl ? state.details[selectedUrl]?.detail ?? null : null);
 
   useEffect(() => { if (open && connected && selectedUrl) requestPrDetail(selectedUrl); }, [open, connected, selectedUrl]);
 

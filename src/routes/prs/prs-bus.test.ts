@@ -17,6 +17,8 @@ const entry = () => getPrsState().sessions.s1!;
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date('2026-12-01T12:00:00Z'));
+  const mem = new Map<string, string>();
+  vi.stubGlobal('localStorage', { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => { mem.set(k, v); } });
   resetPrsBus();
   sent.length = 0;
   setPrsSender((m) => { sent.push(m); return true; });
@@ -25,6 +27,7 @@ afterEach(() => {
   resetPrsBus();
   setPrsSender(null);
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 describe('session PR list state', () => {
@@ -175,5 +178,49 @@ describe('PR frames refused by an older box', () => {
     notePrsRefusal('prs-get');
     clearPrsUnavailable();
     expect(getPrsState().unavailable).toBeNull();
+  });
+});
+
+describe('instant paint and progressive frames', () => {
+  it('paints the stored list at once and keeps its time while refreshing', () => {
+    frame({ prs: [pr(1)] });
+    const at = entry().receivedAt;
+    resetPrsBus();
+    vi.setSystemTime(new Date('2026-12-01T12:30:00Z'));
+    requestSessionPrs('s1', true);
+    expect(entry().session?.prs?.map((p) => p.number)).toEqual([1]);
+    expect(entry().receivedAt).toBe(at);
+    expect(entry().hydrating).toBe(true);
+  });
+
+  it('paints the stored global snapshot before the box answers', () => {
+    const snapshot = { fetchedAt: 1, mine: [pr(2)], merged: [], review: [], mergedSinceDays: 30, mergedTruncated: false };
+    prsDispatch({ t: 'prs', snapshot });
+    const at = getPrsState().snapshotAt;
+    resetPrsBus();
+    requestPrs();
+    expect(getPrsState().snapshot?.mine[0]?.number).toBe(2);
+    expect(getPrsState().snapshotAt).toBe(at);
+  });
+
+  it('keeps hydrating on a progress frame and holds the PRs of repos still loading', () => {
+    frame({ prs: [pr(1), { ...pr(5), repo: 'acme/slow' }] });
+    requestSessionPrs('s1', true);
+    frame({ prs: [pr(1)], loadingRepos: ['acme/slow'] });
+    expect(entry().hydrating).toBe(true);
+    expect(entry().session?.prs?.map((p) => p.number)).toEqual([1, 5]);
+    expect(entry().receivedAt).toBe(Date.now() - 0);
+    vi.setSystemTime(new Date('2026-12-01T12:00:09Z'));
+    frame({ prs: [pr(1), { ...pr(5), repo: 'acme/slow' }] });
+    expect(entry().hydrating).toBe(false);
+    expect(entry().receivedAt).toBe(Date.now());
+  });
+
+  it('ignores corrupt storage', () => {
+    localStorage.setItem('cockpit.prs.sessions.v1', '{nope');
+    localStorage.setItem('cockpit.prs.snapshot.v1', '[1');
+    expect(requestSessionPrs('s1', true)).toBe(true);
+    expect(requestPrs()).toBe(true);
+    expect(entry().session).toBeNull();
   });
 });

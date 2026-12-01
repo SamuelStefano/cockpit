@@ -88,6 +88,8 @@ export interface SessionPrs {
   mentionedUrls: string[];
   prs?: PrSummary[];
   error?: string;
+  // Repos still being read: a frame that carries it is progress, not the final list.
+  loadingRepos?: string[];
 }
 
 export interface PrsSnapshot {

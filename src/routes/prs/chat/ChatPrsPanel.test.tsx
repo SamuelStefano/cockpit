@@ -31,7 +31,7 @@ function Harness() {
 
 const open = () => fireEvent.click(screen.getByText('open'));
 
-beforeEach(() => { resetPrsBus(); setPrsSender(() => true); });
+beforeEach(() => { localStorage.clear(); resetPrsBus(); setPrsSender(() => true); });
 afterEach(() => { cleanup(); setPrsSender(null); resetPrsBus(); vi.useRealTimers(); });
 
 describe('ChatPrsPanel states', () => {

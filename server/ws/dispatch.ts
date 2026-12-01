@@ -86,6 +86,7 @@ import { buildBench } from '../bench';
 import { getPrDetail, getPrsSnapshot, getPrsSnapshotSwr, mergePr, peekPrsSnapshot } from '../github/prs';
 import { getPrDiff } from '../github/pr-diff';
 import { clearSessionPrsCache, getSessionPrs } from '../github/session-prs';
+import type { SessionPrs } from '../../shared/prs';
 import { buildCanvas } from '../canvas/index';
 import { withPlain } from '../mission-summary';
 import { readOrchestrator } from '../canvas/orchestrator';
@@ -630,7 +631,8 @@ export async function handle(ws: WebSocket, msg: ClientMsg, role?: Role, ctx: Ha
       return;
     }
     case 'prs-session-get': {
-      send(ws, { t: 'prs-session', session: await getSessionPrs(String(msg.sessionId ?? ''), msg.hydrate === true) });
+      const part = (session: SessionPrs) => send(ws, { t: 'prs-session', session });
+      part(await getSessionPrs(String(msg.sessionId ?? ''), msg.hydrate === true, part));
       return;
     }
     case 'prs-detail-get': {
