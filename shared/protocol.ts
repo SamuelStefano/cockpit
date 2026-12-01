@@ -482,6 +482,8 @@ export interface TeamBot {
   sessionId?: string;
   // Sessions this bot left behind on `team rotate` (newest last); a turn aimed at one still speaks as the bot.
   previousSessionIds?: string[];
+  // Parallel conversations opened beside the main one (`sessionId`): they speak as the bot but team_send and the Kanban never aim at them.
+  extraSessionIds?: string[];
   // Set by `team rotate`: the next turn starts a fresh session carrying the bot's handoff file. Cleared once it binds.
   rotatedAt?: number;
   profile: TeamProfile;

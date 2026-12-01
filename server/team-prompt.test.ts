@@ -8,6 +8,27 @@ const mk = (id: string, over: Partial<TeamBot> = {}): TeamBot => ({
 const team = [mk('capo1', { label: 'coo do tainan', primary: true }), mk('lead1', { parentId: 'capo1', instructions: 'escolha a hipótese' }), mk('kid11', { parentId: 'lead1' })];
 const SID = '11111111-1111-1111-1111-111111111111';
 
+describe('parallel conversations', () => {
+  const bound = [{ ...team[0], sessionId: SID }];
+  it('a fresh draft starts a new session as the bot and does not resume the main one', () => {
+    const t = botTurnParams(bound, 'new-bot-capo1', undefined, undefined, false, true);
+    expect(t).toMatchObject({ botId: 'capo1', side: true, resumeId: undefined });
+    expect(t?.appendSystemPrompt).toContain('capo1');
+  });
+  it('the draft of the bot without a main session is the main one', () => {
+    expect(botTurnParams(team, 'new-bot-capo1', undefined, undefined, false, true)?.side).toBeUndefined();
+  });
+  it('a recorded extra session resumes itself as a side conversation', () => {
+    const X = '33333333-3333-3333-3333-333333333333';
+    const t = botTurnParams([{ ...bound[0], extraSessionIds: [X] }], X, X);
+    expect(t).toMatchObject({ botId: 'capo1', side: true, resumeId: X });
+  });
+  it('the main turn still resumes the bound session', () => {
+    expect(botTurnParams(bound, 'bot-capo1', undefined)).toMatchObject({ resumeId: SID });
+    expect(botTurnParams(bound, 'bot-capo1', undefined)?.side).toBeUndefined();
+  });
+});
+
 describe('buildBotIdentity', () => {
   it('names the bot, carries its instructions and the chain of command', () => {
     const t = buildBotIdentity(team[1], team);

@@ -42,7 +42,7 @@ import { clearBotQuestion, sendTeamPending } from './team-pending-frames';
 import { sendSessionFile } from './session-file-frames';
 import { saveBotFile, sendBotComputer, sendBotFile, sendBotFiles } from './team-files-frames';
 import { sendWsDiff, sendWsLog, sendWsRepos, wsConnect, wsRestore, wsSync } from './agents-repo-frames';
-import { validateBotInput } from '../../shared/team';
+import { validateBotInput, botIdFromKey, MAX_BOT_CONVERSATIONS } from '../../shared/team';
 import { builderPrompt, builderSystemPrompt } from '../../shared/agent-builder';
 import { queueReleaseAt } from './ctx-guard';
 import { diffVersions, restoreVersion, versionsFor } from '../versions/service';
@@ -66,7 +66,7 @@ import { scanClaudeImport, applyClaudeImport } from '../claude-import';
 import { copyHintCommand, IMPORT_KINDS } from '../../shared/claude-import';
 import { detach } from './detach';
 import { rotateBot } from '../team-rotate';
-import { botLiveKey, startRun, routeSend, drainParked, runParkedInBackground, runParkedNow, acceptResumeOffer, refreshBusyElsewhere, orchestratorPaneTarget, type BgRunReject, type NowRunReject } from './runs';
+import { botLiveKey, botLiveCount, startRun, routeSend, drainParked, runParkedInBackground, runParkedNow, acceptResumeOffer, refreshBusyElsewhere, orchestratorPaneTarget, type BgRunReject, type NowRunReject } from './runs';
 import { threads, stopSession, resolveThreadKey, runningSessionIds } from './threads';
 import { clearAwaiting } from './awaiting';
 import { addParked, removeParked, editParked, moveParked, clearParked, retryParked, retargetParked, parkedView, isQueuePaused, setQueuePaused, REJECT_MESSAGE } from './parked';
@@ -1472,7 +1472,15 @@ export async function handle(ws: WebSocket, msg: ClientMsg, role?: Role, ctx: Ha
       // Skills selecionadas pela UI viram regras de negação das NÃO-selecionadas
       // (Skill(id)). Resolvido aqui (async) e passado adiante; vazio = todas ativas.
       const team = await getTeam();
-      const bot = botTurnFor(team, msg.sessionKey, msg.sessionId, role, await readMemoriesSafe(), executorConfigured());
+      // A draft key (`new-bot-<id>`) that is not the bot's own live first turn opens a PARALLEL conversation.
+      const draftBot = /^new-bot-/.test(msg.sessionKey) ? botIdFromKey(msg.sessionKey) : undefined;
+      const mainDraftLive = !!draftBot && threads.get(msg.sessionKey)?.sessionId === team.find((b) => b.id === draftBot)?.sessionId;
+      const fresh = !!draftBot && !msg.sessionId && !mainDraftLive;
+      const bot = botTurnFor(team, msg.sessionKey, msg.sessionId, role, await readMemoriesSafe(), executorConfigured(), fresh);
+      if (bot?.side && !threads.has(msg.sessionKey) && botLiveCount(bot.botId) >= MAX_BOT_CONVERSATIONS) {
+        send(ws, { t: 'error', sessionKey: msg.sessionKey, message: `limite de ${MAX_BOT_CONVERSATIONS} conversas simultâneas por agente — espere uma terminar` });
+        return;
+      }
       if (bot?.profile === 'full') await refreshAndBroadcast(team.find((b) => b.id === bot.botId));
       const disallowedSkills = [...new Set([...(await resolveSkillDeny(msg.skills)), ...(await botDenyRules(bot))])];
       // The human's next message in the bot's thread is the answer, picked or typed.
@@ -1496,6 +1504,7 @@ export async function handle(ws: WebSocket, msg: ClientMsg, role?: Role, ctx: Ha
         mcps: msg.mcps,
         effort: bot?.effort ?? msg.effort,
         botId: bot?.botId,
+        botSide: bot?.side || undefined,
         appendSystemPrompt: bot?.appendSystemPrompt,
         profile: bot?.profile,
         allowWorkflow: msg.allowWorkflow === true ? true : undefined,

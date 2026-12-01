@@ -15,6 +15,7 @@ const runs = vi.hoisted(() => ({
   fireCron: vi.fn(),
   drainParked: vi.fn(),
   botLiveKey: vi.fn(() => undefined),
+  botLiveCount: vi.fn((_id: string) => 0),
 }));
 vi.mock('./runs', () => runs);
 const bc = vi.hoisted(() => ({ send: vi.fn(), broadcast: vi.fn() }));
@@ -104,10 +105,20 @@ describe('send into a bot thread', () => {
     expect(o.appendSystemPrompt).toContain('coordene');
   });
 
-  it('a draft key resumes the bound session, and the bot pins its model', async () => {
+  it('a draft key while the bot has a main session opens a parallel one: no resume, side, pinned model', async () => {
     team.getTeam.mockResolvedValueOnce([{ ...capo, sessionId: SID, model: 'sonnet' }]);
     await handle(ws, send({}), 'admin');
-    expect(runs.startRun.mock.calls[0][0]).toMatchObject({ resumeId: SID, model: 'sonnet', botId: 'capo1' });
+    const o = runs.startRun.mock.calls[0][0];
+    expect(o).toMatchObject({ resumeId: undefined, model: 'sonnet', botId: 'capo1', botSide: true });
+    expect(o.appendSystemPrompt).toContain('Você é capo');
+  });
+
+  it('the cap refuses a third conversation of the same bot', async () => {
+    runs.botLiveCount.mockReturnValueOnce(2);
+    team.getTeam.mockResolvedValueOnce([{ ...capo, sessionId: SID }]);
+    await handle(ws, send({}), 'admin');
+    expect(runs.startRun).not.toHaveBeenCalled();
+    expect(bc.send).toHaveBeenCalledWith(ws, expect.objectContaining({ t: 'error', message: expect.stringContaining('limite de 2') }));
   });
 
   it('a plain send into the bound session still speaks as the bot', async () => {

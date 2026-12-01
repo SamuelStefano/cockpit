@@ -29,6 +29,8 @@ export const BOT_KEY_PREFIX = 'bot-';
 // existing new-→sessionId migration in useCockpit applies unchanged; server-side
 // turns (fatias B/D) use the bare `bot-<id>`.
 export const botDraftKey = (id: string) => `new-${BOT_KEY_PREFIX}${id}`;
+// Main conversation + parallel ones live at once, per bot. The VPS has 3.7 GB; each turn costs ~350 MB.
+export const MAX_BOT_CONVERSATIONS = 2;
 export const botThreadKey = (id: string) => `${BOT_KEY_PREFIX}${id}`;
 export function botIdFromKey(key: string): string | undefined {
   const m = /^(?:new-)?bot-([a-z0-9]{4,24})$/.exec(key);
