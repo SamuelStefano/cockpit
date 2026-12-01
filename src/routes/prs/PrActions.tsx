@@ -14,6 +14,7 @@ export function PrActions({ pr, detail, canMerge, sendTo, ciFirst = false, ...de
   const blocker = mergeBlocker(pr);
   const open = pr.state === 'open';
   const fixFirst = ciFirst && pr.checks === 'failure';
+  const draftHold = ciFirst && pr.isDraft;
   return (
     <div className="space-y-1.5">
       <div className="flex flex-wrap items-center gap-2">
@@ -21,7 +22,7 @@ export function PrActions({ pr, detail, canMerge, sendTo, ciFirst = false, ...de
           <Button size="sm" icon="wrench" onClick={actions.fixCi}>Consertar CI</Button>
         )}
         {open && canMerge && (
-          <Button size="sm" variant={fixFirst ? 'secondary' : 'primary'} icon="check" onClick={flow.start} disabled={!!blocker} title={blocker ?? undefined}>Mergear</Button>
+          <Button size="sm" variant={fixFirst || draftHold ? 'secondary' : 'primary'} icon="check" onClick={flow.start} disabled={!!blocker || draftHold} title={blocker ?? (draftHold ? 'Rascunho' : undefined)}>Mergear</Button>
         )}
         {open && canMerge && !fixFirst && pr.checks === 'failure' && (
           <Button size="sm" variant="secondary" icon="wrench" onClick={actions.fixCi}>Consertar CI</Button>
@@ -33,6 +34,7 @@ export function PrActions({ pr, detail, canMerge, sendTo, ciFirst = false, ...de
         {pr.state === 'merged' && <Badge tone="purple">Mergeada</Badge>}
         {pr.state === 'closed' && <Badge tone="red">Fechada</Badge>}
       </div>
+      {open && canMerge && draftHold && !blocker && <p className="text-[12px] text-neutral-400">Rascunho: marque como pronta para mergear.</p>}
       {open && canMerge && blocker && <p className="text-[12px] text-red-400">{blocker}</p>}
       {canMerge && <MergeModal pr={pr} flow={flow} />}
     </div>

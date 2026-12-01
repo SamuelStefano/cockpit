@@ -71,6 +71,9 @@ describe('ChatPrsPanel states', () => {
     open();
     const chip = screen.getByText('citada');
     expect(chip.className).toContain('rounded-full');
+    const title = screen.getByText('PR 1');
+    expect(title.className).toContain('line-clamp-2');
+    expect(title.className.split(' ')).not.toContain('block');
   });
 
   it('partial list warns, offers retry and shows no time text', () => {
@@ -154,6 +157,20 @@ describe('ChatPrsPanel CI failure', () => {
   });
 });
 
+describe('ChatPrsPanel draft', () => {
+  it('draft PR: Mergear is secondary, disabled, with the reason', () => {
+    render(<Harness />);
+    frame({ prs: [pr(1, { isDraft: true })], createdUrls: [pr(1).url] });
+    open();
+    fireEvent.click(screen.getByText('PR 1'));
+    const merge = screen.getByText('Mergear').closest('button')!;
+    expect(merge.hasAttribute('disabled')).toBe(true);
+    expect(merge.getAttribute('title')).toBe('Rascunho');
+    expect(merge.className).not.toContain('from-(--accent)');
+    expect(screen.getByText(/^Rascunho: /)).toBeTruthy();
+  });
+});
+
 describe('ChatPrsPanel navigation', () => {
   it('Esc closes only the merge modal first, then the panel, keeping the picked PR and the draft', () => {
     render(<Harness />);
@@ -203,22 +220,26 @@ describe('PrDiffFileCard paths', () => {
     expect(dir.className).toContain('truncate');
   });
 
-  it('wrapPaths keeps the file name whole with a middle ellipsis and no mid-word break', () => {
+  it('wrapPaths shows the whole file name on its own line with an end ellipsis only', () => {
     const long = { ...file, path: 'src/a/AdvancedSearchFilterPanel.test.tsx' };
     const { container } = render(<PrDiffFileCard {...props} file={long} wrapPaths />);
-    const line = container.querySelector('button span.flex-col > span:last-child')!;
-    expect(line.textContent).toBe('AdvancedSearchFilterPanel.test.tsx');
-    expect(line.children[0].className).toContain('truncate');
-    expect(line.children[1].className).toContain('shrink-0');
-    expect(container.innerHTML).not.toContain('break-all');
+    const name = container.querySelector('button[aria-hidden="true"]')!;
+    expect(name.textContent).toBe('AdvancedSearchFilterPanel.test.tsx');
+    expect(name.className).toContain('truncate');
+    expect(name.className).toContain('col-span-2');
     expect(container.innerHTML).not.toContain('<wbr');
   });
 
-  it('wrapPaths code uses one pinned line-number column on the phone', () => {
-    const rows = [{ t: 'add', oldLn: 0, newLn: 3, text: 'x' }, { t: 'del', oldLn: 4, newLn: 0, text: 'y' }] as never;
-    const { container } = render(<PrDiffFileCard {...props} open rows={rows} wrapPaths />);
-    expect(container.innerHTML).toContain('max-sm:hidden');
-    expect(container.textContent).toContain('4');
+  it('wrapPaths header icons are 44px touch targets', () => {
+    render(<PrDiffFileCard {...props} wrapPaths />);
+    for (const label of ['Copiar caminho', 'Abrir arquivo no GitHub']) {
+      const cls = screen.getByLabelText(label).className;
+      expect(cls).toContain('pointer-coarse:min-h-11');
+      expect(cls).toContain('pointer-coarse:min-w-11');
+    }
+    const viewed = screen.getByLabelText('Marcar como visto').closest('label')!;
+    expect(viewed.className).toContain('pointer-coarse:min-h-11');
+    expect(viewed.className).toContain('pointer-coarse:min-w-11');
   });
 
   it('default keeps the truncated rtl path', () => {
