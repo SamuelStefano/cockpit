@@ -183,7 +183,9 @@ describe('helpers', () => {
   });
   it('normalizes routes', () => {
     expect(normalizeRoute('/c/abc')).toBe('/');
-    expect(normalizeRoute('/skills/x')).toBe('/skills');
+    expect(normalizeRoute('/biblioteca/skills/x')).toBe('/biblioteca');
+    expect(normalizeRoute('/biblioteca/docs')).toBe('/biblioteca');
+    expect(normalizeRoute('/bibliotecafoo')).toBe('/bibliotecafoo');
     expect(normalizeRoute('/conexoes#ferramentas')).toBe('/conexoes');
   });
 });

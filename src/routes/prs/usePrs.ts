@@ -43,7 +43,7 @@ export function usePrs(connected: boolean) {
   const retryDetail = useCallback(() => { if (selectedUrl) requestPrDetail(selectedUrl); }, [selectedUrl]);
 
   return {
-    snapshot, loading: state.loading, tab, changeTab, filter, setFilter, orgs, visible, days,
+    snapshot, loading: state.loading, unavailable: state.unavailable, tab, changeTab, filter, setFilter, orgs, visible, days,
     total: tabList.length, selected, selectedUrl, select: setSelectedUrl,
     detail: selectedUrl ? state.details[selectedUrl] : undefined, refresh, retryDetail,
   };

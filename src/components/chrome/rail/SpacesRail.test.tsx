@@ -63,33 +63,42 @@ describe('SpacesRail', () => {
     expect(p.onNewAgent).toHaveBeenCalledOnce();
   });
 
-  it('routes the bottom buttons and counts pending agents on Equipe', () => {
+  it('routes the bottom buttons and counts pending agents on Agentes', () => {
     const p = setup({ pendingCount: 2 });
-    fireEvent.click(screen.getByRole('button', { name: 'Trabalho' }));
-    expect(p.nav).toHaveBeenCalledWith('/canvas');
-    fireEvent.click(screen.getByRole('button', { name: 'Equipe' }));
-    expect(p.nav).toHaveBeenCalledWith('/equipe');
+    fireEvent.click(screen.getByRole('button', { name: 'Agentes' }));
+    expect(p.nav).toHaveBeenCalledWith('/agentes');
     expect(screen.getByLabelText('2 pendentes')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Explorar' }));
-    expect(p.nav).toHaveBeenCalledWith('/explorar');
-    fireEvent.click(screen.getByRole('button', { name: /^Comandos/ }));
-    expect(p.onPalette).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: 'Biblioteca' }));
+    expect(p.nav).toHaveBeenCalledWith('/biblioteca');
     fireEvent.click(screen.getByRole('button', { name: 'Configurações' }));
     expect(p.nav).toHaveBeenCalledWith('/configuracoes');
+    for (const name of ['Trabalho', 'Equipe', 'Explorar']) expect(screen.queryByRole('button', { name })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Comandos/ })).toBeNull();
+  });
+
+  it('marks Agentes active on /agentes and on every /equipe route', () => {
+    for (const route of ['/agentes', '/agentes/loja', '/equipe', '/equipe/rotinas', '/equipe/mundo'] as const) {
+      setup({ route });
+      expect(screen.getByRole('button', { name: 'Agentes' }).getAttribute('aria-current')).toBe('page');
+      cleanup();
+    }
+    setup({ route: '/canvas' });
+    expect(screen.getByRole('button', { name: 'Agentes' }).getAttribute('aria-current')).toBeNull();
   });
 
   it('keeps every account-menu route in the profile menu', () => {
     setup();
     fireEvent.click(screen.getByRole('button', { name: 'Perfil' }));
     const names = within(screen.getByRole('navigation', { name: 'Rotas' })).getAllByRole('button').map((b) => b.getAttribute('aria-label'));
-    expect(names).toEqual(['Canvas', 'Pull requests', 'Pontos', 'Loja', 'Rotinas']);
+    expect(names).toEqual(['Pull requests', 'Pontos', 'Graph']);
   });
 
   it('never shows a student a route they cannot open', () => {
     setup({ role: 'student' });
-    for (const name of ['Trabalho', 'Equipe', 'Explorar']) expect(screen.queryByRole('button', { name })).toBeNull();
+    for (const name of ['Trabalho', 'Equipe', 'Explorar', 'Biblioteca']) expect(screen.queryByRole('button', { name })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Agentes' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Configurações' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /^Comandos/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Trabalho' })).toBeNull();
   });
 
   it('carries expand, new chat and the running chats while the side is collapsed', () => {
@@ -99,6 +108,8 @@ describe('SpacesRail', () => {
     expect(p.onExpand).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByRole('button', { name: 'Nova conversa' }));
     expect(p.onNew).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: /^Comandos/ }));
+    expect(p.onPalette).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByRole('button', { name: 'Rodando' }));
     expect(p.onSelectChat).toHaveBeenCalledWith('s1');
   });
@@ -106,7 +117,7 @@ describe('SpacesRail', () => {
   it('keeps expand and new chat above the scrolling list, however many agents there are', () => {
     setup({ collapsed: true, onNewAgent: vi.fn(), views: Array.from({ length: 20 }, (_, i) => view(`b${i}`)) });
     const names = screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'));
-    expect(names.slice(0, 4)).toEqual(['Ir pro chat', 'Expandir barra lateral', 'Nova conversa', 'Todas as conversas']);
+    expect(names.slice(0, 5)).toEqual(['Ir pro chat', 'Expandir barra lateral', 'Nova conversa', expect.stringMatching(/^Comandos/), 'Todas as conversas']);
     const list = screen.getByRole('button', { name: 'Todas as conversas' }).closest('.overflow-y-auto')!;
     expect(list).toBeTruthy();
     for (const name of ['Expandir barra lateral', 'Nova conversa']) expect(list.contains(screen.getByRole('button', { name }))).toBe(false);

@@ -16,7 +16,7 @@ export function RegistryNotice({ loading, error, onRetry }: Props) {
           : 'Não deu pra falar com o catálogo agora. As skills instaladas continuam funcionando.'}
       >
         <Button icon="rotate" onClick={onRetry}>Tentar de novo</Button>
-        <details className="text-center text-[12px] text-neutral-600">
+        <details className="text-center text-[13px] text-neutral-600">
           <summary className="cursor-pointer">Detalhes</summary>
           <span className="mt-1 block break-words font-mono">{error}</span>
         </details>

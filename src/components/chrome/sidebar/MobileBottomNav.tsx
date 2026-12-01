@@ -14,16 +14,15 @@ interface MobileBottomNavProps {
   account: AccountProps;
   onNavigate: (to: Route) => void;
   onConversations: () => void;
-  onSearch: () => void;
 }
 
-export function MobileBottomNav({ role, route, pending, conn, account, onNavigate, onConversations, onSearch }: MobileBottomNavProps) {
+export function MobileBottomNav({ role, route, pending, conn, account, onNavigate, onConversations }: MobileBottomNavProps) {
   const [more, setMore] = useState(false);
   return (
     <>
-      <MobileTabBar role={role} route={route} onNavigate={onNavigate} onConversations={onConversations} onMore={() => setMore(true)} />
+      <MobileTabBar role={role} route={route} pending={pending} onNavigate={onNavigate} onConversations={onConversations} onMore={() => setMore(true)} />
       {more && (
-        <MobileMoreSheet role={role} route={route} pending={pending} conn={conn} account={account} onNavigate={onNavigate} onSearch={onSearch} onClose={() => setMore(false)} />
+        <MobileMoreSheet role={role} route={route} conn={conn} account={account} onNavigate={onNavigate} onClose={() => setMore(false)} />
       )}
     </>
   );

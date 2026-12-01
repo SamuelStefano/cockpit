@@ -40,6 +40,20 @@ export function agentMeta(view: BotView): string {
   return [sector, view.bot.model].filter(Boolean).join(' · ');
 }
 
+const ACTIVE_STATES: readonly BotState[] = ['waiting', 'thinking', 'working'];
+
+// What the card says under the status: what the agent is on while it is active, else sector and model.
+export function agentActivity(view: BotView): string {
+  return ACTIVE_STATES.includes(view.state) && view.preview ? view.preview : agentMeta(view);
+}
+
+const attentionRank = (v: BotView): number => (v.state === 'waiting' ? 0 : v.state === 'thinking' || v.state === 'working' ? 1 : 2);
+
+// Agents waiting on the person first, then the ones working, then the rest; the list order holds inside each group.
+export function sortByAttention<T extends { view: BotView }>(rows: T[]): T[] {
+  return rows.map((r, i) => ({ r, i })).sort((a, b) => attentionRank(a.r.view) - attentionRank(b.r.view) || a.i - b.i).map((x) => x.r);
+}
+
 export interface AgentRowData { view: BotView; isLeader: boolean }
 
 export function agentRowsOf(shown: BotView[], all: BotView[]): AgentRowData[] {

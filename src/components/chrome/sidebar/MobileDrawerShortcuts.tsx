@@ -2,7 +2,7 @@ import type { BotView } from '../../../routes/equipe/team-view';
 import type { Route } from '../../../useRoute';
 import { Badge, Icon, tokens, type IconName } from '../../primitives';
 import type { NavRole } from '../nav-routes';
-import { canOpen, workRoute } from '../rail/rail-order';
+import { canOpen } from '../rail/rail-order';
 import { pendingRequests } from './mobile-pending';
 
 interface MobileDrawerShortcutsProps {
@@ -14,12 +14,10 @@ interface MobileDrawerShortcutsProps {
 interface Shortcut { label: string; icon: IconName; to: Route; count?: number }
 
 export function drawerShortcuts(role: NavRole, views: BotView[]): Shortcut[] {
-  const work = workRoute(role);
   const all: (Shortcut | null)[] = [
-    canOpen(role, '/equipe') ? { label: 'Equipe', icon: 'users', to: '/equipe', count: pendingRequests(views) } : null,
-    canOpen(role, '/agentes') ? { label: 'Agentes', icon: 'users', to: '/agentes' } : null,
-    work ? { label: 'Trabalho', icon: 'grip', to: work } : null,
-    canOpen(role, '/explorar') ? { label: 'Explorar', icon: 'compass', to: '/explorar' } : null,
+    canOpen(role, '/agentes') ? { label: 'Agentes', icon: 'users', to: '/agentes', count: pendingRequests(views) } : null,
+    canOpen(role, '/biblioteca') ? { label: 'Biblioteca', icon: 'book', to: '/biblioteca' } : null,
+    canOpen(role, '/configuracoes') ? { label: 'Ajustes', icon: 'sliders', to: '/configuracoes' } : null,
   ];
   return all.filter((s): s is Shortcut => !!s);
 }

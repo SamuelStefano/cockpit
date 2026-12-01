@@ -1,7 +1,7 @@
 import type { Route } from '../../../useRoute';
 import { navFor, type NavRole } from '../nav-routes';
 
-export type TeamTabId = 'pedidos' | 'rotinas' | 'memoria' | 'mundo';
+export type TeamTabId = 'agentes' | 'pedidos' | 'rotinas' | 'memoria' | 'loja' | 'mundo';
 
 export interface TeamTabDef {
   id: TeamTabId;
@@ -10,10 +10,12 @@ export interface TeamTabDef {
 }
 
 const ALL: TeamTabDef[] = [
+  { id: 'agentes', label: 'Agentes', route: '/agentes' },
   { id: 'pedidos', label: 'Pedidos', route: '/equipe' },
   { id: 'rotinas', label: 'Rotinas', route: '/equipe/rotinas' },
   { id: 'memoria', label: 'Memória', route: '/equipe/memoria' },
-  { id: 'mundo', label: 'Mundo', route: '/equipe/mundo' },
+  { id: 'loja', label: 'Loja', route: '/agentes/loja' },
+  { id: 'mundo', label: 'Vila', route: '/equipe/mundo' },
 ];
 
 export function teamTabsFor(role: NavRole): TeamTabDef[] {

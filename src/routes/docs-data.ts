@@ -56,7 +56,7 @@ export const FILEMAP: { group: string; tone: string; files: { path: string; what
       { path: 'src/main.tsx', what: 'Bootstrap do React — monta o app na página.' },
       { path: 'src/App.tsx', what: 'Componente raiz: junta header, layouts, rotas e o estado global do cockpit.' },
       { path: 'src/useCockpit.ts', what: 'O cérebro do cliente: conexão WebSocket, sessões, envio de mensagens, telemetria, anexos.' },
-      { path: 'src/useRoute.ts', what: 'Roteador minúsculo entre as abas (/, /contextos, /skills, /uso, /admin, /docs) e o chat aberto (/c/<id>).' },
+      { path: 'src/useRoute.ts', what: 'Roteador minúsculo entre as abas (/, /equipe, /biblioteca, /configuracoes, /canvas) e o chat aberto (/c/<id>).' },
       { path: 'src/app/DesktopLayout.tsx', what: 'Layout de 3 painéis do desktop (sessões · chat · terminais), com recolher/redimensionar.' },
       { path: 'src/app/useGlobalShortcuts.ts', what: 'Atalhos globais de teclado (⌘K, navegação entre sessões, Esc).' },
       { path: 'src/app/useTerminalTabs.ts', what: 'Estado das abas de terminal abertas.' },
@@ -65,7 +65,7 @@ export const FILEMAP: { group: string; tone: string; files: { path: string; what
   {
     group: 'Frontend · componentes', tone: 'text-violet-300 border-violet-500/30 bg-violet-500/10',
     files: [
-      { path: 'src/components/chrome/', what: 'Header, barra de uso do plano, menu de rotas mobile e avisos (offline, quota) — um arquivo por peça.' },
+      { path: 'src/components/chrome/', what: 'Header, barra de uso do plano, menu da conta, navegação do celular e avisos (offline, quota) — um arquivo por peça.' },
       { path: 'src/components/Chat.tsx', what: 'Painel de chat: thread, banners (plano/falha/retomar), botão de terminal, scroll.' },
       { path: 'src/components/Sessions.tsx', what: 'Lista de sessões com busca, ações (favoritar/arquivar/excluir) e seção de arquivadas.' },
       { path: 'src/components/sessions/stale.ts · FunnelModal.tsx', what: 'Afunilar: escolhe as sessões paradas (protegendo favorita/aberta/rodando) e o modal que mostra o prompt antes de rodar.' },

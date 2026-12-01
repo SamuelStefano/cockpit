@@ -39,6 +39,14 @@ describe('useRoleLanding', () => {
     expect(mount({ route: '/configuracoes/conexoes', capsKnown: true, role: 'admin' }).nav).not.toHaveBeenCalled();
     expect(mount({ route: '/ds', capsKnown: true, role: 'admin' }).nav).not.toHaveBeenCalled();
   });
+  it('a student on any Biblioteca URL goes home; admin and root stay', () => {
+    for (const route of ['/biblioteca', '/biblioteca/docs', '/biblioteca/mais'] as Route[]) {
+      expect(mount({ route, capsKnown: true, role: 'student' }).nav).toHaveBeenCalledWith('/');
+      expect(mount({ route, capsKnown: true, role: 'admin' }).nav).not.toHaveBeenCalled();
+      expect(mount({ route, capsKnown: true, role: 'root' }).nav).not.toHaveBeenCalled();
+      expect(mount({ route, capsKnown: false, role: 'student' }).nav).not.toHaveBeenCalled();
+    }
+  });
   it('admin opening /pontos goes to chat (root only)', () => {
     expect(mount({ route: '/pontos', capsKnown: true, role: 'admin' }).nav).toHaveBeenCalledWith('/');
   });

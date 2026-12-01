@@ -71,6 +71,9 @@ const AGENT_ROLE: Role = process.env.DECK_AGENT_ROLE === 'admin' ? 'admin' : 'st
 // here. Routing is per account, so this agent only ever sees its own account's
 // frames; what it adds is the box side — a fellow's student box never serves them.
 const AGENT_ROOT = AGENT_ROLE === 'admin';
+// Opt-in written by agent-setup for an install on the account's own machine; an
+// isolated install on a shared host leaves it off (see authorize).
+const OWN_TERMINAL = AGENT_ROLE === 'admin' || process.env.DECK_AGENT_TERMINAL === '1';
 
 export interface Identity { agentId: string; privateKeyPem: string; publicKey: string }
 
@@ -232,7 +235,7 @@ function connect(relayUrl: string, id: Identity, onOpen: () => void, onClose: (c
         const sealed = new SealedHub({
           keys,
           link: ws,
-          serve: (peer) => serveConnection(peer as unknown as WebSocket, { role: AGENT_ROLE, root: AGENT_ROOT, transport: 'sealed', human: `${id.agentId}:${peer.devicePub.slice(0, 16)}` }),
+          serve: (peer) => serveConnection(peer as unknown as WebSocket, { role: AGENT_ROLE, root: AGENT_ROOT, ownTerminal: OWN_TERMINAL, transport: 'sealed', human: `${id.agentId}:${peer.devicePub.slice(0, 16)}` }),
           intercept: deviceFrameHandler(keys.pub, () => hub, id.agentId),
           onPeersChanged: () => {},
           boxId: id.agentId,
@@ -248,7 +251,7 @@ function connect(relayUrl: string, id: Identity, onOpen: () => void, onClose: (c
         ws.on('close', () => { sealed.closeAll(); if (hub === sealed) hub = null; });
       } else {
         setClientSource({ clients: new Set([ws]) });  // broadcast sai por ESTE socket
-        serveConnection(ws, { role: AGENT_ROLE, root: AGENT_ROOT, sendCaps: false }); // relay é a fonte do caps
+        serveConnection(ws, { role: AGENT_ROLE, root: AGENT_ROOT, ownTerminal: OWN_TERMINAL, sendCaps: false }); // relay é a fonte do caps
       }
       // bootstrap do serveConnection já replaya o último snapshot (models/plan-usage/
       // stats) PRA ESTE socket; os loops periódicos (startLoops no runAgent) seguem
@@ -256,7 +259,7 @@ function connect(relayUrl: string, id: Identity, onOpen: () => void, onClose: (c
       // canBypass é capacidade LOCAL do agente (allowBypass + localOnly + role admin):
       // o relay sozinho não sabe disso e força false. Reporta a real pro relay casar
       // com o papel do browser — o bypass continua aplicado SÓ aqui (bypassAllowed).
-      ws.send(JSON.stringify({ t: 'agent-caps', canBypass: capsFor(AGENT_ROLE, CONFIG).canBypass, sealed: hub !== null && activeWs === ws }));
+      ws.send(JSON.stringify({ t: 'agent-caps', canBypass: capsFor(AGENT_ROLE, CONFIG).canBypass, terminal: OWN_TERMINAL, sealed: hub !== null && activeWs === ws }));
       sendPendingDiag(ws);
       // Listener adicional (coexiste com o do serveConnection): os frames de presença
       // do relay alternam os loops periódicos. São control-only — o dispatch os ignora

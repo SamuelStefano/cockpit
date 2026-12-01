@@ -5,7 +5,7 @@ import type { PrSummary, SessionPrs } from '../../../../shared/prs';
 import { PrDiffFileCard } from '../PrDiffFileCard';
 import { MergeModal } from '../MergeModal';
 import { useMergeFlow } from '../useMergeFlow';
-import { prsDispatch, resetPrsBus, setPrsSender } from '../prs-bus';
+import { notePrsRefusal, prsDispatch, resetPrsBus, setPrsSender } from '../prs-bus';
 import { ChatPrsPanel } from './ChatPrsPanel';
 import { useChatPrs } from './useChatPrs';
 
@@ -87,6 +87,15 @@ describe('ChatPrsPanel states', () => {
     expect(screen.getByText('Tentar de novo')).toBeTruthy();
     expect(screen.getAllByText('Voltar à conversa')).toHaveLength(2);
     expect(screen.queryByText(/GitHub não respondeu/)).toBeNull();
+  });
+
+  it('a box that refuses the PR frames says so and offers a retry', () => {
+    render(<Harness />);
+    open();
+    act(() => { notePrsRefusal('prs-session-get'); });
+    expect(screen.getByText('PRs indisponíveis nesta máquina')).toBeTruthy();
+    expect(screen.getByText(/recusou o pedido de PRs/)).toBeTruthy();
+    expect(screen.getByText('Tentar de novo')).toBeTruthy();
   });
 
   it('empty list offers both buttons', () => {

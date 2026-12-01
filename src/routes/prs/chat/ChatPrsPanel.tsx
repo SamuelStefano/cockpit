@@ -57,7 +57,7 @@ export function ChatPrsPanel({ state: s, deps }: ChatPrsPanelProps) {
   if (s.loading) list = <SkeletonCards count={3} />;
   else if (!repos && s.error) {
     list = (
-      <EmptyState icon="alertTriangle" size="sm" title="Não deu para carregar as PRs" description="Suas PRs continuam lá.">
+      <EmptyState icon="alertTriangle" size="sm" title={s.unavailable ? 'PRs indisponíveis nesta máquina' : 'Não deu para carregar as PRs'} description={s.unavailable ? s.error : 'Suas PRs continuam lá.'}>
         <Button variant="secondary" size="sm" icon="rotate" onClick={s.refresh} className={touch}>Tentar de novo</Button>
         <Button variant="ghost" size="sm" onClick={close} className={touch}>Voltar à conversa</Button>
       </EmptyState>

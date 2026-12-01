@@ -45,9 +45,9 @@ export function Queue() {
         <Card className="border-orange-500/20">
           <div className="mb-3 flex items-center gap-2">
             <Icon name="claude" size={15} className="text-orange-300" />
-            <h3 className="text-[14px] font-semibold text-neutral-100">Triagem do próximo prompt (sub-agente)</h3>
+            <h3 className="text-[15px] font-semibold text-neutral-100">Triagem do próximo prompt (sub-agente)</h3>
           </div>
-          <p className="mb-4 text-[13px] leading-relaxed text-neutral-400">
+          <p className="mb-4 text-[14px] leading-relaxed text-neutral-400">
             Se você mandar uma mensagem com o turno ainda rodando, o Deck dispara um agente leve e barato (Haiku, em modo só-leitura)
             pra classificar a sua mensagem e decidir o melhor destino. São quatro saídas possíveis:
           </p>
@@ -55,11 +55,11 @@ export function Queue() {
             {TRIAGE.map((t) => (
               <div key={t.label} className={`rounded-xl border p-3 ${t.box}`}>
                 <div className={`mb-1 inline-flex rounded-md px-1.5 py-0.5 text-[12px] font-semibold uppercase tracking-wide ${t.chip}`}>{t.label}</div>
-                <p className="text-[13px] leading-relaxed text-neutral-400">{t.body}</p>
+                <p className="text-[14px] leading-relaxed text-neutral-400">{t.body}</p>
               </div>
             ))}
           </div>
-          <p className="mt-3 text-[13px] leading-relaxed text-neutral-500">
+          <p className="mt-3 text-[14px] leading-relaxed text-neutral-500">
             A decisão e o motivo aparecem como uma etiqueta na sua mensagem. Na dúvida, o padrão é sempre <span className="font-medium text-neutral-400">enfileirar</span> — nada se perde.
             Parar o turno (<span className="font-medium text-neutral-400">Esc</span>) significa silêncio: também limpa a fila e cancela qualquer mensagem ainda em triagem.
           </p>

@@ -35,7 +35,7 @@ export function TokenEconomy() {
 
       <h3 className="mt-6 mb-2 text-sm font-medium text-neutral-300">Alavancas, por ganho</h3>
       <Card>
-        <table className="w-full text-left text-[13px]">
+        <table className="w-full text-left text-[14px]">
           <thead>
             <tr className="text-neutral-500">
               <th className="pb-2 font-medium">Alavanca</th>
@@ -54,16 +54,16 @@ export function TokenEconomy() {
       </Card>
 
       <h3 className="mt-6 mb-2 text-sm font-medium text-neutral-300">Verificação de harness</h3>
-      <p className="mb-3 text-[13px] text-neutral-500">
+      <p className="mb-3 text-[14px] text-neutral-500">
         Os pontos abaixo são o que um agente deve auditar num setup — o seu ou o de outra pessoa.
         Cada item é uma pergunta que se responde lendo arquivo, sem adivinhar.
       </p>
       <div className="grid gap-2">
         {HARNESS_CHECKS.map((c) => (
-          <Card key={c.id} className="text-[13px]">
+          <Card key={c.id} className="text-[14px]">
             <div className="font-medium text-neutral-300">{c.title}</div>
             <div className="mt-0.5 text-neutral-500">{c.why}</div>
-            <code className="mt-1.5 block overflow-x-auto rounded bg-neutral-900/70 px-2 py-1 text-[13px] text-orange-300/90">{c.probe}</code>
+            <code className="mt-1.5 block overflow-x-auto rounded bg-neutral-900/70 px-2 py-1 text-[14px] text-orange-300/90">{c.probe}</code>
           </Card>
         ))}
       </div>

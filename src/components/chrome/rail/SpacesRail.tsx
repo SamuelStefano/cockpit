@@ -6,6 +6,7 @@ import type { BitState } from '../../bit/bit-state';
 import { AgentAvatar } from './AgentAvatar';
 import { AgentOverflow } from './AgentOverflow';
 import { BoxChip } from './BoxChip';
+import { PaletteButton } from '../PaletteButton';
 import { RailChats } from '../sidebar/RailChats';
 import { RailBottom, type RailBottomProps } from './RailBottom';
 import { RailLogo } from './RailLogo';
@@ -25,13 +26,14 @@ export interface SpacesRailProps extends RailBottomProps {
   collapsed: boolean;
   onExpand: () => void;
   onNew: () => void;
+  onPalette: () => void;
   chatSessions: Session[];
   chatRunning?: Set<string>;
   activeChatId: string;
   onSelectChat: (id: string) => void;
 }
 
-function SpacesRailImpl({ bitState, views, selectedAgentId, onAll, onAgent, onNewAgent, onAddBox, collapsed, onExpand, onNew, chatSessions, chatRunning, activeChatId, onSelectChat, ...bottom }: SpacesRailProps) {
+function SpacesRailImpl({ bitState, views, selectedAgentId, onAll, onAgent, onNewAgent, onAddBox, collapsed, onExpand, onNew, onPalette, chatSessions, chatRunning, activeChatId, onSelectChat, ...bottom }: SpacesRailProps) {
   const { shown, hidden } = railAgents(views, selectedAgentId);
   return (
     <nav aria-label="Espaços" className="relative z-30 flex h-full w-20 shrink-0 flex-col items-center border-r border-(--border) bg-neutral-950 pb-3 pt-3.5">
@@ -41,6 +43,7 @@ function SpacesRailImpl({ bitState, views, selectedAgentId, onAll, onAgent, onNe
         <div className="flex shrink-0 flex-col items-center gap-1 pb-1">
           <IconButton icon="panelLeft" label="Expandir barra lateral" side="right" aria-expanded={false} onClick={onExpand} />
           <IconButton icon="squarePen" label="Nova conversa" side="right" onClick={onNew} />
+          <PaletteButton side="right" onClick={onPalette} />
         </div>
       )}
       <div className="scroll-thin flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto overflow-x-hidden pt-1">

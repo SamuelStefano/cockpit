@@ -1,4 +1,4 @@
-import { Suspense, useMemo, type ReactNode } from 'react';
+import { Suspense, useEffect, useMemo, type ReactNode } from 'react';
 import { MobileLayout } from '../components/Mobile';
 import { DesktopLayout } from './DesktopLayout';
 import { AgentCenter } from './AgentCenter';
@@ -7,8 +7,10 @@ import { RouteFallback } from './RouteFallback';
 import { ChunkErrorBoundary } from './ChunkErrorBoundary';
 import {
   Pontos,
-  Graph, Canvas, DesignSystem, Onboarding, EquipePage, EquipeHome, Agente, Base, Arcade, Prs, Explorar,
+  Graph, Canvas, DesignSystem, Onboarding, EquipePage, EquipeHome, Agente, Base, Arcade, Prs,
 } from './lazyRoutes';
+import { LibraryRoute } from './LibraryRoute';
+import { isLibraryRoute } from '../components/chrome/library/library-tabs';
 import type { ChatPanelProps } from '../components/chat/chat-panel-props';
 import type { TerminalsPanelProps } from '../components/Terminals';
 import type { Terminal } from '../data/types';
@@ -17,6 +19,8 @@ import { AGENT_EXECUTOR, AGENT_MEETINGS, AGENT_STORE, type AgentTab, type Route 
 import { SkeletonCards } from '../components/primitives';
 import { AgentsHome } from '../routes/agentes-office/AgentsHome';
 import { navigateTo } from '../lib/route-nav';
+import { TeamTabs } from '../components/chrome/team/TeamTabs';
+import type { NavRole } from '../components/chrome/nav-routes';
 import { ChatPrDepsContext, type ChatPrDeps } from '../routes/prs/chat/pr-deps-context';
 
 // The DFL snapshot is root-only on the server: the Canvas of a plain admin skips it.
@@ -38,6 +42,7 @@ interface MobileState {
 interface RouteContentProps {
   route: Route;
   agentRoute?: { id: string; tab: AgentTab; open: (id: string, tab?: AgentTab) => void };
+  skillRoute: { id: string; open: (id: string) => void };
   isMobile: boolean;
   isAdmin: boolean;
   capsKnown: boolean;
@@ -52,13 +57,17 @@ interface RouteContentProps {
   mobile: MobileState;
 }
 
-export function RouteContent({ route, agentRoute, isMobile, isAdmin, capsKnown, isRoot, connected, cockpit, chatProps, termProps, onOpenSession, agent, layout, mobile }: RouteContentProps) {
+export function RouteContent({ route, agentRoute, skillRoute, isMobile, isAdmin, capsKnown, isRoot, connected, cockpit, chatProps, termProps, onOpenSession, agent, layout, mobile }: RouteContentProps) {
   const c = cockpit;
-  const { onSendTo, onLaunchAgent } = c;
+  const { onSendTo, onLaunchAgent, onTeamStateGet } = c;
+  const role: NavRole = isRoot ? 'root' : isAdmin ? 'admin' : 'student';
+  const prsReady = connected && capsKnown;
   const prDeps = useMemo<ChatPrDeps | null>(
-    () => (isRoot ? { onOpenSession, onSendTo, onLaunchAgent, connected, onAllPrs: () => navigateTo('/prs') } : null),
-    [isRoot, connected, onOpenSession, onSendTo, onLaunchAgent],
+    () => ({ onOpenSession, onSendTo, onLaunchAgent, connected: prsReady, onAllPrs: () => navigateTo('/prs') }),
+    [prsReady, onOpenSession, onSendTo, onLaunchAgent],
   );
+  const onAgentsPage = route === '/agentes';
+  useEffect(() => { if (onAgentsPage && isAdmin && connected) onTeamStateGet(); }, [onAgentsPage, isAdmin, connected, onTeamStateGet]);
   const view = (() => {
     if (route === '/equipe/rotinas' || route === '/equipe/memoria' || route === '/equipe/mundo') {
       return (
@@ -80,13 +89,15 @@ export function RouteContent({ route, agentRoute, isMobile, isAdmin, capsKnown, 
       );
     }
     if (route === '/arcade') return <Arcade />;
-    if (route === '/explorar' && isAdmin) return <Explorar role={isRoot ? 'root' : 'admin'} onOpen={navigateTo} />;
-    if (route === '/prs' && isRoot) {
-      return <Prs role="root" connected={connected} onOpenSession={onOpenSession} onSendTo={c.onSendTo} onLaunchAgent={c.onLaunchAgent} />;
+    if (isLibraryRoute(route) && isAdmin) {
+      return <LibraryRoute route={route} role={isRoot ? 'root' : 'admin'} cockpit={c} connected={connected} isAdmin={isAdmin} isRoot={isRoot} skillRoute={skillRoute} />;
+    }
+    if (route === '/prs') {
+      return <Prs connected={prsReady} onOpenSession={onOpenSession} onSendTo={c.onSendTo} onLaunchAgent={c.onLaunchAgent} />;
     }
     if (route === '/pontos' && isRoot) {
       return (
-        <Pontos role="root" connected={connected} points={c.points} total={c.pointsTotal} loaded={c.pointsLoaded}
+        <Pontos connected={connected} points={c.points} total={c.pointsTotal} loaded={c.pointsLoaded}
           onPointsGet={c.onPointsGet} onPointsAdd={c.onPointsAdd} onPointsCorrect={c.onPointsCorrect}
           onPointsNote={c.onPointsNote} onPointsDelete={c.onPointsDelete}
           dflSnapshot={c.dflSnapshot} dflLoaded={c.dflLoaded} dflSyncing={c.dflSyncing}
@@ -115,7 +126,7 @@ export function RouteContent({ route, agentRoute, isMobile, isAdmin, capsKnown, 
     }
     if (route === '/canvas' && isAdmin) {
       return (
-        <Canvas role={isRoot ? 'root' : 'admin'} connected={connected} graph={c.canvasGraph} board={c.canvasBoard} loading={c.canvasLoading}
+        <Canvas connected={connected} graph={c.canvasGraph} board={c.canvasBoard} loading={c.canvasLoading}
           loadingSince={c.canvasLoadingSince} stale={c.canvasStale} sessions={c.sessions} running={c.running} runStart={c.runStart}
           onCanvasGet={c.onCanvasGet} onCanvasPos={c.onCanvasPos} onCanvasPosReset={c.onCanvasPosReset}
           onCanvasCardSave={c.onCanvasCardSave} onCanvasCardDelete={c.onCanvasCardDelete} onCanvasBudgetSave={c.onCanvasBudgetSave}
@@ -137,7 +148,9 @@ export function RouteContent({ route, agentRoute, isMobile, isAdmin, capsKnown, 
     }
     if (route === '/agentes' && agentRoute && (!agentRoute.id || agentRoute.id === AGENT_STORE || agentRoute.id === AGENT_MEETINGS || agentRoute.id === AGENT_EXECUTOR)) {
       return (
-        <div className="scroll-thin min-h-0 flex-1 overflow-y-auto">
+        <div className="flex min-h-0 flex-1 flex-col">
+          <TeamTabs role={role} active={agentRoute.id === AGENT_STORE ? 'loja' : 'agentes'} counts={{ pedidos: c.teamState?.followUps.length }} />
+          <div className="scroll-thin min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto w-full max-w-350 px-4 pb-8 pt-6 max-lg:pt-2 sm:px-8">
             {c.teamLoaded
               ? <AgentsHome tab={agentRoute.id === AGENT_MEETINGS ? 'reunioes' : agentRoute.id === AGENT_EXECUTOR ? 'executor' : agentRoute.id ? 'loja' : 'escritorio'}
@@ -147,6 +160,7 @@ export function RouteContent({ route, agentRoute, isMobile, isAdmin, capsKnown, 
                   views={agent.views} bots={c.bots} skills={c.skills} connected={connected} canEdit={isAdmin} onSkillList={c.onSkillList}
                   onSave={c.onTeamSave} onDelete={c.onTeamDelete} onOpen={agent.open} onProfile={(id, tab) => agentRoute.open(id, tab)} onNew={agent.openNew} />
               : <SkeletonCards />}
+          </div>
           </div>
         </div>
       );

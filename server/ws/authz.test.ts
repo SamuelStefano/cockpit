@@ -114,7 +114,7 @@ describe('authorize', () => {
       'agent-add-custom', 'agent-probe-draft', 'provider-probe',
       'claude-import-scan', 'claude-import-apply',
       'versions-restore', 'team-ws-repos-get', 'team-ws-connect',
-      'vault-put', 'vault-list', 'vault-rm', 'prs-get', 'prs-detail-get', 'prs-diff-get', 'prs-session-get', 'prs-merge', 'claude-account-get', 'claude-logout',
+      'vault-put', 'vault-list', 'vault-rm', 'claude-account-get', 'claude-logout',
     ] as const;
     expect([...ROOT_ONLY].sort()).toEqual([...owner].sort());
     for (const t of owner) {
@@ -188,5 +188,31 @@ describe('agents repo frames', () => {
     expect(authorize('student', 'team-ws-sync')).toBe(false);
     expect(authorize('admin', 'team-ws-connect', false)).toBe(false);
     expect(authorize('admin', 'team-ws-repos-get', true)).toBe(true);
+  });
+});
+
+describe('own box frames', () => {
+  const terminal = ['term-open', 'term-list', 'term-resume', 'term-input', 'term-resize', 'term-detach', 'term-close'] as const;
+
+  it('a student gets the terminal only on a box that opted in', () => {
+    for (const t of terminal) {
+      expect(authorize('student', t)).toBe(false);
+      expect(authorize('student', t, false, false)).toBe(false);
+      expect(authorize('student', t, false, true)).toBe(true);
+    }
+  });
+
+  it('the terminal opt-in grants nothing else', () => {
+    for (const t of ['admin-health', 'admin-env-set', 'vault-list', 'drop-list', 'purge', 'canvas-get'] as const) {
+      expect(authorize('student', t, false, true)).toBe(false);
+    }
+  });
+
+  it('every account reads and merges PRs with its own box gh login', () => {
+    for (const t of ['prs-get', 'prs-detail-get', 'prs-diff-get', 'prs-session-get', 'prs-merge'] as const) {
+      expect(ROOT_ONLY.has(t)).toBe(false);
+      expect(authorize('student', t)).toBe(true);
+      expect(authorize('admin', t)).toBe(true);
+    }
   });
 });
