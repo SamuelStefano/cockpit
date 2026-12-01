@@ -105,6 +105,27 @@ describe('Configuracoes', () => {
     mount('admin', '/configuracoes/avancado');
     expect(screen.queryByText('Reiniciar o Deck')).toBeNull();
   });
+
+  it('admin: Avançado links to the Executor page', () => {
+    history.replaceState(null, '', '/configuracoes/avancado');
+    mount('admin', '/configuracoes/avancado');
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir o Executor' }));
+    expect(location.pathname).toBe('/agentes/executor');
+  });
+});
+
+describe('Kanban button preference', () => {
+  it('is on by default, switches off and back, and is offered to admins only', () => {
+    localStorage.clear();
+    mount('admin');
+    const sw = screen.getByRole('switch', { name: 'Botão Kanban no topo do chat' });
+    expect(sw.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(sw);
+    expect(screen.getByRole('switch', { name: 'Botão Kanban no topo do chat' }).getAttribute('aria-checked')).toBe('false');
+    cleanup();
+    mount('student');
+    expect(screen.queryByRole('switch', { name: 'Botão Kanban no topo do chat' })).toBeNull();
+  });
 });
 
 describe('Configuracoes layout', () => {

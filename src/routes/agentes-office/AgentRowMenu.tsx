@@ -22,7 +22,7 @@ export function AgentRowMenu({ name, busy, canDelete, onDuplicate, onDelete }: A
         </Menu>
       }
     >
-      <Button variant="ghost" size="sm" square icon="ellipsis" aria-label={`Mais ações de ${name}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)} />
+      <Button variant="ghost" size="sm" square icon="ellipsis" className="pointer-coarse:h-11 pointer-coarse:w-11" aria-label={`Mais ações de ${name}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)} />
     </Popover>
   );
 }

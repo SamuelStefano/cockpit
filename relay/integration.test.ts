@@ -329,7 +329,7 @@ describe('relay integration (browser ↔ agent, per-account)', () => {
       b.send(JSON.stringify({ t: 'admin-health' }));
       await wait((m) => m.t === 'echo' && m.saw === 'admin-health');
       await expect(wait((m) => m.t === 'echo' && /^(points|pontos|drafts|admin-env|admin-mcp|admin-cli|admin-deck|agent-add-custom|agent-probe-draft)/.test(m.saw ?? ''), 300)).rejects.toThrow();
-      await wait((m) => m.t === 'error' && m.message === 'sem permissão');
+      await wait((m) => m.t === 'error' && m.message === 'sem permissão' && typeof m.denied === 'string' && /^(points|pontos|drafts|admin-|agent-)/.test(m.denied));
       b.close();
     }
 

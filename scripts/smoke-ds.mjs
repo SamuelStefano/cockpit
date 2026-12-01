@@ -59,21 +59,19 @@ try {
 
   // Paleta: o placeholder real é "Buscar…"; o diálogo da paleta tem nome próprio.
   await page.goto(`${BASE}/`, { waitUntil: 'networkidle', timeout: 20000 });
-  // The palette icon only shows in the collapsed rail; the expanded sidebar has no search button.
-  const collapse = page.getByRole('button', { name: 'Recolher barra lateral' });
-  if (await collapse.count()) await collapse.click();
-  await page.getByRole('button', { name: /^Comandos \((⌘K|Ctrl\+K)\)$/ }).click();
+  // The palette button sits beside the conversation search (or in the collapsed rail).
+  await page.getByRole('button', { name: /^Comandos \((⌘K|Ctrl\+K)\)$/ }).first().click();
   const palette = page.getByRole('dialog', { name: 'Paleta de comandos' });
   await palette.waitFor({ timeout: 5000 });
-  await palette.getByRole('combobox', { name: /Buscar comando/ }).fill('Arcade');
+  await palette.getByRole('combobox', { name: /Buscar comando/ }).fill('Configurações');
   await page.waitForTimeout(200);
-  const arcadeCmd = palette.getByRole('option', { name: /Abrir Arcade/ });
-  if (await arcadeCmd.count()) ok('paleta oferece Abrir Arcade');
-  else fail('Abrir Arcade não apareceu na paleta');
-  await arcadeCmd.click();
+  const settingsCmd = palette.getByRole('option', { name: /Ir para Configurações/ });
+  if (await settingsCmd.count()) ok('paleta oferece Ir para Configurações');
+  else fail('Ir para Configurações não apareceu na paleta');
+  await settingsCmd.click();
   await page.waitForTimeout(250);
-  if (page.url().endsWith('/arcade')) ok('comando abre o Arcade');
-  else fail('Arcade não abriu pelo comando da paleta');
+  if (page.url().includes('/configuracoes')) ok('comando abre as Configurações');
+  else fail('Configurações não abriu pelo comando da paleta');
 
   if (!errors.length) ok('sem erros de página');
   else fail(`erros de página: ${errors.join(' | ')}`);

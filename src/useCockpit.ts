@@ -87,7 +87,7 @@ import type { ConnState } from './components/primitives';
 import { recordClose, recordConnEvent } from './app/connectionTelemetry';
 import { toast } from './components/primitives/toast-bus';
 import { benchDispatch, failAllBenchPending, setBenchSender } from './components/primitives/livepreview/bench-bus';
-import { failAllPrsPending, prsDispatch, setPrsSender } from './routes/prs/prs-bus';
+import { failAllPrsPending, notePrsRefusal, prsDispatch, setPrsSender } from './routes/prs/prs-bus';
 import type { Phase } from './components/Chat';
 
 // Heartbeat app-level (watchdog de socket meio-aberto). Manda um ping a cada
@@ -1489,7 +1489,7 @@ export function useCockpit(): Cockpit {
             },
             key,
           );
-        } else {
+        } else if (!notePrsRefusal(msg.denied)) {
           notifyTurnError(sessionsRef.current.find((s) => s.id === activeRef.current)?.title ?? '', msg.message);
         }
         return;

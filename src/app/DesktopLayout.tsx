@@ -4,6 +4,7 @@ import { ChatWithFilePanel } from '../components/chat/file-panel/ChatWithFilePan
 import type { ChatPanelProps } from '../components/chat/chat-panel-props';
 import { TerminalsPanel, type TerminalsPanelProps } from '../components/Terminals';
 import { takeTerminalRequest, TERMINAL_TOGGLE_EVENT } from '../lib/terminal-request';
+import { canUseTerminal } from '../cockpit/terminal-access';
 
 export interface DesktopLayoutProps {
   chatProps: ChatPanelProps;
@@ -20,7 +21,7 @@ export function DesktopLayout({ chatProps, termProps, center, hideTerminals = fa
     window.addEventListener(TERMINAL_TOGGLE_EVENT, toggle);
     return () => window.removeEventListener(TERMINAL_TOGGLE_EVENT, toggle);
   }, []);
-  const open = terminalOpen && !hideTerminals;
+  const open = terminalOpen && !hideTerminals && canUseTerminal(chatProps.caps);
   return (
     <div ref={rowRef} className="flex min-h-0 flex-1">
       <div className="flex min-w-0 flex-1">

@@ -13,6 +13,9 @@ import { appOrigin } from '../lib/origin';
 import { SECTION_ROUTE, settingsSections } from '../routes/configuracoes/sections';
 
 const LIBRARY_ROUTE: Route = '/biblioteca';
+// Reachable by URL and kept out of the plain route list of ⌘K: Base by the lean menu, the Biblioteca through its own tab commands.
+const PALETTE_HIDDEN: readonly Route[] = ['/base', LIBRARY_ROUTE];
+
 const SUDO_QUERY = 'sudo make me a sandwich';
 const HIDDEN_EGGS: EggTrigger[] = ['iddqd', 'matrix', 'konami'];
 
@@ -46,7 +49,7 @@ export function usePaletteCommands(args: PaletteCommandsArgs): Cmd[] {
     const setM = (m: PermMode) => () => { setMode(m); onClose(); };
     // Every route the header offers, from the same list (navFor): the palette used
     // to reach only 5 of them, so ⌘K could not open pontos, crons, canvas…
-    const nav_: Cmd[] = navFor(role).filter((n) => n.to !== LIBRARY_ROUTE).map((n) => ({
+    const nav_: Cmd[] = navFor(role).filter((n) => !PALETTE_HIDDEN.includes(n.to)).map((n) => ({
       id: `go-${n.to === '/' ? 'chat' : n.to.slice(1)}`,
       label: `Ir para ${n.label}`,
       icon: n.icon,
@@ -70,11 +73,6 @@ export function usePaletteCommands(args: PaletteCommandsArgs): Cmd[] {
       { id: 'focus', label: 'Focar campo de mensagem', hint: '↵', icon: 'pencil', group: 'Ações', run: () => { nav('/'); onFocusComposer(); onClose(); } },
       { id: 'help', label: 'Mostrar atalhos de teclado', hint: '?', icon: 'command', group: 'Ações', run: () => { onClose(); onShowHelp(); } },
     ];
-    if (arcade) {
-      actions.push(
-        { id: 'arcade', label: 'Abrir Arcade', icon: 'zap', group: 'Ações', run: go('/arcade') },
-      );
-    }
     // Shown only on the exact phrase (the filter would otherwise list it for "sudo").
     if (sudo) {
       actions.push({ id: 'sudo-sandwich', label: SUDO_QUERY, icon: 'terminal', group: 'Ações', run: () => { foundEgg('sudo'); toast('Feito. 🥪 Você não é root, mas o Bit abriu uma exceção.'); onClose(); } });

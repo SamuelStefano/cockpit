@@ -6,7 +6,7 @@ import { ChangePasswordForm } from '../../components/profile/ChangePasswordForm'
 import { DropButton } from '../../components/drop/DropButton';
 import type { DropApi } from '../../cockpit/useDrops';
 import { usePersisted } from '../../lib/persist';
-import { SHOW_TOOLS_KEY, SHOW_TOOLS_DEFAULT, GROUP_NOTES_KEY, GROUP_NOTES_DEFAULT, NOTIFY_SOUND_KEY, NOTIFY_SOUND_DEFAULT, BIT_PLAYFUL_KEY, BIT_PLAYFUL_DEFAULT, HAPTICS_KEY, HAPTICS_DEFAULT, GAME_ENABLED_KEY, GAME_ENABLED_DEFAULT, GAME_SOUND_KEY, GAME_SOUND_DEFAULT } from '../../lib/prefs';
+import { SHOW_TOOLS_KEY, SHOW_TOOLS_DEFAULT, GROUP_NOTES_KEY, GROUP_NOTES_DEFAULT, NOTIFY_SOUND_KEY, NOTIFY_SOUND_DEFAULT, BIT_PLAYFUL_KEY, BIT_PLAYFUL_DEFAULT, HAPTICS_KEY, HAPTICS_DEFAULT, GAME_ENABLED_KEY, GAME_ENABLED_DEFAULT, GAME_SOUND_KEY, GAME_SOUND_DEFAULT, KANBAN_BUTTON_KEY, KANBAN_BUTTON_DEFAULT } from '../../lib/prefs';
 import { isIOS, isStandalone } from '../../lib/platform';
 import { requestNotifyPermission } from '../../lib/notify';
 import { DESKTOP_DOWNLOAD_URL, inDesktopApp } from '../../lib/desktop';
@@ -31,6 +31,7 @@ export function Conta({ account, role }: { account: AccountProps; role: NavRole 
   const [haptics, setHaptics] = usePersisted<boolean>(HAPTICS_KEY, HAPTICS_DEFAULT);
   const [gameOn, setGameOn] = usePersisted<boolean>(GAME_ENABLED_KEY, GAME_ENABLED_DEFAULT);
   const [gameSound, setGameSound] = usePersisted<boolean>(GAME_SOUND_KEY, GAME_SOUND_DEFAULT);
+  const [kanbanButton, setKanbanButton] = usePersisted<boolean>(KANBAN_BUTTON_KEY, KANBAN_BUTTON_DEFAULT);
   const [bitPlayful, setBitPlayful] = usePersisted<boolean>(BIT_PLAYFUL_KEY, BIT_PLAYFUL_DEFAULT);
   const badge = roleBadge(role);
 
@@ -59,6 +60,7 @@ export function Conta({ account, role }: { account: AccountProps; role: NavRole 
       <SettingsCard title="Preferências" flush>
         <SwitchRow label="Mostrar ferramentas" hint="Bash, Read, Grep… no chat" checked={showTools} onChange={() => setShowTools((v) => !v)} />
         <SwitchRow label="Agrupar notas do agente" hint="Só a resposta final fica solta" checked={groupNotes} onChange={() => setGroupNotes((v) => !v)} />
+        {role !== 'student' && <SwitchRow label="Botão Kanban no topo do chat" hint="No celular, fica no menu do chat" checked={kanbanButton} onChange={() => setKanbanButton((v) => !v)} />}
         <SwitchRow
           label="Som ao terminar o turno"
           hint={isIOS() ? (isStandalone() ? 'No iPhone/iPad o app em segundo plano fica pausado: o aviso só sai ao voltar' : 'Avisos no iPhone: instale o Deck na tela inicial (Compartilhar › Adicionar à Tela de Início)') : 'Beep curto, só com a aba fora de foco'}

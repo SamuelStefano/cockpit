@@ -28,6 +28,7 @@ import { BitMischief } from './bit/play/BitMischief';
 import { AttachmentModal } from './chat/AttachmentModal';
 import type { ChatPanelProps } from './chat/chat-panel-props';
 import { BotThreadContext, BOT_ANSWER_PLACEHOLDER } from './chat/bot-thread-context';
+import { canUseTerminal } from '../cockpit/terminal-access';
 
 export type { Phase };
 
@@ -99,7 +100,7 @@ export function ChatPanel({ session, messages, phase, settled = false, terminalB
         contextTokens={contextTokens} contextModel={contextModel} lastTurn={lastTurn} onNew={onNew}
         fullLoaded={c.fullLoaded} truncated={truncated} onOpenFull={onOpenFull} onLoadOlder={onLoadOlder} onOpenSummary={onOpenSummary}
         beforeGrow={c.captureAnchor}
-        setFullLoaded={c.setFullLoaded} onTerminal={onTerminal} terminalRunning={terminalRunning} terminalOpen={terminalOpen} usage={usage} onRename={onRename} onDelete={onDelete}
+        setFullLoaded={c.setFullLoaded} onTerminal={canUseTerminal(caps) ? onTerminal : undefined} terminalRunning={terminalRunning} terminalOpen={terminalOpen} usage={usage} onRename={onRename} onDelete={onDelete}
         selectedModel={model} onMenu={isMobile ? onMenu : undefined} teamSlot={teamSlot} agentSwitch={agentSwitch} phoneTeam={phoneTeam} restoring={restoring}
         agent={botDecor && { name: botDecor.name, avatar: botDecor.avatar, ...botDecor.header }}
       />

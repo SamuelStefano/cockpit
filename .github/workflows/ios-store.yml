@@ -28,7 +28,7 @@ on:
       action:
         description: status = read-only. push-dry-run = GETs only. push = write the listing. build = EAS build. submit = send to App Review (needs approval_ref).
         type: choice
-        options: [status, push-dry-run, push, build, submit]
+        options: [status, push-dry-run, push, build, submit, renew-signing]
         default: status
       version:
         description: App version string (push, push-dry-run). Example 0.1.0
@@ -47,6 +47,10 @@ on:
         type: choice
         options: [production, production-bundle]
         default: production
+      recipient_cert:
+        description: renew-signing only. PEM certificate (public) the new signing files are encrypted to.
+        type: string
+        default: ''
       approval_ref:
         description: submit only. Link to the written OK of the App Store Connect account owner (issue, PR or message URL).
         type: string
@@ -106,7 +110,7 @@ jobs:
           printf '%s\n' "$ASC_API_KEY_P8" > .secrets/asc-api-key.p8
 
       - name: Run the App Store Connect action
-        if: ${{ inputs.action != 'build' }}
+        if: ${{ inputs.action != 'build' && inputs.action != 'renew-signing' }}
         env:
           ACTION: ${{ inputs.action }}
           VERSION: ${{ inputs.version }}
@@ -134,9 +138,52 @@ jobs:
             *) echo "::error::unknown action ${ACTION}"; exit 1 ;;
           esac
 
+      - name: Renew the distribution certificate and profile (renew-signing only)
+        if: ${{ inputs.action == 'renew-signing' }}
+        env:
+          RECIPIENT_CERT: ${{ inputs.recipient_cert }}
+          OUT_DIR: ${{ runner.temp }}/signing
+          ASC_API_KEY_PATH: ${{ github.workspace }}/apps/ios/.secrets/asc-api-key.p8
+          ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s\n' "$RECIPIENT_CERT" | grep -q 'BEGIN CERTIFICATE' || { echo "::error::recipient_cert must be a PEM certificate"; exit 1; }
+          node scripts/renew-signing.mjs
+          printf '%s\n' "$RECIPIENT_CERT" > "$RUNNER_TEMP/recipient.pem"
+          tar -C "$OUT_DIR" -cf "$RUNNER_TEMP/signing.tar" dist.p12 dist.p12.password profile.mobileprovision
+          openssl cms -encrypt -binary -aes256 -in "$RUNNER_TEMP/signing.tar" -outform DER -out "$RUNNER_TEMP/signing.cms" "$RUNNER_TEMP/recipient.pem"
+          rm -rf "$OUT_DIR" "$RUNNER_TEMP/signing.tar"
+
+      - name: Upload the encrypted signing files (renew-signing only)
+        if: ${{ inputs.action == 'renew-signing' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: signing-encrypted
+          path: ${{ runner.temp }}/signing.cms
+          retention-days: 1
+
       - name: Install the shell (build only)
         if: ${{ inputs.action == 'build' }}
         run: npm ci --ignore-scripts
+
+      - name: Use the local signing files when they are set (build only)
+        if: ${{ inputs.action == 'build' }}
+        env:
+          IOS_DIST_P12_B64: ${{ secrets.IOS_DIST_P12_B64 }}
+          IOS_DIST_P12_PASSWORD: ${{ secrets.IOS_DIST_P12_PASSWORD }}
+          IOS_PROFILE_B64: ${{ secrets.IOS_PROFILE_B64 }}
+        # EAS-managed credentials hold a revoked certificate; local ones replace them without the Apple ID login.
+        run: |
+          set -euo pipefail
+          if [ -z "${IOS_DIST_P12_B64}" ]; then echo "no local signing secrets, EAS-managed credentials"; exit 0; fi
+          umask 077
+          mkdir -p .secrets
+          printf '%s' "$IOS_DIST_P12_B64" | base64 -d > .secrets/dist.p12
+          printf '%s' "$IOS_PROFILE_B64" | base64 -d > .secrets/profile.mobileprovision
+          jq -n --arg pw "$IOS_DIST_P12_PASSWORD" '{ios:{provisioningProfilePath:".secrets/profile.mobileprovision",distributionCertificate:{path:".secrets/dist.p12",password:$pw}}}' > credentials.json
+          jq '.build.production.ios.credentialsSource = "local"' eas.json > eas.json.tmp && mv eas.json.tmp eas.json
 
       - name: Queue the EAS build (build only)
         if: ${{ inputs.action == 'build' }}
@@ -148,4 +195,4 @@ jobs:
 
       - name: Remove the key
         if: always()
-        run: rm -f .secrets/asc-api-key.p8
+        run: rm -f .secrets/asc-api-key.p8 .secrets/dist.p12 .secrets/profile.mobileprovision credentials.json

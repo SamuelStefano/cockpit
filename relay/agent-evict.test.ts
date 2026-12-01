@@ -100,6 +100,19 @@ describe('several boxes paired to one account', () => {
     expect((await tab(url, B2).next((m) => m.t === 'agent-online')).plain).toBeUndefined();
   });
 
+  it('passes each box terminal opt-in to its own tabs only, and omits it for an older agent', async () => {
+    const { url, first, second } = await twoBoxes();
+    first.ws.send(JSON.stringify({ t: 'agent-caps', canBypass: false, terminal: true }));
+    second.ws.send(JSON.stringify({ t: 'agent-caps', canBypass: true, terminal: false }));
+    await new Promise((r) => setTimeout(r, 50));
+    const caps = async (box: string) => ((await tab(url, box).next((m) => m.t === 'caps')).caps as Record<string, unknown>);
+    expect(await caps(B1)).toMatchObject({ role: 'fellow', canBypass: false, canTerminal: true });
+    expect(await caps(B2)).toMatchObject({ role: 'fellow', canBypass: false, canTerminal: false });
+    first.ws.send(JSON.stringify({ t: 'agent-caps', canBypass: false }));
+    await new Promise((r) => setTimeout(r, 50));
+    expect('canTerminal' in (await caps(B1))).toBe(false);
+  });
+
   it('a tab already open hears plain when the agent reports its caps', async () => {
     const { url, first } = await twoBoxes();
     const t1 = tab(url, B1);

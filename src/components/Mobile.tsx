@@ -6,6 +6,7 @@ import type { ChatPanelProps } from './chat/chat-panel-props';
 import { TerminalsPanel, type TerminalsPanelProps } from './Terminals';
 import type { Terminal } from '../data/types';
 import { useEscapeLayer } from './primitives/useEscapeLayer';
+import { canUseTerminal } from '../cockpit/terminal-access';
 
 interface TerminalSheetProps {
   termProps: TerminalsPanelProps;
@@ -92,7 +93,7 @@ export function MobileLayout({ chatProps, termProps, drawer, setDrawer, termShee
         </MobileDrawer>
       )}
 
-      {termSheet && <TerminalSheet keyboardOpen={chatProps.keyboardOpen} termProps={termProps} onClose={() => setTermSheet(false)} />}
+      {termSheet && canUseTerminal(chatProps.caps) && <TerminalSheet keyboardOpen={chatProps.keyboardOpen} termProps={termProps} onClose={() => setTermSheet(false)} />}
     </div>
   );
 }

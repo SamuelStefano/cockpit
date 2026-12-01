@@ -16,7 +16,7 @@ const navIds = (role: NavRole) => renderHook(() => usePaletteCommands({ ...base,
 describe('usePaletteCommands navigation', () => {
   it('offers every route the header offers', () => {
     expect(navIds('student')).toHaveLength(navFor('student').length);
-    expect(navIds('student')).toEqual(['go-chat', 'go-agentes', 'go-configuracoes']);
+    expect(navIds('student')).toEqual(['go-chat', 'go-prs', 'go-agentes', 'go-configuracoes']);
     expect(navIds('root')).toEqual(expect.arrayContaining(['go-chat', 'go-pontos', 'go-equipe/rotinas', 'go-equipe/memoria']));
   });
 
@@ -65,12 +65,24 @@ describe('usePaletteCommands prompt link', () => {
   });
 });
 
+describe('usePaletteCommands lean menu', () => {
+  it('hides Explorar and Base from the palette but keeps Canvas and Vila', () => {
+    for (const r of ['root', 'admin'] as const) {
+      expect(navIds(r)).not.toContain('go-explorar');
+      expect(navIds(r)).not.toContain('go-base');
+      expect(navIds(r)).toEqual(expect.arrayContaining(['go-canvas', 'go-equipe/mundo']));
+    }
+  });
+
+  it('lists no Arcade command', () => {
+    const ids = renderHook(() => usePaletteCommands({ ...base, role: 'root' })).result.current.map((c) => c.id);
+    expect(ids).not.toContain('arcade');
+  });
+});
+
 describe('usePaletteCommands arcade', () => {
   const cmds = (query?: string) => renderHook(() => usePaletteCommands({ ...base, query })).result.current.map((c) => c.id);
   beforeEach(() => localStorage.clear());
-  it('offers the arcade commands to every role', () => {
-    expect(cmds()).toEqual(expect.arrayContaining(['arcade']));
-  });
   it('shows the sandwich command only on the exact phrase', () => {
     expect(cmds()).not.toContain('sudo-sandwich');
     expect(cmds('sudo')).not.toContain('sudo-sandwich');
@@ -86,7 +98,6 @@ describe('usePaletteCommands arcade', () => {
   it('hides all of it when the game is off', () => {
     savePref(GAME_ENABLED_KEY, false);
     expect(cmds('sudo make me a sandwich')).not.toContain('sudo-sandwich');
-    expect(cmds()).not.toContain('arcade');
     expect(cmds('matrix')).not.toContain('egg-matrix');
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BotView } from '../../../routes/equipe/team-view';
 import type { TeamBot } from '../../../../shared/protocol';
-import { canOpen, railAgents, railStatus, railTone, workRoute } from './rail-order';
+import { canOpen, railAgents, railStatus, railTone } from './rail-order';
 
 function view(id: string, over: Partial<BotView> = {}, parentId?: string): BotView {
   const bot = { id, name: id, parentId, label: '', instructions: '', mascot: { shape: 'blob', color: '#fff' }, profile: 'restricted', createdAt: 0, updatedAt: 0 } as unknown as TeamBot;
@@ -78,15 +78,11 @@ describe('railTone', () => {
 });
 
 describe('role targets', () => {
-  it('sends Trabalho to the first work route the role may open', () => {
-    expect(workRoute('root')).toBe('/canvas');
-    expect(workRoute('admin')).toBe('/canvas');
-    expect(workRoute('student')).toBeNull();
-  });
-
   it('never opens a route outside the role menu', () => {
     expect(canOpen('student', '/equipe')).toBe(false);
     expect(canOpen('student', '/biblioteca')).toBe(false);
     expect(canOpen('admin', '/biblioteca')).toBe(true);
+    expect(canOpen('student', '/prs')).toBe(true);
+    expect(canOpen('student', '/agentes')).toBe(true);
   });
 });

@@ -188,6 +188,8 @@ export function createRelay(cfg: RelayConfig) {
   // bypass = RCE root). A aplicação real continua no agente (bypassAllowed).
   // Keyed by agent id: each box reports its own capability.
   const agentBypass = new Map<string, boolean>();
+  // The box decides the terminal (its own opt-in); the relay only passes it on.
+  const agentTerminal = new Map<string, boolean>();
   // Agents that report `sealed: false` (DECK_E2E=off, or keys not loaded) never
   // answer a sealed hello: the tab is told so and skips the 10 s handshake wait.
   // Caps with no `sealed` field come from older agents, sealed or not: no hint.
@@ -198,7 +200,7 @@ export function createRelay(cfg: RelayConfig) {
   // Privilegiado = root/admin (canSeeAllAccounts). canBypass só pra esses E se o
   // agente reportou capacidade local; o agente reaplica o gate de qualquer forma.
   const capsFrame = (role: AccountRole, agentId: string | null) =>
-    JSON.stringify({ t: 'caps', caps: { role, canBypass: canSeeAllAccounts(role) && !!agentId && (agentBypass.get(agentId) ?? false) } });
+    JSON.stringify({ t: 'caps', caps: { role, canBypass: canSeeAllAccounts(role) && !!agentId && (agentBypass.get(agentId) ?? false), ...(agentId && agentTerminal.has(agentId) ? { canTerminal: agentTerminal.get(agentId) } : {}) } });
 
   // Labels/last-seen come from the DB; online state from the registry at send
   // time. Cached per account so an agent flapping doesn't hit the DB each time.
@@ -671,7 +673,7 @@ export function createRelay(cfg: RelayConfig) {
       // hides the name); root skips the parse, and browser frames are small (uploads
       // go in ~700KB chunks), so the other roles pay one JSON.parse per frame.
       if (id.role !== 'root' && isRootOnlyFrame(s)) {
-        ws.send(JSON.stringify({ t: 'error', message: 'sem permissão' }));
+        ws.send(JSON.stringify({ t: 'error', message: 'sem permissão', denied: (JSON.parse(s) as { t: string }).t }));
         return;
       }
       // Roteia opaco pro agente DAQUELA conta. A autenticidade fim-a-fim do frame
@@ -816,10 +818,11 @@ export function createRelay(cfg: RelayConfig) {
         }
       }
       if (maybeControlFrame(s, 'agent-caps')) {
-        let m: { t?: string; canBypass?: boolean; sealed?: boolean } = {};
+        let m: { t?: string; canBypass?: boolean; terminal?: boolean; sealed?: boolean } = {};
         try { m = JSON.parse(s); } catch { /* repassa abaixo */ }
         if (m.t === 'agent-caps') {
           agentBypass.set(st.agentId, !!m.canBypass);
+          if (typeof m.terminal === 'boolean') agentTerminal.set(st.agentId, m.terminal); else agentTerminal.delete(st.agentId);
           if (m.sealed === false) agentPlain.add(st.agentId); else agentPlain.delete(st.agentId);
           for (const [b] of registry.tabsOf(st.accountId, st.agentId)) {
             const role = (b as BrowserSock)._role;
@@ -860,6 +863,7 @@ export function createRelay(cfg: RelayConfig) {
       const tabs = registry.tabsOf(st.accountId, st.agentId);
       if (!registry.unbindAgent(st.accountId, st.agentId, ws)) return;
       agentBypass.delete(st.agentId);
+      agentTerminal.delete(st.agentId);
       agentPlain.delete(st.agentId);
       const next = registry.primary(st.accountId);
       for (const [tab, box] of tabs) {

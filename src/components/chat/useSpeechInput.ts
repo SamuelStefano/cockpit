@@ -6,7 +6,7 @@ import { rememberEngineFailure, hasRecentEngineFailure } from './speech-fallback
 // No toque a Web Speech API costuma faltar (iOS Safari/webviews) ou ser instável
 // — mas o TECLADO nativo tem ditado ótimo.
 import { isTouchMobile } from './touch';
-import { primeScribeAudio, scribeSupported, startScribe, type ScribeSession } from './call/scribe-capture';
+import { primeScribeAudio, scribePaused, scribeSupported, startScribe, type ScribeSession } from './call/scribe-capture';
 
 // Tipos mínimos da Web Speech API (não vêm no lib.dom de todo target). Só o que
 // usamos: ditado contínuo com resultados parciais e final por trecho.
@@ -203,7 +203,17 @@ export function useSpeechInput(value: string, setValue: (v: string) => void, foc
   };
 
   const startBrowserEngine = () => {
-    if (keyboardMode || !speechCtor()) { setListening(false); startKeyboard(); return; }
+    if (keyboardMode || !speechCtor()) {
+      wantRef.current = false;
+      setListening(false);
+      if (touch) startKeyboard();
+      else setError(speechErrorMessage('service-unavailable'));
+      return;
+    }
+    finalRef.current = '';
+    fastFailRef.current = 0;
+    everGotResultRef.current = false;
+    lastErrorRef.current = null;
     wantRef.current = true;
     setListening(true);
     begin();
@@ -218,8 +228,13 @@ export function useSpeechInput(value: string, setValue: (v: string) => void, foc
     setHint(null);
     wantRef.current = true;
     setListening(true);
+    let heard = '';
     scribeRef.current = startScribe({
-      onHeard: ({ text }) => { if (wantRef.current) setValueRef.current(joinTranscript(baseRef.current, text)); },
+      onHeard: ({ text }) => {
+        if (!wantRef.current) return;
+        heard = text;
+        setValueRef.current(joinTranscript(baseRef.current, text));
+      },
       onFatal: (message) => {
         scribeRef.current = null;
         wantRef.current = false;
@@ -229,14 +244,14 @@ export function useSpeechInput(value: string, setValue: (v: string) => void, foc
       onUnavailable: () => {
         scribeRef.current = null;
         if (!wantRef.current) return;
-        finalRef.current = '';
+        if (heard) baseRef.current = joinTranscript(baseRef.current, heard);
         startBrowserEngine();
       },
     });
   };
 
   const start = () => {
-    if (scribeSupported()) { stopScribe(); detach(); startScribeEngine(); return; }
+    if (scribeSupported() && !(scribePaused() && (touch || speechCtor()))) { stopScribe(); detach(); startScribeEngine(); return; }
     if (keyboardMode || !speechCtor()) { startKeyboard(); return; }
     detach();
     setError(null);
