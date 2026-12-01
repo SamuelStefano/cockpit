@@ -8,7 +8,9 @@ export interface DetailEntry { detail: PrDetail | null; loading: boolean; error?
 export interface DiffEntry { diff: PrDiff | null; loading: boolean; error?: string }
 // `hydrating`: the full list was asked and has not answered; the count-only ask
 // answering first must not make the panel look done.
-export interface SessionEntry { session: SessionPrs | null; hydrating: boolean }
+// `receivedAt`: when this client got the last COMPLETE list (the server does not stamp it).
+// `partial`: the shown list came with an error. `stale`: a refresh failed over a complete list.
+export interface SessionEntry { session: SessionPrs | null; hydrating: boolean; receivedAt?: number; partial?: boolean; stale?: boolean }
 export interface MergeResult { ok: boolean; message?: string }
 
 export interface PrsState {
@@ -107,8 +109,13 @@ export function requestSessionPrs(sessionId: string, hydrate: boolean): boolean 
   settleSession(sessionId, { hydrating: true });
   // A dropped frame or a box on an older agent never answers: stop the skeleton.
   sessionTimers.set(sessionId, setTimeout(() => {
-    const prev = state.sessions[sessionId]?.session;
-    settleSession(sessionId, { hydrating: false, session: prev ? { ...prev, error: 'O servidor não respondeu.' } : EMPTY_SESSION(sessionId, 'O servidor não respondeu.') });
+    const prevEntry = state.sessions[sessionId];
+    const prev = prevEntry?.session;
+    settleSession(sessionId, {
+      hydrating: false,
+      session: prev ? { ...prev, error: 'O servidor não respondeu.' } : EMPTY_SESSION(sessionId, 'O servidor não respondeu.'),
+      stale: !!prev?.prs && !prevEntry?.partial,
+    });
   }, SESSION_TIMEOUT_MS));
   return true;
 }
@@ -156,10 +163,19 @@ export function prsDispatch(msg: ServerMsg): void {
     const id = msg.session.sessionId;
     const prev = state.sessions[id];
     const full = !!msg.session.prs || !!msg.session.error;
-    // A count-only answer must not wipe the hydrated list the panel is showing.
-    const session = msg.session.prs || !prev?.session?.prs ? msg.session : { ...msg.session, prs: prev.session.prs };
-    if (full || !prev?.hydrating) settleSession(id, { session, hydrating: false });
-    else set({ sessions: { ...state.sessions, [id]: { session, hydrating: true } } });
+    const list = msg.session.prs ?? prev?.session?.prs;
+    // A count-only or error-only answer must not wipe the hydrated list the panel is showing.
+    const session: SessionPrs = msg.session.prs || !list
+      ? msg.session
+      : msg.session.error
+        ? { ...prev!.session!, error: msg.session.error }
+        : { ...msg.session, prs: list };
+    const flags: Partial<SessionEntry> = {};
+    if (msg.session.prs && !msg.session.error) Object.assign(flags, { receivedAt: Date.now(), partial: false, stale: false });
+    else if (msg.session.prs) Object.assign(flags, { partial: true, stale: false });
+    else if (msg.session.error && list) Object.assign(flags, prev?.partial ? { partial: true } : { stale: true });
+    if (full || !prev?.hydrating) settleSession(id, { session, hydrating: false, ...flags });
+    else set({ sessions: { ...state.sessions, [id]: { ...prev, session, hydrating: true, ...flags } } });
     return;
   }
   if (msg.t === 'prs-detail') {

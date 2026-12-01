@@ -30,11 +30,12 @@ interface PrDiffFileCardProps {
   prUrl: string;
   threads: PrReviewThread[];
   wrap: boolean;
+  wrapPaths?: boolean;
   onToggle: (path: string, open: boolean) => void;
   onViewed: (file: DiffFileView['file']) => void;
 }
 
-export const PrDiffFileCard = memo(function PrDiffFileCard({ file, rows, open, viewed, prUrl, threads, wrap, onToggle, onViewed }: PrDiffFileCardProps) {
+export const PrDiffFileCard = memo(function PrDiffFileCard({ file, rows, open, viewed, prUrl, threads, wrap, wrapPaths = false, onToggle, onViewed }: PrDiffFileCardProps) {
   const { dir, name } = splitPath(file.path);
   const code = useMemo(() => (open && rows.length <= HIGHLIGHT_MAX_ROWS ? rows.map((r) => (r.t === 'hunk' ? '' : r.text)).join('\n') : ''), [open, rows]);
   const shiki = useShikiTokens(code, langOf(file.path));
@@ -45,15 +46,17 @@ export const PrDiffFileCard = memo(function PrDiffFileCard({ file, rows, open, v
 
   return (
     <section id={fileAnchor(file.path)} className="scroll-mt-14 overflow-clip rounded-xl border border-neutral-800 bg-neutral-950 [content-visibility:auto] [contain-intrinsic-size:auto_3rem]">
-      <header className={`sticky top-0 z-10 flex items-center gap-2 bg-neutral-900/95 px-2 py-1.5 backdrop-blur-sm ${open ? 'border-b border-neutral-800' : ''}`}>
+      <header className={`sticky top-0 z-10 flex ${wrapPaths ? 'flex-wrap sm:flex-nowrap' : ''} items-center gap-2 bg-neutral-900/95 px-2 py-1.5 backdrop-blur-sm ${open ? 'border-b border-neutral-800' : ''}`}>
         <button
           type="button" onClick={() => onToggle(file.path, !open)} aria-expanded={open}
-          className={`flex min-w-0 flex-1 items-center gap-1.5 rounded-md py-1 text-left ${tokens.focusRing}`}
+          className={`flex min-w-0 flex-1 ${wrapPaths ? 'flex-wrap' : ''} items-center gap-1.5 rounded-md py-1 text-left ${tokens.focusRing}`}
         >
           <Icon name={open ? 'chevronDown' : 'chevronRight'} size={14} className="shrink-0 text-neutral-500" />
-          <span className={`min-w-0 truncate font-mono text-[12px] ${viewed ? 'text-neutral-500' : 'text-neutral-200'}`} title={file.path} dir="rtl">
-            <bdi><span className="text-neutral-500">{dir}</span>{name}</bdi>
-          </span>
+          {wrapPaths
+            ? <span className={`min-w-0 flex-1 break-all font-mono text-[12px] ${viewed ? 'text-neutral-400' : 'text-neutral-200'}`} title={file.path}><span className="text-neutral-400">{dir}</span>{name}</span>
+            : <span className={`min-w-0 truncate font-mono text-[12px] ${viewed ? 'text-neutral-500' : 'text-neutral-200'}`} title={file.path} dir="rtl">
+              <bdi><span className="text-neutral-500">{dir}</span>{name}</bdi>
+            </span>}
           {change && <Badge tone={change.tone}>{change.label}</Badge>}
           {isGenerated(file.path) && <Badge>Gerado</Badge>}
           {noteCount > 0 && <Badge tone="orange">{noteCount} {noteCount === 1 ? 'comentário' : 'comentários'}</Badge>}
@@ -70,7 +73,7 @@ export const PrDiffFileCard = memo(function PrDiffFileCard({ file, rows, open, v
       </header>
       {open && (
         <>
-          {file.previousPath && <p className="border-b border-neutral-800/80 px-3 py-1.5 font-mono text-[12px] text-neutral-500">antes: {file.previousPath}</p>}
+          {file.previousPath && <p className="border-b border-neutral-800/80 px-3 py-1.5 font-mono text-[12px] text-neutral-400 break-all">antes: {file.previousPath}</p>}
           {fileThreads.loose.length > 0 && (
             <div className="space-y-2 border-b border-neutral-800/80 p-3">
               {fileThreads.loose.map((t, i) => <PrThreadNote key={i} thread={t} />)}

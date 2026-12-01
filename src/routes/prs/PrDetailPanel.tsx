@@ -23,14 +23,15 @@ interface PrDetailPanelProps extends PrActionDeps {
   onRetry: () => void;
   // The chat panel already is that conversation: no button back to itself.
   hideSessionLink?: boolean;
+  wrapPaths?: boolean;
 }
 
-export function PrDetailPanel({ pr, entry, canMerge, onRetry, hideSessionLink = false, ...deps }: PrDetailPanelProps) {
+export function PrDetailPanel({ pr, entry, canMerge, onRetry, hideSessionLink = false, wrapPaths = false, ...deps }: PrDetailPanelProps) {
   const [tab, setTab] = useState<DetailTab>('code');
   const detail = entry?.detail ?? null;
   const loading = !detail && !entry?.error;
   return (
-    <div className="space-y-4 p-4 sm:p-5">
+    <div className={`space-y-4 p-4 sm:p-5 ${wrapPaths ? 'min-w-0 break-words' : ''}`}>
       <header className="space-y-2">
         <h2 className="text-[18px] font-semibold leading-snug text-neutral-100">{pr.title}</h2>
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[12px] text-neutral-500">
@@ -52,7 +53,7 @@ export function PrDetailPanel({ pr, entry, canMerge, onRetry, hideSessionLink = 
           <Button variant="ghost" size="xs" onClick={onRetry}>Tentar de novo</Button>
         </div>
       )}
-      {tab === 'code' && <PrDiffTab pr={pr} detail={detail} />}
+      {tab === 'code' && <PrDiffTab pr={pr} detail={detail} wrapPaths={wrapPaths} />}
       {tab === 'summary' && <PrSummaryTab pr={pr} body={detail?.body} />}
       {tab !== 'code' && tab !== 'summary' && loading && <Skeleton className="h-24 w-full" />}
       {tab === 'commits' && detail && <PrCommitsTab pr={pr} detail={detail} />}

@@ -15,7 +15,7 @@ export function ChatPrsRepoGroup({ group, created, selectedUrl, onSelect }: Chat
         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-orange-500/15 text-orange-300"><Icon name="gitPullRequest" size={14} /></span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[13px] font-medium text-neutral-100">{repoName(group.repo)}</span>
-          <span className="block truncate text-[12px] text-neutral-500">{orgOf(group.repo)}{counts && ` · ${counts}`}</span>
+          <span className="block truncate text-[12px] text-neutral-400">{orgOf(group.repo)}{counts && ` · ${counts}`}</span>
         </span>
         <Icon name="external" size={13} className="shrink-0 text-neutral-600 transition group-hover:text-neutral-300" />
       </a>

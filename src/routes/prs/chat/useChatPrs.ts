@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { PrSummary } from '../../../../shared/prs';
 import { getPrsState, requestPrDetail, requestSessionPrs, subscribePrs } from '../prs-bus';
 import { groupByRepo } from '../prs-view';
 
-const WIDE = '(min-width: 1024px)';
+export const WIDE = '(min-width: 1024px)';
 
 // `markers`: how many PR dividers the thread shows; a new one means the chat just
 // opened a PR, so the count on the button is asked again.
@@ -11,6 +11,7 @@ export function useChatPrs(sessionId: string, markers: number, connected: boolea
   const state = useSyncExternalStore(subscribePrs, getPrsState, getPrsState);
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
+  const listScroll = useRef(0);
   const entry = state.sessions[sessionId];
   const session = entry?.session ?? null;
 
@@ -35,6 +36,7 @@ export function useChatPrs(sessionId: string, markers: number, connected: boolea
     open, setOpen, groups, created, selected, selectedUrl, select: setPicked,
     count: session ? session.createdUrls.length + session.mentionedUrls.length : 0,
     createdCount: session?.createdUrls.length ?? 0,
+    partial: !!entry?.partial, stale: !!entry?.stale, receivedAt: entry?.receivedAt, listScroll,
     loading: !session?.prs && !session?.error && (entry?.hydrating ?? true), refreshing: !!entry?.hydrating, error: session?.error,
     detail: selectedUrl ? state.details[selectedUrl] : undefined, retryDetail, refresh,
   };
