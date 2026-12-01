@@ -14,6 +14,7 @@ import { TeamWorld } from './equipe/TeamWorld';
 import type { TalkState } from './equipe/world/talk-state';
 import type { TeamState } from '../../shared/team-state';
 import type { MeetingInput, TeamMeeting } from '../../shared/team-meeting';
+import type { TeamMessage } from '../../shared/team-messages';
 
 export type Tab = 'rotinas' | 'memoria' | 'mundo';
 
@@ -31,6 +32,7 @@ interface EquipePageProps {
   teamState?: TeamState | null;
   onTeamStateGet?: () => void;
   meetings?: TeamMeeting[];
+  teamMessages?: TeamMessage[];
   onMeetingsGet?: () => void;
   onMeetingStart?: (input: MeetingInput) => void;
   teamPaused?: boolean;
