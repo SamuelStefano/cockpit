@@ -28,7 +28,7 @@ export function PrActions({ pr, detail, canMerge, sendTo, ciFirst = false, ...de
           <Button size="sm" variant="secondary" icon="wrench" onClick={actions.fixCi}>Consertar CI</Button>
         )}
         {open && (
-          <Button size="sm" variant={canMerge && !ciFirst ? 'ghost' : 'secondary'} icon="sparkles" onClick={actions.review}>Revisar com IA</Button>
+          <Button size="sm" variant={canMerge || ciFirst ? 'ghost' : 'secondary'} icon="sparkles" onClick={actions.review}>Revisar com IA</Button>
         )}
         {pr.sessionId && <Button size="sm" variant="ghost" icon="message" onClick={actions.openSession}>Abrir conversa</Button>}
         {pr.state === 'merged' && <Badge tone="purple">Mergeada</Badge>}
