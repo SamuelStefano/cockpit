@@ -74,12 +74,15 @@ export interface WorldOptions {
   onOpenBot: (id: string) => void;
   onToggleBot: (id: string) => void;
   onReady?: () => void;
+  onSpeedChange?: (speed: number) => void;
 }
 
 export interface WorldHandle {
   update: (view: WorldView) => void;
   setMode: (mode: CameraMode) => void;
   setRecording: (recording: boolean) => void;
+  setSpeed?: (speed: number) => void;
+  getSpeed?: () => number;
   setSelection: (selecting: boolean, ids: string[]) => void;
   follow: (id: string | null) => void;
   screenPos: (id: string) => { x: number; y: number; w: number; h: number } | null;
