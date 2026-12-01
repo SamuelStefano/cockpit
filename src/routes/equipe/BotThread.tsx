@@ -1,3 +1,4 @@
+import { useTerminalToggle } from '../../lib/terminal-toggle-context';
 import { useMemo } from 'react';
 import { ChatPanel } from '../../components/Chat';
 import type { ChatBotDecor, ChatPanelProps } from '../../components/chat/chat-panel-props';
@@ -81,6 +82,7 @@ export function BotThread({ view, chatProps, bots, log, files, onProfile, profil
   const images = useMemo(() => botImageResolver(bot.id, files.botFileData, files.onBotFileGet), [bot.id, files.botFileData, files.onBotFileGet]);
   const showDock = !!computer && computer.previewOpen && !computer.takenOver;
   const ok = computer?.data?.status === 'ok' ? computer.data.computer : null;
+  const termToggle = useTerminalToggle();
   const chat = (
     <div className="min-h-0 flex-1">
       <ImageResolverContext.Provider value={images}>
@@ -88,6 +90,7 @@ export function BotThread({ view, chatProps, bots, log, files, onProfile, profil
           key={chatProps.session?.id ?? 'none'}
           {...chatProps}
           {...(bot.model ? { model: bot.model, modelLocked: 'fixado no bot' } : {})}
+          {...(termToggle ?? {})}
           onNew={noop}
           onHandoff={undefined}
           botDecor={botDecor}

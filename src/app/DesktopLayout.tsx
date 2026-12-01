@@ -3,6 +3,7 @@ import { ChatPanel } from '../components/Chat';
 import { ChatWithFilePanel } from '../components/chat/file-panel/ChatWithFilePanel';
 import type { ChatPanelProps } from '../components/chat/chat-panel-props';
 import { TerminalsPanel, type TerminalsPanelProps } from '../components/Terminals';
+import { TerminalToggleContext } from '../lib/terminal-toggle-context';
 import { takeTerminalRequest, TERMINAL_TOGGLE_EVENT } from '../lib/terminal-request';
 
 export interface DesktopLayoutProps {
@@ -24,7 +25,7 @@ export function DesktopLayout({ chatProps, termProps, center, hideTerminals = fa
   return (
     <div ref={rowRef} className="flex min-h-0 flex-1">
       <div className="flex min-w-0 flex-1">
-        {center ?? (
+        {center ? <TerminalToggleContext.Provider value={{ onTerminal: () => setTerminalOpen((o) => !o), terminalOpen: open }}>{center}</TerminalToggleContext.Provider> : (
           <div className="min-w-0 flex-1">
             <ChatWithFilePanel sessionId={chatProps.session?.id} files={chatProps.sessionFiles} isMobile={false}>
               <ChatPanel key={chatProps.session?.id ?? 'none'} {...chatProps} onTerminal={() => setTerminalOpen((o) => !o)} terminalOpen={open} />
