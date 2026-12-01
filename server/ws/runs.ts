@@ -39,7 +39,7 @@ import {
 } from './kill-class';
 import { authHold, isAuthFailure, markAuthBroken, AUTH_MESSAGE } from './auth-health';
 import { threadIsMarathon, MARATHON_AUTO_RESUME_CAP } from './marathon';
-import { bindBotSession, getTeam } from '../team';
+import { bindBotSession, bindBotSideSession, getTeam } from '../team';
 import { refreshAgentSource } from '../agent-source';
 import { botTurnParams, botDenyRules } from '../team-prompt';
 import { executorConfigured } from '../heavy-executor';
@@ -776,8 +776,8 @@ function hasRoom(sessionKey: string): boolean {
 
 // The first turn of a bot is where its continuous thread is born: persist the id
 // so the next turn resumes it, and tell every tab the bot now has a thread.
-function bindBot(botId: string, sessionId: string): void {
-  void bindBotSession(botId, sessionId).then((bots) => { if (bots) broadcast({ t: 'team', bots }); }, () => {});
+function bindBot(botId: string, sessionId: string, side = false): void {
+  void (side ? bindBotSideSession : bindBotSession)(botId, sessionId).then((bots) => { if (bots) broadcast({ t: 'team', bots }); }, () => {});
 }
 
 export function startRun(o: StartRunOptions): 'pane' | 'rejected' | 'parked' | undefined {
@@ -930,7 +930,7 @@ export function startRun(o: StartRunOptions): 'pane' | 'rejected' | 'parked' | u
     forkId,
     onEvent: (ev) => {
       translate(sessionKey, thread, ev);
-      if (!botBound && thread.sessionId) { botBound = true; bindBot(params.botId!, thread.sessionId); }
+      if (!botBound && thread.sessionId) { botBound = true; bindBot(params.botId!, thread.sessionId, params.botSide); }
       // The turn already answered and only waits on a background task: a restart
       // now must not resume it with "continue where you left off". If the task
       // finishes and the CLI continues, the next frame marks it live again below.
@@ -1428,8 +1428,15 @@ const botTurnEnds = new Map<string, number>();
 export const botLastTurnEnds = (): ReadonlyMap<string, number> => botTurnEnds;
 
 export function botLiveKey(botId: string, sessionId?: string): string | undefined {
-  for (const [k, t] of threads) if (t.params.botId === botId || (sessionId && t.sessionId === sessionId)) return k;
+  for (const [k, t] of threads) if (!t.params.botSide && (t.params.botId === botId || (sessionId && t.sessionId === sessionId))) return k;
   return undefined;
+}
+
+// Every live conversation of the bot, parallel ones included: the cap counts these.
+export function botLiveCount(botId: string): number {
+  let n = 0;
+  for (const t of threads.values()) if (t.params.botId === botId) n++;
+  return n;
 }
 
 // A routine never replaces a live bot turn: a plain cron replacing its own `cron-<id>`
