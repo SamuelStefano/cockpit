@@ -25,12 +25,12 @@ from pixkit import PALETTE, glyph_pixels
 
 ZOOM = 2
 VIEW_W, VIEW_H = 320, 288
-CAM_CENTER = (1760, 992)
+CAM_CENTER = (1808, 976)
 BOT_SPEED = 90
 STEPS = ((0.5, "0,5x"), (1, "1x"), (2, "2x"), (4, "4x"))
 STEP_MS = 3000
 CAST = ("ada", "otto")
-LOOP = ((51, 31), (60, 31), (60, 27), (51, 27))
+LOOP = ((51, 29), (62, 29), (62, 32), (51, 32))
 GREEN = (63, 209, 127, 255)
 CHIP_OFF = (34, 30, 48, 255)
 CHIP_EDGE = (90, 84, 110, 255)
