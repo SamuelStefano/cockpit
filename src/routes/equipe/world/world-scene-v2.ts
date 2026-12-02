@@ -8,7 +8,7 @@ import { nudgePills } from './pill-layout';
 import { V2_TILE_LAYERS, objects, propsOf, rectOf, tileOf, type Pt, type V2Map } from './world-v2-check';
 import {
   AVATAR_SHEET, animFrames, animKey, botAnim, boxBlocked, buildLayout, charDepth, depthsFor, findPathV2, fitZoomV2, frameAt, isTypingTarget,
-  nearestReachable, pcAnimName, pcState, pickZoom, resolveSeats, sheetFor, standPoint, stepZoomV2, tileAnimFrame, tileAnimations, tileAt,
+  nearestReachable, pcAnimName, pcState, pickZoom, resolvePlaced, sheetFor, standPoint, stepZoomV2, tileAnimFrame, tileAnimations, tileAt,
   gaitAnim, groundProps, type BotAnim, type BotsMeta, type Face4, type PcState, type Seat, type TileAnim, type V2Depths, type V2Layout,
 } from './world-v2-layout';
 
@@ -36,6 +36,7 @@ const JUMP_MS = 760;
 const JUMP_PX = 10;
 const TICK_MS = 80;
 
+const asksHuman = (v: NpcView): boolean => v.mode === 'waiting' && !v.meeting;
 const modeColor = (m: NpcView['mode'], meeting = false): number => (meeting ? MEET : m === 'working' ? GREEN : m === 'waiting' ? AMBER : GREY);
 const sheetTexture = (sheet: string): string => `v2-bot-${sheet}`;
 const faceFrom = (dx: number, dy: number): Face4 => (Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down'));
@@ -57,6 +58,7 @@ interface Pill {
   text: Phaser.GameObjects.Text;
   g: Phaser.GameObjects.Graphics;
   badge: Phaser.GameObjects.Text | null;
+  alert: Phaser.GameObjects.Text | null;
   h: number;
   w: number;
 }
@@ -213,7 +215,7 @@ class WorldSceneV2 extends Phaser.Scene {
 
   sync(view: WorldView): void {
     if (!this.ready) { this.pendingView = view; return; }
-    const seats = resolveSeats(this.layout, view.npcs);
+    const seats = resolvePlaced(this.layout, view.npcs);
     const live = new Set(view.npcs.map((n) => n.id));
     for (const [id, bot] of this.bots) if (!live.has(id)) this.removeBot(id, bot);
     for (const v of view.npcs) {
@@ -366,19 +368,26 @@ class WorldSceneV2 extends Phaser.Scene {
     if (this.anims.exists(key)) sprite.play(key, true);
   }
 
-  private makePill(label: string, dot: number | null, badge: string | null): Pill {
+  private makePill(label: string, dot: number | null, badge: string | null, alert = false): Pill {
     const g = this.add.graphics();
     const text = this.add.text(0, 0, label, { fontFamily: `${FONT}, monospace`, fontSize: '16px', color: '#ffffff' }).setOrigin(0, 0.5);
     const c = this.add.container(0, 0, [g, text]).setDepth(this.depths.labels);
-    const pill: Pill = { c, text, g, badge: null, h: 22, w: 0 };
+    const pill: Pill = { c, text, g, badge: null, alert: null, h: 22, w: 0 };
     this.pills.push(pill);
-    this.drawPill(pill, label, dot, badge);
+    this.drawPill(pill, label, dot, badge, alert);
     c.setScale(this.labelScale);
     return pill;
   }
 
-  private drawPill(p: Pill, label: string, dot: number | null, badge: string | null): void {
+  private drawPill(p: Pill, label: string, dot: number | null, badge: string | null, alert = false): void {
     p.text.setText(label);
+    if (alert && !p.alert) {
+      p.alert = this.add.text(0, -34, '!', { fontFamily: `${FONT}, monospace`, fontSize: '22px', color: '#fbbf24', stroke: '#0a0908', strokeThickness: 4 }).setOrigin(0.5, 0.5);
+      p.c.add(p.alert);
+    } else if (!alert && p.alert) {
+      p.alert.destroy();
+      p.alert = null;
+    }
     const pad = 6;
     const h = 22;
     const dotW = dot !== null ? 12 : 0;
@@ -434,17 +443,17 @@ class WorldSceneV2 extends Phaser.Scene {
       const ready = this.sheetState.get(sheet) === 'ready';
       const o = this.origin();
       const sprite = this.add.sprite(seat.x, seat.y, sheetTexture(ready ? sheet : sheetFor(this.meta, AVATAR_SHEET, AVATAR_SHEET)), 0).setOrigin(o.x, o.y).setVisible(ready);
-      const pill = this.makePill(v.name, modeColor(v.mode, v.meeting), v.badge);
+      const pill = this.makePill(v.name, modeColor(v.mode, v.meeting), v.badge, asksHuman(v));
       b = { view: v, sprite, pill, sheet, seat, route: [], face: seat.face, jumpAt: -1e9, lift: 0 };
       this.bots.set(v.id, b);
       if (!this.load.isLoading()) this.load.start();
     } else if (b.seat.tile.x !== seat.tile.x || b.seat.tile.y !== seat.tile.y) {
       const from = tileAt(this.raw, b.sprite.x, b.sprite.y - 1);
-      b.route = findPathV2(this.raw, this.layout.blocked, from, seat.tile);
+      b.route = seat.entry ? [...findPathV2(this.raw, this.layout.blocked, from, seat.entry), seat.tile] : findPathV2(this.raw, this.layout.blocked, from, seat.tile);
     }
     b.view = v;
     b.seat = seat;
-    this.drawPill(b.pill, v.name, modeColor(v.mode, v.meeting), v.badge);
+    this.drawPill(b.pill, v.name, modeColor(v.mode, v.meeting), v.badge, asksHuman(v));
   }
 
   private removeBot(id: string, b: Bot): void {

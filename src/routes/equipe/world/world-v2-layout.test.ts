@@ -5,7 +5,7 @@ import botsRaw from '../../../../public/world/v2/bots.json?raw';
 import { type Homes, type V2Map } from './world-v2-check';
 import {
   AVATAR_SHEET, FOOT_PAD, SEAT_DROP, animFrames, animKey, botAnim, gaitAnim, boxBlocked, buildLayout, charDepth, clampZoomV2, depthsFor, findPathV2, fitZoomV2,
-  frameAt, isTypingTarget, isWalkable, isWorldV2, nearestReachable, pcAnimName, pcState, pickZoom, resolveSeats, seatPoint, sheetFor, standPoint,
+  frameAt, isTypingTarget, isWalkable, isWorldV2, nearestReachable, pcAnimName, pcState, pickZoom, resolvePlaced, resolveSeats, seatPoint, sheetFor, standPoint,
   stepZoomV2, tileAnimFrame, tileAnimations, tileAt, type BotsMeta, type Face4, type SeatNpc,
 } from './world-v2-layout';
 
@@ -334,5 +334,49 @@ describe('ground surface under the feet', () => {
   it('is undefined outside the map', async () => {
     const { groundProps } = await import('./world-v2-layout');
     expect(groundProps(map, -5, -5)).toBeUndefined();
+  });
+});
+
+describe('resolvePlaced', () => {
+  const house = [...new Set(layout.desks.map((d) => d.house))].find((h) => (layout.houseSlots[h] ?? []).length > 0)!;
+  const placed = (id: string, over: Record<string, unknown> = {}) => ({ id, home: 'nowhere', mode: 'idle' as const, homeV2: house, ...over });
+
+  it('has benches and house floor slots to place bots on', () => {
+    expect(layout.benches.length).toBeGreaterThan(0);
+    expect(house).toBeDefined();
+  });
+
+  it('sits a waiting bot on a bench, entering from a walkable tile', () => {
+    const s = resolvePlaced(layout, [placed('w', { mode: 'waiting' })]).get('w')!;
+    expect(s.kind).toBe('bench');
+    expect(s.entry).toBeDefined();
+    expect(isWalkable(map, layout.blocked, s.entry!)).toBe(true);
+  });
+
+  it('puts an idle bot on the floor of its own house', () => {
+    const s = resolvePlaced(layout, [placed('i')]).get('i')!;
+    expect(s.kind).toBe('floor');
+    expect(layout.houseSlots[house]!.some((t) => same(t, s.tile))).toBe(true);
+  });
+
+  it('gives each idle bot of the same house its own tile', () => {
+    const seats = resolvePlaced(layout, ['a', 'b', 'c'].map((id) => placed(id)));
+    expect(new Set([...seats.values()].map((s) => `${s.tile.x},${s.tile.y}`)).size).toBe(3);
+  });
+
+  it('keeps the assignment stable across calls and input order', () => {
+    const npcs = ['a', 'b', 'c'].map((id) => placed(id));
+    expect(resolvePlaced(layout, [...npcs].reverse()).get('b')).toEqual(resolvePlaced(layout, npcs).get('b'));
+  });
+
+  it('sends a working bot to a desk and a meeting bot to a chair', () => {
+    const seats = resolvePlaced(layout, [placed('w', { mode: 'working' }), placed('m', { meeting: true })]);
+    expect(seats.get('w')!.kind).toBe('desk');
+    expect(seats.get('m')!.kind).toBe('chair');
+  });
+
+  it('keeps a bot without house or sector on the square', () => {
+    const s = resolvePlaced(layout, [{ id: 'maria-e2e', home: 'nowhere', mode: 'idle' as const }]).get('maria-e2e')!;
+    expect(s.kind).toBe('plaza');
   });
 });
