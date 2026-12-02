@@ -115,7 +115,8 @@ describe('click cost', () => {
 
   it('still reaches a nearby goal visiting a small part of the cap', () => {
     const stats = { visited: 0 };
-    expect(findFootPath(map, solids, from, { x: from.x + 96, y: from.y }, 48, stats).length).toBeGreaterThan(0);
+    const to = resolveTarget(map, solids, layout.reach, { x: from.x + 96, y: from.y })!;
+    expect(findFootPath(map, solids, from, to, 48, stats).length).toBeGreaterThan(0);
     expect(stats.visited).toBeLessThan(MAX_VISITS / 4);
   });
 
