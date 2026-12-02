@@ -1,6 +1,6 @@
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
-const srv = spawn('npm', ['run', 'dev'], { stdio: 'ignore' });
+const srv = spawn('npm', ['run', 'dev'], { stdio: 'ignore', detached: true });
 await new Promise((r) => setTimeout(r, 9000));
 const b = await chromium.launch();
 const p = await b.newPage({ viewport: { width: 960, height: 600 } });
@@ -16,4 +16,4 @@ console.log(JSON.stringify(await p.evaluate(() => {
   return { w: c.width, h: c.height, rect: [r.x, r.y, r.width, r.height], bright: nz };
 })));
 await p.screenshot({ path: '/tmp/god-probe.png' });
-await b.close(); srv.kill();
+await b.close(); process.kill(-srv.pid);

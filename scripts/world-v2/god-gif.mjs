@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 
 const out = process.argv[2] ?? '/tmp/god-frames';
 mkdirSync(out, { recursive: true });
-const srv = spawn('npm', ['run', 'dev'], { stdio: 'ignore' });
+const srv = spawn('npm', ['run', 'dev'], { stdio: 'ignore', detached: true });
 await new Promise((r) => setTimeout(r, 9000));
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
@@ -26,5 +26,5 @@ await page.mouse.move(300, 220, { steps: 8 });
 await page.mouse.up();
 await burst(800);
 await browser.close();
-srv.kill();
+process.kill(-srv.pid);
 writeFileSync(`${out}/count.txt`, String(n));
