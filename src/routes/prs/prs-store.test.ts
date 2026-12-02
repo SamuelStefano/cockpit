@@ -1,14 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import type { PrSummary, PrsSnapshot } from '../../../shared/prs';
+import type { PrSummary } from '../../../shared/prs';
 import { boxStore } from '../../cockpit/boxes-store';
-import { clearStoredPrs, loadStoredSession, loadStoredSnapshot, saveStoredSession, saveStoredSnapshot } from './prs-store';
+import { clearStoredPrs, loadStoredSession, saveStoredSession } from './prs-store';
 
 const mem = () => {
   const m = new Map<string, string>();
   return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v); } };
 };
 const pr = (n: number) => ({ url: `https://github.com/a/b/pull/${n}`, number: n, repo: 'a/b' }) as PrSummary;
-const snap = (n: number): PrsSnapshot => ({ fetchedAt: 1, mine: Array.from({ length: n }, (_, i) => pr(i)), merged: [], review: [], mergedSinceDays: 30, mergedTruncated: false });
 
 describe('prs-store per box', () => {
   it('a list saved under one box is invisible under another', () => {
@@ -41,20 +40,10 @@ describe('prs-store', () => {
     expect(loadStoredSession('s24', s)).not.toBeNull();
   });
 
-  it('caps list size and refuses a snapshot with an error', () => {
-    const s = mem();
-    saveStoredSnapshot({ ...snap(1), error: 'boom' }, 1, s);
-    expect(loadStoredSnapshot(s)).toBeNull();
-    saveStoredSnapshot(snap(500), 1, s);
-    expect(loadStoredSnapshot(s)?.snapshot.mine).toHaveLength(120);
-  });
-
   it('tolerates corrupt or foreign shapes', () => {
     const s = mem();
     s.setItem('cockpit.prs.sessions.v1', '{bad');
-    s.setItem('cockpit.prs.snapshot.v1', JSON.stringify({ receivedAt: 1, snapshot: { mine: 1 } }));
     expect(loadStoredSession('s1', s)).toBeNull();
-    expect(loadStoredSnapshot(s)).toBeNull();
     expect(loadStoredSession('s1', null)).toBeNull();
   });
 });
