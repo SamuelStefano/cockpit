@@ -5,6 +5,8 @@ import type { TeamMessage } from '../../../shared/team-messages';
 import { isRunning, MEETING_LIMITS, type MeetingInput, type TeamMeeting } from '../../../shared/team-meeting';
 import { MeetingPanel } from './MeetingPanel';
 import { NpcDialog } from './NpcDialog';
+import { AgentModal } from './AgentModal';
+import type { WatchView } from './world/watch-state';
 import { initialTalk, talkReducer, type TalkState } from './world/talk-state';
 import { navigateTo } from '../../lib/route-nav';
 import { agentPath } from '../../useRoute';
@@ -35,6 +37,9 @@ interface TeamWorldProps {
   onTalkOpen?: (botId: string, recording: boolean) => void;
   onTalkSend?: (botId: string, text: string, recording: boolean) => void;
   onTalkClose?: () => void;
+  watch?: WatchView;
+  onWatchOpen?: (botId: string) => void;
+  onWatchClose?: () => void;
 }
 
 const DEMO_TEAM: TeamBot[] = DEMO_BOTS.map((b) => ({ id: b.id, name: b.name, label: DEMO_ROLES[b.id] ?? '', instructions: '', mascot: { shape: 'blob', color: '#3fd17f' }, profile: 'full', createdAt: 0, updatedAt: 0 }));
@@ -53,7 +58,7 @@ const chipOn = 'border-emerald-400/40 bg-emerald-500/20 text-emerald-200';
 
 // 2D team world: bots as NPCs on a plaza, projects as houses on a street. The
 // canvas only ever receives names, states and counts (see world-state.ts).
-export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeetingsGet, onMeetingStart, mergedCounts, teamMessages, paused = false, onPauseSet, talk, onTalkOpen, onTalkSend, onTalkClose }: TeamWorldProps) {
+export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeetingsGet, onMeetingStart, mergedCounts, teamMessages, paused = false, onPauseSet, talk, onTalkOpen, onTalkSend, onTalkClose, watch, onWatchOpen, onWatchClose }: TeamWorldProps) {
   const demo = useMemo(() => isDemo(location.search), []);
   const v2 = useMemo(() => isWorldV2(location.search, storedV2()), []);
   const mapError = v2 ? null : WORLD_ERROR;
@@ -74,6 +79,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
   const [side, setSide] = useState<'top' | 'bottom'>('bottom');
   const [talkId, setTalkId] = useState<string | null>(null);
   const [followId, setFollowId] = useState<string | null>(null);
+  const [watchId, setWatchId] = useState<string | null>(null);
   const recordingRef = useRef(false);
   const [demoMeet, setDemoMeet] = useState(() => demoMeeting(location.search));
   const host = useRef<HTMLDivElement>(null);
@@ -162,6 +168,8 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
   useEffect(() => {
     if (talkId && onTalkOpen && !demo) onTalkOpen(talkId, ui.recording);
   }, [ui.recording]); // eslint-disable-line react-hooks/exhaustive-deps
+  const watchBot = watchId && !demo ? bots.find((b) => b.id === watchId) : undefined;
+  const closeWatch = () => { setWatchId(null); onWatchClose?.(); };
   const talkBot = talkId ? (demo ? DEMO_TEAM : bots).find((b) => b.id === talkId) : undefined;
   useEffect(() => {
     world.current?.setSpeed?.(speed);
@@ -219,15 +227,17 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
           </p>
         </>
       )}
-      {activeTalk && talkBot && (demo || onTalkSend) && (
+      {activeTalk && talkBot && !watchId && (demo || onTalkSend) && (
         <NpcDialog
           bot={talkBot} talk={activeTalk} side={side} recording={ui.recording} following={followId === talkBot.id}
           onSend={(t) => (demo ? demoSend(talkBot.id, t) : onTalkSend?.(talkBot.id, t, ui.recording))}
           onOpenPc={() => { if (!demo) navigateTo(agentPath(talkBot.id, 'computador')); }}
+          onWatch={onWatchOpen && !demo ? () => { setWatchId(talkBot.id); onWatchOpen(talkBot.id); } : undefined}
           onFollow={() => setFollowId((f) => (f === talkBot.id ? null : talkBot.id))}
           onClose={closeTalk}
         />
       )}
+      {watchId && watch && watchBot && !ui.recording && <AgentModal bot={watchBot} watch={watch} onClose={closeWatch} />}
       {ui.recording && (
         <button type="button" aria-label="Sair da gravação" className="absolute right-2 top-2 h-7 w-7 rounded-full border border-white/10 bg-white/5 text-[11px] text-white/40 opacity-30 hover:opacity-100" onClick={() => dispatch({ t: 'exit-recording' })}>×</button>
       )}
