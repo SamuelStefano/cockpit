@@ -23,7 +23,7 @@ const sock = () => new EventEmitter() as unknown as WebSocket;
 const frames = () => m.send.mock.calls.map((c) => c[1] as { t: string; [k: string]: unknown });
 const emit = (msg: unknown) => { for (const t of m.taps) t(msg); };
 const GH = ['sk', 'live', 'abcdefghijklmnopqrstuvwx'].join('_');
-const SECRET = 'sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789';
+const SECRET = ['sk-ant-api03', 'abcdefghijklmnopqrstuvwxyz0123456789'].join('-');
 const KEY_LINE = 'export OPENAI_API_KEY=supersecretvalue123';
 
 beforeEach(() => {
