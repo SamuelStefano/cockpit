@@ -375,7 +375,7 @@ export function isWorldV2(search: string, stored: string | null | undefined): bo
   const q = new URLSearchParams(search).get('v2');
   if (q === '1') return true;
   if (q === '0') return false;
-  return stored === '1';
+  return stored !== '0';
 }
 
 export const WORLD_V2_STORAGE_KEY = 'deck.world.v2';

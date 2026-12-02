@@ -272,8 +272,9 @@ describe('input and flag', () => {
   });
 
   it('turns v2 on by ?v2=1 or the stored flag, and off by default', () => {
-    expect(isWorldV2('', null)).toBe(false);
-    expect(isWorldV2('?demo=1', null)).toBe(false);
+    expect(isWorldV2('', null)).toBe(true);
+    expect(isWorldV2('?demo=1', undefined)).toBe(true);
+    expect(isWorldV2('?v2=0', null)).toBe(false);
     expect(isWorldV2('?v2=1', null)).toBe(true);
     expect(isWorldV2('?demo=1&v2=1', null)).toBe(true);
     expect(isWorldV2('', '1')).toBe(true);
