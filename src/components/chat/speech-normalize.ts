@@ -71,15 +71,16 @@ const SPOKEN_RE = new RegExp(
 );
 const markOf = (spoken: string) => SPOKEN_MARKS.find(([w]) => w === spoken.toLowerCase().replace(/\s+/g, ' '))?.[1] ?? '';
 const SENTENCE_START_RE = /(^|[.!?…]\s+)(\p{Ll}[\p{Ll}\p{N}]*)(?![\p{L}\p{N}])/gu;
+const AFTER_MARK_RE = /([.!?…]\s+)(\p{Ll}[\p{Ll}\p{N}]*)(?![\p{L}\p{N}])/gu;
 const MIN_WORDS_FOR_PERIOD = 3;
 
 // The browser engine returns pt-BR with no punctuation at all, and Scribe's realtime
 // endpoint documents no punctuation option. Idempotent: text that already has
 // marks and capitals passes through unchanged.
-export function punctuateDictation(text: string, final = false): string {
+export function punctuateDictation(text: string, final = false, startsSentence = true): string {
   if (!text) return text;
   let out = text.replace(SPOKEN_RE, (_m, spoken: string, tail: string) => markOf(spoken) + (tail ? ' ' : ''));
-  out = out.replace(SENTENCE_START_RE, (_m, lead: string, word: string) => lead + word[0].toUpperCase() + word.slice(1));
+  out = out.replace(startsSentence ? SENTENCE_START_RE : AFTER_MARK_RE, (_m, lead: string, word: string) => lead + word[0].toUpperCase() + word.slice(1));
   const body = out.trim();
   const words = body.split(/\s+/).length;
   if (final && words >= MIN_WORDS_FOR_PERIOD && /[\p{L}\p{N}]$/u.test(body) && !/^[/@!]/.test(body)) out = `${body}.`;

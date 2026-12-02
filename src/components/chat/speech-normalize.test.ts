@@ -76,4 +76,8 @@ describe('punctuateDictation', () => {
     expect(punctuateDictation(once, true)).toBe(once);
     expect(punctuateDictation('')).toBe('');
   });
+  it('does not capitalize the first word when it continues a typed phrase', () => {
+    expect(punctuateDictation('isso mesmo. depois vem', false, false)).toBe('isso mesmo. Depois vem');
+    expect(punctuateDictation('isso mesmo', false, true)).toBe('Isso mesmo');
+  });
 });
