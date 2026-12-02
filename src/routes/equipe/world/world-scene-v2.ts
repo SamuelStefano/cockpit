@@ -8,9 +8,10 @@ import type { MinimapSnapshot } from './world-minimap';
 import { parseFocus, wheelStep, type CameraMode } from './camera-mode';
 import { nudgePills } from './pill-layout';
 import { buildRoadGraph, createTraffic, stepTraffic, VEHICLE_MODELS, type Traffic } from './world-traffic';
+import { buildSolids, findFootPath, footBlocked, type Solids } from './world-collision';
 import { V2_TILE_LAYERS, objects, propsOf, rectOf, tileOf, type Pt, type V2Map } from './world-v2-check';
 import {
-  AVATAR_SHEET, animFrames, animKey, botAnim, boxBlocked, buildLayout, charDepth, depthsFor, findPathV2, fitZoomV2, frameAt, isTypingTarget,
+  AVATAR_SHEET, animFrames, animKey, botAnim, buildLayout, charDepth, depthsFor, findPathV2, fitZoomV2, frameAt, isTypingTarget,
   nearestReachable, pcAnimName, pcState, pickZoom, resolvePlaced, sheetFor, standPoint, stepZoomV2, tileAnimFrame, tileAnimations, tileAt,
   gaitAnim, groundProps, type BotAnim, type BotsMeta, type Face4, type PcState, type Seat, type TileAnim, type V2Depths, type V2Layout,
 } from './world-v2-layout';
@@ -35,8 +36,6 @@ const PILL = 0x14110f;
 const PILL_LINE = 0x39342e;
 
 const BOT_SPEED = 90;
-const FOOT_HALF_W = 6;
-const FOOT_H = 6;
 const PC_LIFT = 21;
 const LIGHTS_ALPHA = 0.5;
 const JUMP_MS = 760;
@@ -99,6 +98,7 @@ class WorldSceneV2 extends Phaser.Scene {
   private raw!: V2Map;
   private meta!: BotsMeta;
   private layout!: V2Layout;
+  private solids: Solids = [];
   private depths!: V2Depths;
   private worldW = 0;
   private worldH = 0;
@@ -212,6 +212,7 @@ class WorldSceneV2 extends Phaser.Scene {
 
   private build(): void {
     this.layout = buildLayout(this.raw);
+    this.solids = buildSolids(this.raw);
     this.depths = depthsFor(this.raw);
     this.buildTiles();
     this.buildPcs();
@@ -727,15 +728,15 @@ class WorldSceneV2 extends Phaser.Scene {
   }
 
   private moveTo(wx: number, wy: number): void {
-    const from = tileAt(this.raw, this.avatar.x, this.avatar.y - 1);
-    const reach = this.layout.reach;
-    const wanted = tileAt(this.raw, wx, wy);
-    const to = reach.has(wanted.y * this.raw.width + wanted.x) ? wanted : nearestReachable(this.raw, reach, wanted);
-    if (!to) return;
-    const path = findPathV2(this.raw, this.layout.blocked, from, to);
+    const from = { x: this.avatar.x, y: this.avatar.y };
+    let path = findFootPath(this.raw, this.solids, from, { x: wx, y: wy });
+    if (path.length === 0) {
+      const to = nearestReachable(this.raw, this.layout.reach, tileAt(this.raw, wx, wy));
+      if (to) path = findFootPath(this.raw, this.solids, from, standPoint(this.raw, to));
+    }
     if (path.length === 0) return;
-    this.route = [from, ...path];
-    const end = standPoint(this.raw, to);
+    this.route = path;
+    const end = path[path.length - 1]!;
     if (!this.recording) this.marker.setPosition(end.x, end.y - 2).setVisible(true);
   }
 
@@ -774,7 +775,7 @@ class WorldSceneV2 extends Phaser.Scene {
       this.route = [];
       this.marker.setVisible(false);
     } else if (this.route.length > 0) {
-      const t = standPoint(this.raw, this.route[0]!);
+      const t = this.route[0]!;
       const dx = t.x - a.x;
       const dy = t.y - a.y;
       const dist = Math.hypot(dx, dy);
@@ -791,8 +792,8 @@ class WorldSceneV2 extends Phaser.Scene {
       const px = a.x;
       const py = a.y;
       if (routed) { a.x = nx; a.y = ny; } else {
-        if (!boxBlocked(this.raw, this.layout.blocked, nx, a.y, FOOT_HALF_W, FOOT_H)) a.x = nx;
-        if (!boxBlocked(this.raw, this.layout.blocked, a.x, ny, FOOT_HALF_W, FOOT_H)) a.y = ny;
+        if (!footBlocked(this.raw, this.solids, nx, a.y)) a.x = nx;
+        if (!footBlocked(this.raw, this.solids, a.x, ny)) a.y = ny;
       }
       this.avatarFace = faceFrom(vx, vy);
       const moved = a.x !== px || a.y !== py;

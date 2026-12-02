@@ -4,7 +4,7 @@ import homesRaw from '../../../../scripts/team-homes.json?raw';
 import botsRaw from '../../../../public/world/v2/bots.json?raw';
 import { type Homes, type V2Map } from './world-v2-check';
 import {
-  AVATAR_SHEET, FOOT_PAD, SEAT_DROP, animFrames, animKey, botAnim, gaitAnim, boxBlocked, buildLayout, charDepth, clampZoomV2, depthsFor, findPathV2, fitZoomV2,
+  AVATAR_SHEET, FOOT_PAD, SEAT_DROP, animFrames, animKey, botAnim, gaitAnim, buildLayout, charDepth, clampZoomV2, depthsFor, findPathV2, fitZoomV2,
   frameAt, isTypingTarget, isWalkable, isWorldV2, nearestReachable, pcAnimName, pcState, pickZoom, resolvePlaced, resolveSeats, seatPoint, sheetFor, standPoint,
   stepZoomV2, tileAnimFrame, tileAnimations, tileAt, type BotsMeta, type Face4, type SeatNpc,
 } from './world-v2-layout';
@@ -185,15 +185,6 @@ describe('paths', () => {
     const near = nearestReachable(map, layout.reach, above)!;
     expect(layout.reach.has(near.y * map.width + near.x)).toBe(true);
     expect(nearestReachable(map, layout.reach, { x: -50, y: -50 })).toBeNull();
-  });
-
-  it('blocks a foot box that touches a blocked tile or leaves the map', () => {
-    const s = standPoint(map, layout.spawn);
-    expect(boxBlocked(map, layout.blocked, s.x, s.y, 6, 6)).toBe(false);
-    expect(boxBlocked(map, layout.blocked, -4, s.y, 6, 6)).toBe(true);
-    const desk = layout.desks[0]!;
-    const d = standPoint(map, { x: desk.tile.x, y: desk.tile.y - 1 });
-    expect(boxBlocked(map, layout.blocked, d.x, d.y, 6, 6)).toBe(true);
   });
 });
 
