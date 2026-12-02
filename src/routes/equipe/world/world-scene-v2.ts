@@ -5,6 +5,7 @@ import type { WorldHandle, WorldOptions } from './world-scene';
 import type { NpcView, WorldView } from './world-state';
 import { parseFocus, wheelStep, type CameraMode } from './camera-mode';
 import { nudgePills } from './pill-layout';
+import { buildRoadGraph, createTraffic, stepTraffic, VEHICLE_MODELS, type Traffic } from './world-traffic';
 import { V2_TILE_LAYERS, objects, propsOf, rectOf, tileOf, type Pt, type V2Map } from './world-v2-check';
 import {
   AVATAR_SHEET, animFrames, animKey, botAnim, boxBlocked, buildLayout, charDepth, depthsFor, findPathV2, fitZoomV2, frameAt, isTypingTarget,
@@ -18,6 +19,10 @@ const FONT = 'KenneyMini';
 const MAP_KEY = 'v2-map';
 const BOTS_KEY = 'v2-bots';
 const PC_KEY = 'v2-pc';
+const VEH_KEY = 'v2-vehicles';
+const VEH_META_KEY = 'v2-vehicles-meta';
+const TRAFFIC_SEED = 20260;
+const TRAFFIC_COUNT = 11;
 
 const GREEN = 0x3fd17f;
 const GREY = 0x8d8a85;
@@ -121,6 +126,9 @@ class WorldSceneV2 extends Phaser.Scene {
   private lastCelebrate: string[] | null = null;
   private lastTick = 0;
   private speed = 1;
+  private traffic: Traffic | null = null;
+  private vehicleSprites: Phaser.GameObjects.Sprite[] = [];
+  private vehicleRows: Record<string, Record<string, number>> = {};
   private simTime = 0;
   private fpsEl: HTMLDivElement | null = null;
   private fpsFrames = 0;
@@ -151,6 +159,8 @@ class WorldSceneV2 extends Phaser.Scene {
     this.load.json(BOTS_KEY, `${V2}bots.json`);
     this.load.json(PC_KEY, `${V2}pc.json`);
     this.load.spritesheet('dust', `${V2}fx/dust.png`, { frameWidth: DUST_FRAME, frameHeight: DUST_FRAME });
+    this.load.json(VEH_META_KEY, `${V2}vehicles.json`);
+    this.load.spritesheet(VEH_KEY, `${V2}vehicles.png`, { frameWidth: 32, frameHeight: 16 });
   }
 
   private dust: Phaser.GameObjects.Sprite[] = [];
@@ -202,6 +212,7 @@ class WorldSceneV2 extends Phaser.Scene {
     this.buildTiles();
     this.buildPcs();
     this.buildDust();
+    this.buildTraffic();
     this.buildAvatar();
     this.bindInput();
     this.buildFps();
@@ -290,6 +301,24 @@ class WorldSceneV2 extends Phaser.Scene {
         const anim = anims.get(tile.index);
         if (anim) this.animated.push({ tile, anim });
       });
+    }
+  }
+
+  private buildTraffic(): void {
+    const meta = this.cache.json.get(VEH_META_KEY) as { rows?: Record<string, Record<string, number>> } | undefined;
+    if (!meta?.rows || !this.textures.exists(VEH_KEY)) return;
+    const roads = objects(this.raw, 'zones').filter((o) => propsOf(o).kind === 'road').map((o) => rectOf(this.raw, o));
+    this.vehicleRows = meta.rows;
+    this.traffic = createTraffic(buildRoadGraph(roads, this.raw.tilewidth), TRAFFIC_SEED, TRAFFIC_COUNT);
+    this.vehicleSprites = this.traffic.vehicles.map(() => this.add.sprite(0, 0, VEH_KEY, 0).setOrigin(0.5, 1));
+  }
+
+  private stepTraffic(dt: number): void {
+    if (!this.traffic) return;
+    const walkers: Pt[] = [{ x: this.avatar.x, y: this.avatar.y }, ...[...this.bots.values()].map((b) => ({ x: b.sprite.x, y: b.sprite.y }))];
+    for (const v of stepTraffic(this.traffic, dt, this.speed, walkers)) {
+      const row = this.vehicleRows[VEHICLE_MODELS.includes(v.model) ? v.model : 'hatch']?.[v.face] ?? 0;
+      this.vehicleSprites[v.id]!.setFrame(row * 2 + v.wheel).setPosition(Math.round(v.x), Math.round(v.y)).setDepth(charDepth(this.depths, v.y));
     }
   }
 
@@ -793,6 +822,7 @@ class WorldSceneV2 extends Phaser.Scene {
     this.simTime += dt * this.speed;
     this.stepAvatar(dt);
     this.stepBots(dt);
+    this.stepTraffic(dt);
     this.tickWorld(this.simTime);
     this.applyLabelScale();
     this.layoutPills();
