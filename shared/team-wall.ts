@@ -14,7 +14,9 @@ export interface TeamWallItem {
   status: TeamWallStatus;
   ultimoPasso: TeamWallStep;
   // Live conversations of this agent beyond the one its tile shows.
-  slotExtra: number;
+  paralelas: number;
+  // Reserved for live sandboxes/PRs.
+  slotExtra: null;
 }
 
 // One-shot cues (sound): replied = a turn ended with a reply, spoke = a message to
@@ -59,7 +61,7 @@ export function buildTeamWall(i: TeamWallInput): TeamWall {
     const tool = status === 'working' ? i.runningTool(b.id) : undefined;
     const ultimoPasso: TeamWallStep =
       status === 'waiting' ? 'waiting' : status !== 'working' ? 'idle' : tool ? wallStepOfTool(tool) : 'thinking';
-    return { agentId: b.id, nome: b.name, status, ultimoPasso, slotExtra: Math.max(0, count - 1) };
+    return { agentId: b.id, nome: b.name, status, ultimoPasso, paralelas: Math.max(0, count - 1), slotExtra: null };
   });
   const ids = new Set(i.team.map((b) => b.id));
   return { at: i.now, items, events: i.events.filter((e) => ids.has(e.agentId)) };

@@ -21,7 +21,7 @@ describe('team-wall frame', () => {
       diff: { path: '/x/PATH-SECRET', old: 'OLD-SECRET', new: 'NEW-SECRET' },
     });
     const wall = await teamWallSnapshot(1);
-    expect(wall).toEqual({ at: 1, items: [{ agentId: 'a', nome: 'Ana', status: 'working', ultimoPasso: 'running', slotExtra: 0 }], events: [] });
+    expect(wall).toEqual({ at: 1, items: [{ agentId: 'a', nome: 'Ana', status: 'working', ultimoPasso: 'running', paralelas: 0, slotExtra: null }], events: [] });
     expect(JSON.stringify(wall)).not.toMatch(/SECRET|s1/);
   });
 });

@@ -21,10 +21,10 @@ describe('team wall', () => {
   });
 
   it('derives status and step', () => {
-    expect(one()).toEqual({ agentId: 'a', nome: 'Ana', status: 'idle', ultimoPasso: 'idle', slotExtra: 0 });
+    expect(one()).toEqual({ agentId: 'a', nome: 'Ana', status: 'idle', ultimoPasso: 'idle', paralelas: 0, slotExtra: null });
     expect(one({ team: [{ id: 'a', name: 'Ana' }] }).status).toBe('offline');
     expect(one({ liveCount: () => 1 })).toMatchObject({ status: 'working', ultimoPasso: 'thinking' });
-    expect(one({ liveCount: () => 3, runningTool: () => 'Edit' })).toMatchObject({ ultimoPasso: 'editing', slotExtra: 2 });
+    expect(one({ liveCount: () => 3, runningTool: () => 'Edit' })).toMatchObject({ ultimoPasso: 'editing', paralelas: 2, slotExtra: null });
     expect(one({ liveCount: () => 1, waiting: new Set(['a']), runningTool: () => 'Bash' })).toMatchObject({ status: 'waiting', ultimoPasso: 'waiting' });
   });
 
