@@ -8,4 +8,5 @@ export function sidebarNav(role: NavRole): NavItem[] {
 export const canOpenSettings = (role: NavRole): boolean => navFor(role).some((i) => i.to === '/configuracoes');
 
 // Equipe was folded into Agentes: both URL trees light the same entry.
+export const isVilaRoute = (route: string): boolean => route === '/equipe/mundo';
 export const isAgentsRoute = (route: string): boolean => route.startsWith('/agentes') || route.startsWith('/equipe');

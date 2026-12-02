@@ -76,14 +76,35 @@ describe('SpacesRail', () => {
     expect(screen.queryByRole('button', { name: /^Comandos/ })).toBeNull();
   });
 
-  it('marks Agentes active on /agentes and on every /equipe route', () => {
-    for (const route of ['/agentes', '/agentes/loja', '/equipe', '/equipe/rotinas', '/equipe/mundo'] as const) {
+  it('marks Agentes active on /agentes and on every /equipe route but the Vila', () => {
+    for (const route of ['/agentes', '/agentes/loja', '/equipe', '/equipe/rotinas'] as const) {
       setup({ route });
       expect(screen.getByRole('button', { name: 'Agentes' }).getAttribute('aria-current')).toBe('page');
       cleanup();
     }
     setup({ route: '/canvas' });
     expect(screen.getByRole('button', { name: 'Agentes' }).getAttribute('aria-current')).toBeNull();
+  });
+
+  it('puts Vila above Agentes, opens /equipe/mundo and lights only on that route', () => {
+    const p = setup();
+    const labels = screen.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent);
+    expect(labels.indexOf('Vila')).toBeGreaterThan(-1);
+    expect(labels.indexOf('Vila')).toBeLessThan(labels.indexOf('Agentes'));
+    fireEvent.click(screen.getByRole('button', { name: 'Vila' }));
+    expect(p.nav).toHaveBeenCalledWith('/equipe/mundo');
+    cleanup();
+    setup({ route: '/equipe/mundo' });
+    expect(screen.getByRole('button', { name: 'Vila' }).getAttribute('aria-current')).toBe('page');
+    expect(screen.getByRole('button', { name: 'Agentes' }).getAttribute('aria-current')).toBeNull();
+    cleanup();
+    setup({ route: '/agentes' });
+    expect(screen.getByRole('button', { name: 'Vila' }).getAttribute('aria-current')).toBeNull();
+  });
+
+  it('never shows the Vila to a student', () => {
+    setup({ role: 'student' });
+    expect(screen.queryByRole('button', { name: 'Vila' })).toBeNull();
   });
 
   it('keeps every account-menu route in the profile menu', () => {
