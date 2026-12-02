@@ -53,8 +53,8 @@ function emit(botId: string, chunk: Extract<ServerMsg, { t: 'team-watch-chunk' }
 function flush(botId: string): void {
   for (const [ws, sub] of subs) {
     if (sub.botId !== botId) continue;
-    if (sub.delta.trim()) send(ws, { t: 'team-watch-chunk', botId, chunk: { kind: 'delta', text: releaseDelta(sub.delta, ' ').out.trimEnd() } });
-    if (sub.thinking.trim()) send(ws, { t: 'team-watch-chunk', botId, chunk: { kind: 'thinking', text: releaseDelta(sub.thinking, ' ').out.trimEnd() } });
+    if (sub.delta.trim()) send(ws, { t: 'team-watch-chunk', botId, chunk: { kind: 'delta', text: maskWatchText(releaseDelta(sub.delta, ' ').out.trimEnd()) } });
+    if (sub.thinking.trim()) send(ws, { t: 'team-watch-chunk', botId, chunk: { kind: 'thinking', text: maskWatchText(releaseDelta(sub.thinking, ' ').out.trimEnd()) } });
     sub.delta = '';
     sub.thinking = '';
   }

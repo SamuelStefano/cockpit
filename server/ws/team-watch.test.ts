@@ -22,6 +22,7 @@ import { authorize } from './authz';
 const sock = () => new EventEmitter() as unknown as WebSocket;
 const frames = () => m.send.mock.calls.map((c) => c[1] as { t: string; [k: string]: unknown });
 const emit = (msg: unknown) => { for (const t of m.taps) t(msg); };
+const GH = ['sk', 'live', 'abcdefghijklmnopqrstuvwx'].join('_');
 const SECRET = 'sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789';
 const KEY_LINE = 'export OPENAI_API_KEY=supersecretvalue123';
 
@@ -103,6 +104,20 @@ describe('team watch live stream', () => {
     expect(all).not.toContain('abcdefghij');
     expect(frames().filter((f) => (f.chunk as { kind: string }).kind === 'command')).toHaveLength(1);
     expect(frames().at(-1)).toMatchObject({ chunk: { kind: 'done' } });
+  });
+
+  it('masks a secret that is still buffered when the turn ends: no trailing space, then done', async () => {
+    const ws = sock();
+    await sendWatch(ws, { t: 'team-watch-get', botId: 'ana1' }, 'admin');
+    m.send.mockClear();
+    emit({ t: 'delta', sessionKey: 'bot-ana1', text: `token ${GH}` });
+    emit({ t: 'thinking', sessionKey: 'bot-ana1', text: `hmm ${GH}` });
+    emit({ t: 'done', sessionKey: 'bot-ana1', sessionId: 's' });
+    const all = JSON.stringify(frames());
+    expect(all).not.toContain('sk-ant-api03');
+    expect(all).not.toContain('abcdefghijklmnop');
+    expect(frames().at(-1)).toMatchObject({ chunk: { kind: 'done' } });
+    expect(frames().some((f) => (f.chunk as { kind: string }).kind === 'delta')).toBe(true);
   });
 
   it('ignores other bots and stops after team-watch-stop', async () => {
