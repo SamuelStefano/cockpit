@@ -544,46 +544,53 @@ def zone_plaza(w):
     w.zone("Praça Central", "plaza", px, py, pw, ph)
 
 
+SALA_AT = (43, 26)
+SEG_AT = (52, 39)
+FOUNTAIN_AT = (54, 23)
+
+
 def plaza_detail(w):
-    for y in range(27, 34):
-        for x in range(45, 52):
-            if abs(x - 48) + abs(y - 30) <= 4:
+    fx, fy = FOUNTAIN_AT
+    cx, cy = fx + 1, fy + 1
+    for y in range(22, 38):
+        for x in range(40, 57):
+            if abs(x - cx) + abs(y - cy) <= 3 and (x, y) not in w.reserved:
                 set_ground(w, x, y, "ext", "plaza_checker")
-    w.put("ext", "fountain", 47, 29, "furniture_low")
-    w.put("ext", "fountain_shadow", 47, 31, "ground2")
-    w.rect_obj("fountain", 47, 29, 3, 3, kind="fountain")
-    w.point_obj("bug-spot", 48, 30, kind="bug-spot")
-    w.point_obj("plaza-spawn-avatar", 48, 34, kind="plaza-spawn", role="avatar")
-    w.point_obj("plaza-spawn-center", 48, 30, kind="plaza-spawn", role="center", rx=6, ry=4)
-    # board (quadro): cork board on a short fence, two standing spots in front
-    w.put("int", "corkboard", 42, 27, "furniture_high")
-    w.put("ext", "fence_h_l", 42, 28, "furniture_low")
-    w.put("ext", "fence_h_r", 43, 28, "furniture_low")
-    w.put("ext", "shadow_wide", 42, 28, "ground2")
-    w.rect_obj("quadro", 42, 27, 2, 2, kind="board", id="quadro", label="Quadro", door="bottom",
+    w.put("ext", "fountain", fx, fy, "furniture_low")
+    w.put("ext", "fountain_shadow", fx, fy + 2, "ground2")
+    w.rect_obj("fountain", fx, fy, 3, 3, kind="fountain")
+    w.point_obj("bug-spot", cx, cy, kind="bug-spot")
+    w.point_obj("plaza-spawn-avatar", 48, 36, kind="plaza-spawn", role="avatar")
+    w.point_obj("plaza-spawn-center", 48, 24, kind="plaza-spawn", role="center", rx=6, ry=2)
+    w.put("int", "corkboard", 41, 23, "furniture_high")
+    w.put("ext", "fence_h_l", 41, 24, "furniture_low")
+    w.put("ext", "fence_h_r", 42, 24, "furniture_low")
+    w.put("ext", "shadow_wide", 41, 24, "ground2")
+    w.rect_obj("quadro", 41, 23, 2, 2, kind="board", id="quadro", label="Quadro", door="bottom",
                tint="#fff0d9a8", icon="int:corkboard")
-    for s, xx in enumerate((42, 43)):
-        w.point_obj("quadro-spot-%d" % s, xx, 29, room="quadro", seat=s, face="up")
-    # shop (loja): market stall with an awning
+    for s, xx in enumerate((41, 42)):
+        w.point_obj("quadro-spot-%d" % s, xx, 25, room="quadro", seat=s, face="up")
     for i, p in enumerate("lmr"):
-        w.put("ext", "awning_red_" + p, 52 + i, 26, "furniture_high")
-    w.put("int", "shop_counter", 52, 27, "furniture_low")
-    w.put("int", "shop_counter_shadow", 52, 27, "ground2")
-    item(w, "barrel", 55, 28, "ext")
-    item(w, "crate_stack", 55, 26, "ext")
-    w.rect_obj("loja", 52, 26, 3, 3, kind="shop", id="loja", label="Loja", door="bottom", tint="#ffc85050",
+        w.put("ext", "awning_red_" + p, 53 + i, 32, "furniture_high")
+    w.put("int", "shop_counter", 53, 33, "furniture_low")
+    w.put("int", "shop_counter_shadow", 53, 33, "ground2")
+    item(w, "barrel", 56, 34, "ext")
+    item(w, "crate_stack", 56, 32, "ext")
+    w.rect_obj("loja", 53, 32, 3, 3, kind="shop", id="loja", label="Loja", door="bottom", tint="#ffc85050",
                icon="ext:sign_cup")
-    for s, xx in enumerate((52, 54)):
-        w.point_obj("loja-spot-%d" % s, xx, 29, room="loja", seat=s, face="up")
-    for x, y in ((41, 23), (55, 23), (41, 35), (55, 35)):
+    for s, xx in enumerate((53, 55)):
+        w.point_obj("loja-spot-%d" % s, xx, 35, room="loja", seat=s, face="up")
+    for x, y in ((41, 27), (53, 27), (42, 35), (51, 35)):
         lamp(w, x, y)
     for x in (43, 51):
         bench(w, x, 24, "down")
-    for x in (42, 45, 50, 53):
-        bench(w, x, 33 if x in (42, 53) else 35, "up")
-    for x in (44, 51):
-        w.put("ext", "flower_box", x, 33, "furniture_low")
-        w.put("ext", "shadow_wide", x, 33, "ground2", soft=True)
+    bench(w, 41, 33, "up")
+    bench(w, 55, 27, "down")
+    for x in (45, 50):
+        bench(w, x, 35, "up")
+    for x in (43, 52):
+        w.put("ext", "flower_box", x, 36, "furniture_low")
+        w.put("ext", "shadow_wide", x, 36, "ground2", soft=True)
     for x, y in ((40, 22), (56, 22), (40, 37), (56, 37)):
         w.put("ext", "flower_pot", x, y, "furniture_low")
 
@@ -647,25 +654,28 @@ def zone_prefeitura(w, homes):
 
 
 def zone_sala(w):
-    b = building(w, {"id": "sala", "kind": "meeting", "label": "Sala de Reunião", "x": 50, "y": 38, "w": 10,
-                     "h": 9, "door": "west", "door_y": 43, "band": None, "iwall": "sky",
+    bx, by = SALA_AT
+    b = building(w, {"id": "sala", "kind": "meeting", "label": "Sala de Reunião", "x": bx, "y": by, "w": 10,
+                     "h": 9, "door": "west", "door_y": by + 5, "band": None, "iwall": "sky",
                      "floor": lambda i, j: "carpet_green" if 2 <= i <= 6 and 3 <= j <= 7 else "floor_wood_light",
                      "tint": "#ffb88a6a", "icon": "int:meeting_round_8"})
     wall_decor(w, b, 1, "whiteboard")
     wall_decor(w, b, 4, "clock")
     wall_decor(w, b, 6, "window_g")
     wall_decor(w, b, 7, "corkboard")
-    w.put("int", "meeting_round_8", 52, 41, "furniture_low")
-    w.put("int", "meeting_round_8_shadow", 52, 41, "ground2")
+    w.put("int", "meeting_round_8", bx + 2, by + 3, "furniture_low")
+    w.put("int", "meeting_round_8_shadow", bx + 2, by + 3, "ground2")
     seats = [(2, 0, "down"), (1, 0, "down"), (3, 0, "down"), (0, 2, "right"), (4, 2, "left"), (1, 4, "up"),
              (2, 4, "up"), (3, 4, "up")]
     for s, (i, j, face) in enumerate(seats):
-        w.point_obj("sala-chair-%d" % s, 52 + i, 41 + j, room="sala", seat=s, face=face,
+        w.point_obj("sala-chair-%d" % s, bx + 2 + i, by + 3 + j, room="sala", seat=s, face=face,
                     **({"role": "moderator"} if s == 0 else {}))
-    item(w, "plant_monstera", 58, 44)
-    item(w, "plant_ficus", 51, 39)
-    item(w, "lamp_floor", 58, 39)
-    w.put("int", "glow_floor_lamp", 57, 38, "lights", soft=True)
+    for s, (i, j, face) in enumerate([(1, 4, "right"), (1, 6, "right"), (7, 4, "left"), (7, 6, "left")]):
+        w.point_obj("sala-spot-%d" % s, bx + i, by + j, kind="spot", room="sala", seat=8 + s, face=face)
+    item(w, "plant_monstera", bx + 8, by + 6)
+    item(w, "plant_ficus", bx + 1, by + 1)
+    item(w, "lamp_floor", bx + 8, by + 1)
+    w.put("int", "glow_floor_lamp", bx + 7, by, "lights", soft=True)
     house_obj(w, b, {})
 
 
@@ -739,16 +749,26 @@ def zone_engenharia(w, homes):
     rug(w, "rug_rect", 24, 37)
     house_obj(w, itera, homes)
 
-    seg = building(w, {"id": "seguranca", "label": "Segurança", "x": 32, "y": 33, "w": 7, "h": 8, "door": "top",
-                       "door_x": 35, "band": "north", "wall": "cream", "roof": "slate", "roof_rows": 1,
-                       "landmark": "security", "lm_x": 34, "floor": "floor_checker_bw",
+
+def zone_seguranca(w, homes):
+    sx, sy = SEG_AT
+    seg = building(w, {"id": "seguranca", "label": "Segurança", "x": sx, "y": sy, "w": 7, "h": 8, "door": "top",
+                       "door_x": sx + 3, "band": "north", "wall": "cream", "roof": "slate", "roof_rows": 1,
+                       "landmark": "security", "lm_x": sx + 2, "floor": "floor_checker_bw",
                        "department": "engineering", "tint": "#ff4a6fa5", "icon": "ext:security"})
-    w.put("ext", "siren", 35, 32, "furniture_high")
-    w.put("ext", "siren_glow", 35, 32, "lights")
-    seat_desks(w, seg, homes, [(33, 36), (33, 38)])
-    item(w, "vault_door", 36, 36)
-    item(w, "server_rack", 37, 38)
+    w.put("ext", "siren", sx + 3, sy - 1, "furniture_high")
+    w.put("ext", "siren_glow", sx + 3, sy - 1, "lights")
+    seat_desks(w, seg, homes, [(sx + 1, sy + 3), (sx + 1, sy + 5)])
+    item(w, "vault_door", sx + 4, sy + 3)
+    item(w, "server_rack", sx + 5, sy + 5)
     house_obj(w, seg, homes)
+
+
+def seguranca_road(w):
+    x, y = 50, 38
+    w.paint(x, y, x + 7, y, "D")
+    w.rect_obj("Rua da Segurança", x, y, 8, 1, kind="road")
+    w.zone("Rua da Segurança", "road", x, y, 8, 1)
 
 
 def zone_growth(w, homes):
@@ -1106,6 +1126,27 @@ BOSQUE_TARGETS = [("lake pier", (111, 19)), ("lake picnic", (109, 31)), ("lake s
                   ("south trail east", (75, 70))]
 
 
+DISTRICTS = [
+    ("direcao", "Direção", "direction", "#ffd96c4a", (40, 12, 17, 26), (45, 21)),
+    ("engenharia", "Engenharia", "engineering", "#ff6fa8dc", (2, 14, 30, 30), (30, 27)),
+    ("bairro-seguranca", "Segurança", "security", "#ff4a6fa5", (50, 38, 10, 9), (50, 40)),
+    ("growth", "Growth", "growth", "#fff08a24", (61, 14, 32, 32), (61, 27)),
+    ("financas", "Finanças", "finance", "#ff9ccf6a", (2, 50, 19, 12), (19, 50)),
+    ("operacoes-servidores", "Operações · Servidores", "operations", "#ff6c8ebf", (28, 0, 40, 10), (43, 10)),
+    ("operacoes-biblioteca", "Operações · Biblioteca", "operations", "#ffa970d8", (22, 50, 20, 12), (24, 50)),
+]
+
+
+def districts(w):
+    for did, label, sector, color, (x, y, dw, dh), (sx, sy) in DISTRICTS:
+        w.rect_obj("district-" + did, x, y, dw, dh, kind="district", id=did, label=label, sector=sector,
+                   color=color)
+        w.put("ext", "signpost", sx, sy, "furniture_low")
+        w.put("ext", "shadow_pole", sx, sy + 1, "ground2", soft=True)
+        w.reserved.update({(sx, sy), (sx, sy + 1)})
+        w.obj("%s-sign" % did, sx * T, sy * T, T, 2 * T, kind="sign", district=did, label=label.upper())
+
+
 # ---------------------------------------------------------------- decoration
 
 def scatter(w):
@@ -1231,6 +1272,8 @@ def build(stage):
     zone_sala(w)
     if full:
         zone_engenharia(w, homes)
+        zone_seguranca(w, homes)
+        seguranca_road(w)
         zone_growth(w, homes)
         zone_sul(w, homes)
         zone_bosque(w)
@@ -1246,6 +1289,7 @@ def build(stage):
     plaza_detail(w)
     if full:
         pier_detail(w)
+        districts(w)
     neighbourhood_trees(w, full)
     border_trees(w, full)
     if full:

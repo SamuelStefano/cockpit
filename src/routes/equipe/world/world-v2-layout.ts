@@ -16,6 +16,7 @@ export interface V2Layout {
   reach: Set<number>;
   desks: DeskSpot[];
   chairs: ChairSpot[];
+  spots: ChairSpot[];
   plaza: Pt[];
   spawn: Pt;
   center: Pt;
@@ -56,6 +57,10 @@ export function buildLayout(m: V2Map): V2Layout {
     .filter(({ p }) => p.kind === undefined && p.room === MEETING_ROOM)
     .map(({ o, p }) => ({ tile: tileOf(m, o), face: faceOf(p.face), seat: Number(p.seat), moderator: p.role === 'moderator' }))
     .sort((a, b) => a.seat - b.seat);
+  const spots: ChairSpot[] = points
+    .filter(({ p }) => p.kind === 'spot' && p.room === MEETING_ROOM)
+    .map(({ o, p }) => ({ tile: tileOf(m, o), face: faceOf(p.face), seat: Number(p.seat), moderator: false }))
+    .sort((a, b) => a.seat - b.seat);
   const spawnObj = points.find(({ p }) => p.kind === 'plaza-spawn' && p.role === 'avatar');
   const centerObj = points.find(({ p }) => p.kind === 'plaza-spawn' && p.role === 'center');
   const middle = { x: Math.floor(m.width / 2), y: Math.floor(m.height / 2) };
@@ -75,7 +80,7 @@ export function buildLayout(m: V2Map): V2Layout {
     }
   }
   ring.sort((a, b) => a.d - b.d || a.p.y - b.p.y || a.p.x - b.p.x);
-  return { map: m, blocked, reach, desks, chairs, plaza: ring.length > 0 ? ring.map((r) => r.p) : [spawn], spawn, center };
+  return { map: m, blocked, reach, desks, chairs, spots, plaza: ring.length > 0 ? ring.map((r) => r.p) : [spawn], spawn, center };
 }
 
 export function standPoint(m: V2Map, tile: Pt): Pt {
@@ -116,7 +121,9 @@ export function resolveSeats(l: V2Layout, npcs: readonly SeatNpc[]): Map<string,
   for (const n of meeting) {
     if (out.has(n.id)) continue;
     const c = rest.find((x) => free(x.tile));
-    if (c) sit(n.id, 'chair', c.tile, c.face);
+    if (c) { sit(n.id, 'chair', c.tile, c.face); continue; }
+    const spot = l.spots.find((x) => free(x.tile));
+    if (spot) sit(n.id, 'plaza', spot.tile, spot.face);
   }
 
   const pending = (): SeatNpc[] => npcs.filter((n) => !out.has(n.id) && !n.onBreak);

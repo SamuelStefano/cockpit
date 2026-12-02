@@ -14,7 +14,8 @@ Preview from the map itself: `python3 scripts/world-v2/render-map.py OUTDIR`.
 
 - Tile layers: `ground`, `ground2`, `walls`, `furniture_low`, `furniture_high` (drawn above characters), `lights`.
 - Collision: a tile with `block=true` in `ground`, `walls` or `furniture_low`. `ground2`, `furniture_high` and `lights` never block (roof overhangs, the upper half of doorways, the tower above the Corte Radar room).
-- `objects`: houses (`kind=house`, `id`, `project`, `label`, `door`, `doorX`/`doorY`, `department`, `tint`, `icon`), desks (`project`, `seat`, `face`, `bot`), PCs (`kind=pc`, `house`, `seat`, `bot`, `state`, `view`), the meeting room `sala` and its chairs (`room=sala`, seat 0 = head), `loja`/`quadro` with two spots each, towers, pier, boats, `dock-sign`, trees, benches, lamps, fountain, `bug-spot`, plaza spawns, roads.
+- `objects`: houses (`kind=house`, `id`, `project`, `label`, `door`, `doorX`/`doorY`, `department`, `tint`, `icon`), desks (`project`, `seat`, `face`, `bot`), PCs (`kind=pc`, `house`, `seat`, `bot`, `state`, `view`), the meeting room `sala` (a building in the middle of the plaza) with its chairs (`room=sala`, seat 0 = head) and 4 standing spots (`kind=spot`, `room=sala`), `loja`/`quadro` with two spots each, towers, pier, boats, `dock-sign`, trees, benches, lamps, fountain, `bug-spot`, plaza spawns, roads.
+- Districts: rectangles with `kind=district` and props `id`, `label`, `sector` (direction|engineering|security|growth|finance|operations), `color`; they never overlap (checked by `validateDistricts`). Each has a `kind=sign` object with `district` at its entrance. The two Operações districts share `sector=operations`.
 - `zones`: Lara's zones as rectangles with `kind`.
 
 ## Signs and the open-PR counter
