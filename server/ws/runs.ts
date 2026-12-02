@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { endLive } from '../agent-live';
+import { recordWallEvent } from '../wall-events';
 import { emitTurnClosed } from '../canvas/turn-hooks';
 import type { WebSocket } from 'ws';
 import type { Cron, ResumeOfferReason } from '../../shared/protocol';
@@ -1087,6 +1088,7 @@ export function startRun(o: StartRunOptions): 'pane' | 'rejected' | 'parked' | u
       if (thread.sessionId && !thread.stopped && !unattended) void summarize(thread.sessionId);
       threads.delete(sessionKey);
       if (thread.params.botId) botTurnEnds.set(thread.params.botId, Date.now());
+      if (thread.params.botId && thread.text && !thread.stopped) recordWallEvent(thread.params.botId, 'replied');
       scheduleTeamStatePush();
       // época só vive enquanto há turno/triagem; senão vaza monotônico. A triage
       // or quick answer still waiting on this key needs it: clearing it back to 0

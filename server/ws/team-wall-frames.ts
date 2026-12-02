@@ -3,6 +3,7 @@ import { buildTeamWall, type TeamWall } from '../../shared/team-wall';
 import { getTeam } from '../team';
 import { readPendingQuestions } from '../team-pending';
 import { getLive } from '../agent-live';
+import { wallEvents } from '../wall-events';
 import { send } from './broadcast';
 import { botLiveCount, botLiveKey } from './runs';
 
@@ -17,6 +18,7 @@ export async function teamWallSnapshot(now = Date.now()): Promise<TeamWall> {
       const live = getLive(id);
       return live?.status === 'running' ? live.tool : undefined;
     },
+    events: wallEvents(now),
     now,
   });
 }

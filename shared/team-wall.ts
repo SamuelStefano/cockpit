@@ -17,7 +17,16 @@ export interface TeamWallItem {
   slotExtra: number;
 }
 
-export interface TeamWall { at: number; items: TeamWallItem[] }
+// One-shot cues (sound): replied = a turn ended with a reply, spoke = a message to
+// another agent went out, typed = an edit or command started.
+export const TEAM_WALL_EVENT_KINDS = ['replied', 'spoke', 'typed'] as const;
+export type TeamWallEventKind = (typeof TEAM_WALL_EVENT_KINDS)[number];
+
+// `seq` only grows, server restarts included. A client keeps the highest it has
+// seen, takes the first answer as the baseline and plays only what is above it.
+export interface TeamWallEvent { seq: number; agentId: string; kind: TeamWallEventKind; at: number }
+
+export interface TeamWall { at: number; items: TeamWallItem[]; events: TeamWallEvent[] }
 
 const STEP_BY_TOOL = new Map<string, TeamWallStep>([
   ['Read', 'reading'],
@@ -39,6 +48,7 @@ export interface TeamWallInput {
   waiting: ReadonlySet<string>;
   // The tool running right now for an agent, if any.
   runningTool: (botId: string) => string | undefined;
+  events: readonly TeamWallEvent[];
   now: number;
 }
 
@@ -51,5 +61,6 @@ export function buildTeamWall(i: TeamWallInput): TeamWall {
       status === 'waiting' ? 'waiting' : status !== 'working' ? 'idle' : tool ? wallStepOfTool(tool) : 'thinking';
     return { agentId: b.id, nome: b.name, status, ultimoPasso, slotExtra: Math.max(0, count - 1) };
   });
-  return { at: i.now, items };
+  const ids = new Set(i.team.map((b) => b.id));
+  return { at: i.now, items, events: i.events.filter((e) => ids.has(e.agentId)) };
 }
