@@ -1,7 +1,8 @@
 // Avatar collision in pixels. A blocked tile stays blocked for NPC routes (tile grid); the avatar only
 // collides with the part of the prop that touches the ground, read from the art (hitboxes.json).
 import hitboxes from './hitboxes.json';
-import { V2_BLOCKING_LAYERS, propsOf, type Pt, type V2Map } from './world-v2-check';
+import { V2_BLOCKING_LAYERS, blockedTiles, propsOf, type Pt, type V2Map } from './world-v2-check';
+import { nearestReachable, standPoint, tileAt } from './world-v2-layout';
 
 export interface Box { x: number; y: number; w: number; h: number }
 export type Solids = (readonly Box[] | undefined)[];
@@ -26,7 +27,9 @@ export function buildSolids(m: V2Map): Solids {
   for (const l of m.layers) {
     if (l.type !== 'tilelayer' || !(V2_BLOCKING_LAYERS as readonly string[]).includes(l.name)) continue;
     (l.data ?? []).forEach((g, i) => {
-      const b = byGid.get(g);
+      // Only furniture shrinks: the same tile used as wall or ground stays a full square.
+      const full = byGid.has(g) && l.name !== 'furniture_low';
+      const b = full ? { x: 0, y: 0, w: m.tilewidth, h: m.tileheight } : byGid.get(g);
       if (!b || b.w <= 0 || b.h <= 0) return;
       (out[i] ??= []).push({ x: (i % m.width) * m.tilewidth + b.x, y: Math.floor(i / m.width) * m.tileheight + b.y, w: b.w, h: b.h });
     });
@@ -56,24 +59,72 @@ const lineFree = (m: V2Map, s: Solids, a: Pt, b: Pt): boolean => {
   return true;
 };
 
-// Click-to-walk route in pixels: breadth-first on a NAV_CELL grid, then straightened. Ends on `to`,
-// or on the closest reachable point within `slack` px of it. Empty when there is no way.
-export function findFootPath(m: V2Map, solids: Solids, from: Pt, to: Pt, slack = 48): Pt[] {
+export const MAX_VISITS = 40_000;
+
+// Where a click should really lead: the point itself when the avatar can stand there, else the closest
+// free spot within `slack` px, else the closest reachable tile. Cheap, so one search is enough.
+export function resolveTarget(m: V2Map, solids: Solids, reach: Set<number>, to: Pt, slack = 48): Pt | null {
+  const blocked = blockedTiles(m);
+  const usable = (p: Pt): boolean => {
+    if (footBlocked(m, solids, p.x, p.y)) return false;
+    const t = tileAt(m, p.x, p.y - 1);
+    const k = t.y * m.width + t.x;
+    return reach.has(k) || blocked.has(k);
+  };
+  if (usable(to)) return to;
+  for (let r = NAV_CELL; r <= slack; r += NAV_CELL) {
+    for (const [dx, dy] of STEPS) {
+      const p = { x: to.x + dx * r, y: to.y + dy * r };
+      if (usable(p)) return p;
+    }
+  }
+  const tile = nearestReachable(m, reach, tileAt(m, to.x, to.y));
+  return tile ? standPoint(m, tile) : null;
+}
+
+const octile = (dx: number, dy: number): number => Math.max(dx, dy) + 0.414 * Math.min(dx, dy);
+
+function push(heap: [number, number][], item: [number, number]): void {
+  let i = heap.push(item) - 1;
+  for (let up = (i - 1) >> 1; i > 0 && heap[up]![0] > item[0]; i = up, up = (i - 1) >> 1) heap[i] = heap[up]!;
+  heap[i] = item;
+}
+
+function pop(heap: [number, number][]): number {
+  const top = heap[0]![1];
+  const last = heap.pop()!;
+  if (heap.length === 0) return top;
+  let i = 0;
+  for (let c = 1; c < heap.length; i = c, c = 2 * c + 1) {
+    if (c + 1 < heap.length && heap[c + 1]![0] < heap[c]![0]) c++;
+    if (heap[c]![0] >= last[0]) break;
+    heap[i] = heap[c]!;
+  }
+  heap[i] = last;
+  return top;
+}
+
+// Click-to-walk route in pixels: A* on a NAV_CELL grid, capped at MAX_VISITS cells, then straightened.
+// Ends on `to`, or on the closest point reached within `slack` px of it. Empty when there is no way.
+export function findFootPath(m: V2Map, solids: Solids, from: Pt, to: Pt, slack = 48, stats?: { visited: number }): Pt[] {
   const W = Math.floor((m.width * m.tilewidth) / NAV_CELL);
   const H = Math.floor((m.height * m.tileheight) / NAV_CELL);
   const sx = Math.round(from.x / NAV_CELL);
   const sy = Math.round(from.y / NAV_CELL);
   if (sx < 0 || sy < 0 || sx >= W || sy >= H) return [];
-  const prev = new Int32Array(W * H).fill(-2);
-  const queue = new Int32Array(W * H);
+  const gx = to.x / NAV_CELL;
+  const gy = to.y / NAV_CELL;
   const start = sy * W + sx;
-  prev[start] = -1;
-  queue[0] = start;
-  let tail = 1;
+  const prev = new Map<number, number>([[start, -1]]);
+  const cost = new Map<number, number>([[start, 0]]);
+  const done = new Set<number>();
+  const heap: [number, number][] = [[0, start]];
   let best = -1;
   let bestD = slack * slack;
-  for (let head = 0; head < tail; head++) {
-    const cur = queue[head]!;
+  while (heap.length > 0 && done.size < MAX_VISITS) {
+    const cur = pop(heap);
+    if (done.has(cur)) continue;
+    done.add(cur);
     const cx = cur % W;
     const cy = (cur - cx) / W;
     const d = (cx * NAV_CELL - to.x) ** 2 + (cy * NAV_CELL - to.y) ** 2;
@@ -84,15 +135,18 @@ export function findFootPath(m: V2Map, solids: Solids, from: Pt, to: Pt, slack =
       const ny = cy + dy;
       if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
       const k = ny * W + nx;
-      if (prev[k] !== -2 || footBlocked(m, solids, nx * NAV_CELL, ny * NAV_CELL)) continue;
+      const g = cost.get(cur)! + (dx && dy ? 1.414 : 1);
+      if (done.has(k) || g >= (cost.get(k) ?? Infinity) || footBlocked(m, solids, nx * NAV_CELL, ny * NAV_CELL)) continue;
       if (dx && dy && (footBlocked(m, solids, nx * NAV_CELL, cy * NAV_CELL) || footBlocked(m, solids, cx * NAV_CELL, ny * NAV_CELL))) continue;
-      prev[k] = cur;
-      queue[tail++] = k;
+      cost.set(k, g);
+      prev.set(k, cur);
+      push(heap, [g + 1.001 * octile(Math.abs(nx - gx), Math.abs(ny - gy)), k]);
     }
   }
+  if (stats) stats.visited = done.size;
   if (best < 0 || best === start) return [];
   const cells: Pt[] = [];
-  for (let k = best; k !== -1; k = prev[k]!) cells.push({ x: (k % W) * NAV_CELL, y: Math.floor(k / W) * NAV_CELL });
+  for (let k = best; k !== -1; k = prev.get(k)!) cells.push({ x: (k % W) * NAV_CELL, y: Math.floor(k / W) * NAV_CELL });
   cells.reverse();
   cells[0] = from;
   const out: Pt[] = [];

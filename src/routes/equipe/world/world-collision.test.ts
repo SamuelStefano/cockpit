@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import raw from '../../../../public/world/v2/world.tmj?raw';
 import hitboxes from './hitboxes.json';
-import { buildSolids, findFootPath, footBlocked, FOOT_HALF_W } from './world-collision';
+import { buildSolids, findFootPath, footBlocked, resolveTarget, FOOT_HALF_W, MAX_VISITS } from './world-collision';
 import { blockedTiles, objects, propsOf, tileOf, type V2Map } from './world-v2-check';
 import { buildLayout, standPoint } from './world-v2-layout';
 
@@ -77,7 +77,7 @@ describe('footBlocked', () => {
 describe('findFootPath', () => {
   it('walks from the spawn to every bench and desk neighbourhood without crossing a box', () => {
     const from = standPoint(map, layout.spawn);
-    for (const b of layout.benches.slice(0, 6)) {
+    for (const b of layout.benches.filter((x) => Math.hypot(x.entry!.x * T - from.x, x.entry!.y * T - from.y) < 600).slice(0, 6)) {
       const to = standPoint(map, b.entry!);
       const path = findFootPath(map, solids, from, to);
       expect(path.length, `bench ${b.tile.x},${b.tile.y}`).toBeGreaterThan(0);
@@ -87,5 +87,43 @@ describe('findFootPath', () => {
 
   it('returns nothing for a point sealed inside a wall', () => {
     expect(findFootPath(map, solids, standPoint(map, layout.spawn), { x: 2, y: 2 }, 0)).toEqual([]);
+  });
+});
+
+describe('click cost', () => {
+  const from = standPoint(map, layout.spawn);
+  const centers = objects(map, 'zones').filter((z) => propsOf(z).kind === 'building').map((z) => ({ x: z.x + z.width / 2, y: z.y + z.height / 2 }));
+  const anywhere = [{ x: 2, y: 2 }, { x: map.width * T - 2, y: map.height * T - 2 }, ...centers];
+
+  it('resolves clicks on buildings, borders and water to a free point and never exceeds the visit cap', () => {
+    expect(centers.length).toBeGreaterThan(5);
+    for (const click of anywhere) {
+      const to = resolveTarget(map, solids, layout.reach, click);
+      if (!to) continue;
+      expect(footBlocked(map, solids, to.x, to.y)).toBe(false);
+      const stats = { visited: 0 };
+      findFootPath(map, solids, from, to, 48, stats);
+      expect(stats.visited).toBeLessThanOrEqual(MAX_VISITS);
+    }
+  });
+
+  it('stops at the cap when the goal cannot be reached', () => {
+    const stats = { visited: 0 };
+    expect(findFootPath(map, solids, from, { x: 2, y: 2 }, 0, stats)).toEqual([]);
+    expect(stats.visited).toBe(MAX_VISITS);
+  });
+
+  it('still reaches a nearby goal visiting a small part of the cap', () => {
+    const stats = { visited: 0 };
+    expect(findFootPath(map, solids, from, { x: from.x + 96, y: from.y }, 48, stats).length).toBeGreaterThan(0);
+    expect(stats.visited).toBeLessThan(MAX_VISITS / 4);
+  });
+
+  it('crosses a screenful of town within the cap', () => {
+    for (const b of layout.benches) {
+      const to = standPoint(map, b.entry!);
+      if (Math.hypot(to.x - from.x, to.y - from.y) > 600) continue;
+      expect(findFootPath(map, solids, from, to).length, `bench ${b.tile.x},${b.tile.y}`).toBeGreaterThan(0);
+    }
   });
 });

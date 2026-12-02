@@ -8,11 +8,11 @@ import type { MinimapSnapshot } from './world-minimap';
 import { parseFocus, parseSpawn, wheelStep, type CameraMode } from './camera-mode';
 import { nudgePills } from './pill-layout';
 import { buildRoadGraph, createTraffic, stepTraffic, VEHICLE_MODELS, type Traffic } from './world-traffic';
-import { buildSolids, findFootPath, footBlocked, type Solids } from './world-collision';
+import { buildSolids, findFootPath, footBlocked, resolveTarget, type Solids } from './world-collision';
 import { V2_TILE_LAYERS, objects, propsOf, rectOf, tileOf, type Pt, type V2Map } from './world-v2-check';
 import {
   AVATAR_SHEET, animFrames, animKey, botAnim, buildLayout, charDepth, depthsFor, findPathV2, fitZoomV2, frameAt, isTypingTarget,
-  nearestReachable, pcAnimName, pcState, pickZoom, resolvePlaced, sheetFor, standPoint, stepZoomV2, tileAnimFrame, tileAnimations, tileAt,
+  pcAnimName, pcState, pickZoom, resolvePlaced, sheetFor, standPoint, stepZoomV2, tileAnimFrame, tileAnimations, tileAt,
   gaitAnim, groundProps, type BotAnim, type BotsMeta, type Face4, type PcState, type Seat, type TileAnim, type V2Depths, type V2Layout,
 } from './world-v2-layout';
 
@@ -728,12 +728,8 @@ class WorldSceneV2 extends Phaser.Scene {
   }
 
   private moveTo(wx: number, wy: number): void {
-    const from = { x: this.avatar.x, y: this.avatar.y };
-    let path = findFootPath(this.raw, this.solids, from, { x: wx, y: wy });
-    if (path.length === 0) {
-      const to = nearestReachable(this.raw, this.layout.reach, tileAt(this.raw, wx, wy));
-      if (to) path = findFootPath(this.raw, this.solids, from, standPoint(this.raw, to));
-    }
+    const to = resolveTarget(this.raw, this.solids, this.layout.reach, { x: wx, y: wy });
+    const path = to ? findFootPath(this.raw, this.solids, { x: this.avatar.x, y: this.avatar.y }, to) : [];
     if (path.length === 0) return;
     this.route = path;
     const end = path[path.length - 1]!;
