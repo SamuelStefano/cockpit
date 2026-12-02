@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PrSummary, PrsSnapshot } from '../../../shared/prs';
 import { boxStore } from '../../cockpit/boxes-store';
-import { loadStoredSession, loadStoredSnapshot, saveStoredSession, saveStoredSnapshot } from './prs-store';
+import { clearStoredPrs, loadStoredSession, loadStoredSnapshot, saveStoredSession, saveStoredSnapshot } from './prs-store';
 
 const mem = () => {
   const m = new Map<string, string>();
@@ -56,5 +56,14 @@ describe('prs-store', () => {
     expect(loadStoredSession('s1', s)).toBeNull();
     expect(loadStoredSnapshot(s)).toBeNull();
     expect(loadStoredSession('s1', null)).toBeNull();
+  });
+});
+
+describe('clearStoredPrs', () => {
+  it('drops every cockpit.prs.* key on sign-out and leaves the rest alone', () => {
+    const data = new Map<string, string>([['cockpit.prs.sessions.v1.local', '{}'], ['cockpit.prs.snapshot.v1.box-a', '{}'], ['relay.box', 'a']]);
+    const store = { get length() { return data.size; }, key: (i: number) => [...data.keys()][i] ?? null, removeItem: (k: string) => { data.delete(k); } };
+    clearStoredPrs(store);
+    expect([...data.keys()]).toEqual(['relay.box']);
   });
 });
