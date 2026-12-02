@@ -1,5 +1,5 @@
 import type { ClientMsg, ServerMsg } from '../../../shared/protocol';
-import { loadStoredSession, loadStoredSnapshot, saveStoredSession, saveStoredSnapshot } from './prs-store';
+import { loadStoredSession, saveStoredSession } from './prs-store';
 import type { PrDetail, PrDiff, PrsSnapshot, SessionPrs } from '../../../shared/prs';
 
 // Bridge between the /prs page and the socket owned by useCockpit — same shape as
@@ -21,7 +21,6 @@ export type PrsUnavailable = 'refused' | 'timeout';
 export interface PrsState {
   snapshot: PrsSnapshot | null;
   // When this client got the shown snapshot; a painted-from-storage one keeps its old time.
-  snapshotAt?: number;
   loading: boolean;
   unavailable: PrsUnavailable | null;
   details: Record<string, DetailEntry>;
@@ -101,10 +100,6 @@ export const getPrsState = (): PrsState => state;
 export function requestPrs(force = false): boolean {
   if (state.unavailable === 'refused' && !force) return false;
   if (!sender?.({ t: 'prs-get', force })) return false;
-  if (!state.snapshot) {
-    const stored = loadStoredSnapshot();
-    if (stored) set({ snapshot: stored.snapshot, snapshotAt: stored.receivedAt });
-  }
   startListTimer();
   set({ loading: true, unavailable: null });
   return true;
@@ -225,9 +220,7 @@ export function prsDispatch(msg: ServerMsg): void {
   if (msg.t === 'prs') {
     if (msg.pending === true) startListTimer(); else clearListTimer();
     const settled = msg.pending !== true;
-    const at = settled ? Date.now() : state.snapshotAt;
-    if (settled && !msg.snapshot.error) saveStoredSnapshot(msg.snapshot, at ?? Date.now());
-    set({ snapshot: msg.snapshot, snapshotAt: at, loading: !settled, unavailable: null });
+    set({ snapshot: msg.snapshot, loading: !settled, unavailable: null });
     return;
   }
   if (msg.t === 'prs-diff') {
