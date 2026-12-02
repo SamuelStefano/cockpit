@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
-import { stepSpeed, clampSpeed } from './world-speed';
-import { DUST_ANCHOR, DUST_FPS, DUST_FRAME, DUST_FRAMES, DUST_POOL, dustAllowed, dustTick, lookahead, surfaceOfProps, runSpeed, stickRuns } from './world-run';
+import { stepSpeed, clampSpeed, avatarStep } from './world-speed';
+import { DUST_ANCHOR, DUST_FPS, DUST_FRAME, DUST_FRAMES, DUST_POOL, dustAllowed, dustTick, lookahead, surfaceOfProps, stickRuns } from './world-run';
 import type { WorldHandle, WorldOptions } from './world-scene';
 import type { NpcView, WorldView } from './world-state';
 import { parseFocus, wheelStep, type CameraMode } from './camera-mode';
@@ -27,7 +27,6 @@ const INK = 0x0a0908;
 const PILL = 0x14110f;
 const PILL_LINE = 0x39342e;
 
-const AVATAR_SPEED = 130;
 const BOT_SPEED = 90;
 const FOOT_HALF_W = 6;
 const FOOT_H = 6;
@@ -660,7 +659,7 @@ class WorldSceneV2 extends Phaser.Scene {
     let { vx, vy } = this.mode === 'avatar' ? this.keyAxis() : { vx: 0, vy: 0 };
     const keyed = vx !== 0 || vy !== 0;
         const running = keyed && ((!!this.keys?.SHIFT.isDown && !isTypingTarget(document.activeElement as HTMLElement | null)) || (this.stickDriven && stickRuns(Math.hypot(this.stick.x, this.stick.y))));
-    const step = (runSpeed(AVATAR_SPEED, running) * dt * this.speed) / 1000;
+    const step = avatarStep(dt, running);
     let routed = false;
     if (vx !== 0 || vy !== 0) {
       if (this.followId) this.releaseFollow();
@@ -691,14 +690,14 @@ class WorldSceneV2 extends Phaser.Scene {
       const moved = a.x !== px || a.y !== py;
       const gait = gaitAnim(this.meta, running);
       this.play(a, sheet, moved ? gait.anim : 'idle', this.avatarFace);
-      a.anims.timeScale = (moved ? gait.scale : 1) * this.speed;
+      a.anims.timeScale = moved ? gait.scale : 1;
       const dusty = dustAllowed(surfaceOfProps(groundProps(this.raw, a.x, a.y - 1)));
-      const t = dustTick(this.dustAcc, dt * this.speed, running && moved && dusty);
+      const t = dustTick(this.dustAcc, dt, running && moved && dusty);
       this.dustAcc = t.acc;
       for (let i = 0; i < t.count; i++) this.puff(a.x, a.y, vx / len, vy / len);
       this.lookDir = running && moved ? { x: vx / len, y: vy / len } : { x: 0, y: 0 };
     } else {
-      a.anims.timeScale = this.speed;
+      a.anims.timeScale = 1;
       this.dustAcc = 0;
       this.lookDir = { x: 0, y: 0 };
       this.play(a, sheet, 'idle', this.avatarFace);

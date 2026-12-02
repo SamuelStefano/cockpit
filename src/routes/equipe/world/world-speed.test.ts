@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { DEFAULT_WORLD_SPEED, WORLD_SPEEDS, clampSpeed, parseStoredSpeed, speedLabel, stepSpeed } from './world-speed';
+import { avatarStep, DEFAULT_WORLD_SPEED, WORLD_SPEEDS, clampSpeed, parseStoredSpeed, speedLabel, stepSpeed } from './world-speed';
 
 describe('world speed', () => {
   it('offers four levels with 1x default', () => {
@@ -31,5 +31,15 @@ describe('world speed', () => {
     expect(parseStoredSpeed('0.5')).toBe(0.5);
     expect(parseStoredSpeed('3')).toBe(1);
     expect(parseStoredSpeed('abc')).toBe(1);
+  });
+});
+
+describe('avatarStep', () => {
+  it('never moves more than half a 32 px tile per frame, even running with a 50 ms spike', () => {
+    expect(avatarStep(50, true)).toBeLessThanOrEqual(16);
+    expect(avatarStep(33, true)).toBeLessThanOrEqual(16);
+  });
+  it('does not depend on the world speed', () => {
+    expect(avatarStep(16, false)).toBeCloseTo((130 * 16) / 1000);
   });
 });

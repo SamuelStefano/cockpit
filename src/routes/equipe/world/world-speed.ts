@@ -1,3 +1,9 @@
+import { runSpeed } from './world-run';
+
+export const AVATAR_SPEED = 130;
+
+export const avatarStep = (dtMs: number, running: boolean): number => (runSpeed(AVATAR_SPEED, running) * dtMs) / 1000;
+
 export const WORLD_SPEED_STORAGE_KEY = 'deck.world.speed';
 export const WORLD_SPEEDS = [0.5, 1, 2, 4] as const;
 export const DEFAULT_WORLD_SPEED = 1;
