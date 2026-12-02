@@ -20,7 +20,7 @@ def load(name, file):
 rg = load("run_gif", "run-gif.py")
 tg = load("talk_gif", "talk-gif.py")
 
-VIEW_W, VIEW_H = 896, 544
+VIEW_W, VIEW_H = 800, 480
 SPEED = tg.SPEED
 SEAT_DROP = 6
 SPRITE = {"maria-e2e": "nami", "joao-e2e": "zoro"}
@@ -30,7 +30,7 @@ HOLD_MS = 2000
 FOLLOW = 0.1
 SIM_HZ = 60
 SIM_PER_FRAME = 5
-FIT_STEPS = ((32, 1, 2), (24, 1, 2), (16, 1, 2), (16, 2, 5))
+FIT_STEPS = ((24, 1, 1), (16, 1, 1), (16, 3, 4), (16, 2, 3), (16, 1, 2))
 
 
 def tile_path(m, blocked, prev, cur):
