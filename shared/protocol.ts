@@ -18,6 +18,7 @@ import type { TeamMeeting } from './team-meeting';
 import type { ExecutorState, HeavyJob } from './heavy-job';
 import type { TeamState } from './team-state';
 import type { TalkChunkPayload, TalkPayload } from './team-talk';
+import type { MonitorChunk, MonitorSnapshot } from './bot-monitor';
 import type { PrDetail, PrDiff, PrsSnapshot, SessionPrs } from './prs';
 import type { BoxHealth, SmokeResult } from './box-health';
 import type { VersionKind, VersionMeta } from './versions';
@@ -902,6 +903,8 @@ export type ClientMsg =
   | { t: 'heavy-get' }
   | { t: 'team-state-get'; followUpHours?: number }
   | { t: 'team-talk-get'; botId: string; recording?: boolean }
+  | { t: 'bot-monitor-get'; botId: string }
+  | { t: 'bot-monitor-stop'; botId: string }
   | { t: 'team-talk-send'; botId: string; text: string; msgId: string; recording?: boolean }
   | { t: 'team-files-get'; botId: string }
   | { t: 'team-file-get'; botId: string; path: string }
@@ -1134,6 +1137,8 @@ export type ServerMsg =
   | { t: 'team-meetings'; items: TeamMeeting[] }
   | { t: 'team-state'; state: TeamState }
   | { t: 'team-talk'; talk: TalkPayload }
+  | { t: 'bot-monitor'; snapshot: MonitorSnapshot }
+  | { t: 'bot-monitor-chunk'; botId: string; chunk: MonitorChunk }
   | { t: 'team-talk-chunk'; botId: string; msgId?: string; chunk: TalkChunkPayload }
   | { t: 'team-meeting'; item: TeamMeeting }
   | { t: 'heavy'; executor: ExecutorState; jobs: HeavyJob[] }
