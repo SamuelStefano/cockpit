@@ -7,7 +7,7 @@ código conseguir agir.
 
 | Peça | Onde | Como sobe |
 |---|---|---|
-| Front | Vercel | Deploy automático da `main` |
+| Front | Dokploy DFL, app `deck-web` (`Dockerfile.web` + `deploy/web/nginx.conf`) | Webhook de push na `main` (autoDeploy); a Vercel está abandonada |
 | Backend local | box do usuário, `127.0.0.1:7777` | `run-backend.sh` (supervisor com flock) |
 | Agente | box do usuário, disca para o relay | `run-agent.sh` (supervisor com flock) |
 | Relay | VPS Oracle `163.176.220.63`, `:8800` loopback, Caddy no TLS | systemd `deck-relay` |
@@ -89,7 +89,7 @@ está na box do usuário, não no relay.
 
 | Peça | Como |
 |---|---|
-| Front | Merge na `main` → Vercel |
+| Front | Merge na `main` → Dokploy rebuilda a imagem nginx (cerca de 1 min). **Pronto** = `https://deck.devfellowship.com/build.json` com `builtAt` depois do merge e `entry` igual ao `/assets/index-*.js` servido em `/`. O `dist/` da box (`npm run redeploy`) é outro build, com outro hash: não serve de prova do que está em prod. Ver o último deploy: Dokploy → projeto `deck` → `deck-web` → Deployments. |
 | Backend/agente locais | `git pull` + `npm run redeploy` na box (ou o hook post-merge / re-arme do doctor). `npm run update` só atualiza o CLI do Claude e reinicia |
 | Relay | **Manual:** `git pull --ff-only` + `sudo systemctl restart deck-relay` |
 | Monitor | **Manual:** `git pull --ff-only` + `sudo systemctl restart deck-monitor` |
