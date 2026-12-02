@@ -22,7 +22,7 @@ describe('useSpeechInput with Scribe', () => {
     act(() => result.current.start());
     expect(result.current.listening).toBe(true);
     act(() => handlers!.onHeard({ text: 'tudo bem', isFinal: false, confidence: 0 }));
-    expect(setValue).toHaveBeenLastCalledWith(expect.stringContaining('tudo bem'));
+    expect(setValue).toHaveBeenLastCalledWith(expect.stringContaining('Tudo bem'));
     act(() => result.current.stop());
     expect(session.stop).toHaveBeenCalled();
     expect(result.current.listening).toBe(false);

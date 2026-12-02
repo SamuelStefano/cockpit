@@ -53,7 +53,8 @@ describe('punctuateDictation', () => {
   it('turns spoken marks into symbols and spaces them', () => {
     expect(punctuateDictation('oi vírgula tudo bem ponto final')).toBe('Oi, tudo bem.');
     expect(punctuateDictation('você vem ponto de interrogação')).toBe('Você vem?');
-    expect(punctuateDictation('um ponto e vírgula dois pontos três')).toBe('Um; dois: três');
+    expect(punctuateDictation('primeiro ponto e vírgula segundo')).toBe('Primeiro; segundo');
+    expect(punctuateDictation('atenção dois pontos cuidado')).toBe('Atenção: cuidado');
   });
   it('capitalizes the start and each sentence', () => {
     expect(punctuateDictation('abra o deck. agora feche! ok?')).toBe('Abra o deck. Agora feche! Ok?');

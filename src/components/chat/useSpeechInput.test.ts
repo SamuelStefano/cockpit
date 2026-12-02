@@ -227,7 +227,7 @@ describe('useSpeechInput reset (composer sent mid-dictation)', () => {
     act(() => result.current.start());
     const rec = last();
     act(() => rec.fireFinal('ship it'));
-    expect(setValue).toHaveBeenLastCalledWith('ship it');
+    expect(setValue).toHaveBeenLastCalledWith('Ship it');
     setValue.mockClear();
 
     act(() => result.current.reset());
@@ -247,6 +247,6 @@ describe('useSpeechInput reset (composer sent mid-dictation)', () => {
     rerender({ v: '' });
     act(() => result.current.start());
     act(() => last().fireFinal('second'));
-    expect(setValue).toHaveBeenLastCalledWith('second');
+    expect(setValue).toHaveBeenLastCalledWith('Second');
   });
 });
