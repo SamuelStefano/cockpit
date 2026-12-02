@@ -10,6 +10,11 @@ describe('pickOrphans', () => {
     expect(pickOrphans(map(mk('a', 60_000)), now).map((r) => r.sessionKey)).toEqual(['a']);
   });
 
+  it('carrega botSide: uma conversa paralela retomada após restart não vira a sessão principal do bot', () => {
+    const run = { ...mk('a', 1000), params: { botId: 'b1', botSide: true } };
+    expect(pickOrphans(map(run), now)[0].params).toMatchObject({ botId: 'b1', botSide: true });
+  });
+
   it('descarta turno velho demais (VPS que ficou fora)', () => {
     expect(pickOrphans(map(mk('a', ORPHAN_MAX_AGE_MS + 1)), now)).toEqual([]);
   });
