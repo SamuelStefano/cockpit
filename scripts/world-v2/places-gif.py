@@ -30,7 +30,7 @@ HOLD_MS = 2000
 FOLLOW = 0.1
 SIM_HZ = 60
 SIM_PER_FRAME = 5
-FIT_STEPS = ((24, 1, 1), (16, 1, 1), (16, 3, 4), (16, 2, 3))
+FIT_STEPS = ((24, 1, 1), (16, 1, 1), (16, 2, 3), (16, 1, 2), (16, 1, 3), (16, 1, 4))
 
 
 def tile_path(m, blocked, prev, cur):
