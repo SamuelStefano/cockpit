@@ -84,7 +84,7 @@ export function BotMonitorModal({ bot, state = 'no-session', following, onClose,
   return (
     <Modal open onClose={onClose} fill maxWidth="max-w-3xl" label={`Monitor de ${bot.name}`}>
       <div className="flex flex-wrap items-center gap-2 border-b border-neutral-800 px-4 py-2.5">
-        <div className="flex min-w-0 flex-1 items-center gap-2">
+        <div className="flex min-w-0 basis-full items-center gap-2 sm:flex-1 sm:basis-0">
           <span className="truncate text-sm font-semibold text-neutral-100">{bot.name}</span>
           {bot.label && <span className="truncate text-xs text-neutral-400">{bot.label}</span>}
           <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-neutral-700 px-2 py-0.5 text-[11px] text-neutral-200" data-state={state}>
