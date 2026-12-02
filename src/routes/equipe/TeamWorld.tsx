@@ -198,7 +198,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
           <div className="absolute left-2 top-2 flex gap-1.5">
             <button type="button" className={`${chip} ${ui.mode === 'avatar' ? chipOn : chipOff}`} aria-pressed={ui.mode === 'avatar'} onClick={() => dispatch({ t: 'set-mode', mode: 'avatar' })}>Deck</button>
             <button type="button" className={`${chip} ${ui.mode === 'god' ? chipOn : chipOff}`} aria-pressed={ui.mode === 'god'} onClick={() => dispatch({ t: 'set-mode', mode: 'god' })}>Modo Deus</button>
-            {ui.mode === 'god' && <WorldSearch bots={searchable} onPick={(id) => world.current?.flyTo?.(id)} />}
+            {ui.mode === 'god' && v2 && <WorldSearch bots={searchable} onPick={(id) => world.current?.flyTo?.(id)} />}
           </div>
           <div className="absolute right-2 top-2 flex items-center gap-1.5 max-sm:left-2 max-sm:right-auto max-sm:top-12">
             {demo && <span className="rounded-md border border-amber-400/30 bg-amber-500/15 px-2 py-1 text-[11px] text-amber-200">demo</span>}
@@ -221,7 +221,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
               onStart={(i) => { if (demo) setDemoMeet(true); else onMeetingStart(i); }}
             />
           )}
-          {ui.mode === 'god' && ready && (
+          {ui.mode === 'god' && ready && v2 && (
             <div className="absolute bottom-2 right-2 flex flex-col items-end gap-1 max-sm:hidden">
               <button type="button" className={`${chip} ${chipOff} !px-2 !py-0.5`} aria-pressed={miniOpen} onClick={() => setMiniOpen((v) => !v)}>{miniOpen ? 'Ocultar mapa' : 'Mapa'}</button>
               {miniOpen && <WorldMinimap world={world} />}

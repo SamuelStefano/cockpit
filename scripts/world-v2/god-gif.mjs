@@ -11,7 +11,7 @@ const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
 let n = 0;
 const shot = async () => page.screenshot({ path: `${out}/f${String(n++).padStart(4, '0')}.png` });
 const burst = async (ms, step = 100) => { for (let t = 0; t < ms; t += step) { await shot(); await page.waitForTimeout(step); } };
-await page.goto('http://127.0.0.1:5173/equipe/mundo?demo=1&mode=god', { waitUntil: 'networkidle' });
+await page.goto('http://127.0.0.1:5173/equipe/mundo?demo=1&mode=god&v2=1', { waitUntil: 'networkidle' });
 await page.waitForSelector('[data-world-ready="1"]', { timeout: 20000 }).catch(async (e) => { await page.screenshot({ path: out + '/fail.png' }); console.log(page.url(), (await page.locator('body').innerText()).slice(0, 300)); throw e; });
 await burst(800);
 const search = page.getByRole('combobox').first();

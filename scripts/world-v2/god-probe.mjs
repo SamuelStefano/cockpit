@@ -6,7 +6,7 @@ const b = await chromium.launch();
 const p = await b.newPage({ viewport: { width: 960, height: 600 } });
 p.on('console', (m) => m.text().startsWith('MM') && console.log(m.text()));
 p.on('pageerror', (e) => console.log('PAGEERR', String(e).slice(0, 300)));
-await p.goto('http://127.0.0.1:5173/equipe/mundo?demo=1&mode=god', { waitUntil: 'networkidle' });
+await p.goto('http://127.0.0.1:5173/equipe/mundo?demo=1&mode=god&v2=1', { waitUntil: 'networkidle' });
 await p.waitForSelector('[data-world-ready="1"]', { timeout: 20000 });
 await p.waitForTimeout(1500);
 console.log(JSON.stringify(await p.evaluate(() => {
