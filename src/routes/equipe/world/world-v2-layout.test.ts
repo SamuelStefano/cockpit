@@ -94,6 +94,17 @@ describe('resolveSeats', () => {
     expect(new Set(ids.map((id) => `${seats.get(id)!.tile.x},${seats.get(id)!.tile.y}`)).size).toBe(4);
   });
 
+  it('puts a 12-bot meeting on 8 chairs and 4 standing spots of the room', () => {
+    expect(layout.spots).toHaveLength(4);
+    const ids = Object.keys(homes).slice(0, 12);
+    const seats = resolveSeats(layout, ids.map((id, i) => npc(id, { meeting: true, moderator: i === 0 })));
+    expect(ids.filter((id) => seats.get(id)!.kind === 'chair')).toHaveLength(8);
+    const standing = ids.filter((id) => seats.get(id)!.kind === 'plaza');
+    expect(standing).toHaveLength(4);
+    for (const id of standing) expect(layout.spots.some((s) => same(s.tile, seats.get(id)!.tile))).toBe(true);
+    expect(new Set(ids.map((id) => `${seats.get(id)!.tile.x},${seats.get(id)!.tile.y}`)).size).toBe(12);
+  });
+
   it('is stable for the same input', () => {
     const npcs = [npc('a'), npc('otto'), npc('b', { home: 'deck' })];
     expect([...resolveSeats(layout, npcs)]).toEqual([...resolveSeats(layout, npcs)]);

@@ -16,8 +16,8 @@ _spec.loader.exec_module(rg)
 
 ZOOM = 2
 VIEW_W, VIEW_H = 320, 288
-SALA_CENTER = (1760, 1360)
-SALA = (1600, 1216, 320, 288)
+SALA_CENTER = (1520, 1008)
+SALA = (1360, 864, 320, 288)
 SEAT_DROP = 6
 FOOT_PAD = 2
 SPEED = rg.AVATAR_TILES_PER_S * 32 * rg.RUN_MULT
@@ -32,6 +32,8 @@ FOLLOW_LERP = 0.12
 NEAR_PX = 200
 SIM_HZ = 60
 SIM_PER_FRAME = 5
+ARRIVE_SPREAD_MS = 6000
+STAGGER_MS = 130
 CAST = (("ada", 1), ("otto", 2))
 INK = (34, 30, 48, 255)
 PAPER = (255, 255, 255, 255)
@@ -57,6 +59,24 @@ def find_chairs(m):
     chairs.sort(key=lambda c: c["seat"])
     head = next((c for c in chairs if c["moderator"]), chairs[0])
     return [c for c in chairs if c is not head] + [head]
+
+
+def find_spots(m):
+    spots = []
+    for o in objects(m):
+        p = MAP_PROPS(o)
+        if p.get("kind") == "spot" and p.get("room") == "sala":
+            spots.append({"tile": tile_of(m, o), "face": p.get("face", "down"), "seat": int(p["seat"]), "standing": True})
+    return sorted(spots, key=lambda c: c["seat"])
+
+
+def desk_bots(m):
+    return sorted({MAP_PROPS(o)["bot"] for o in objects(m)
+                   if "kind" not in MAP_PROPS(o) and MAP_PROPS(o).get("bot") and "project" in MAP_PROPS(o)})
+
+
+def in_sala(x, y):
+    return SALA[0] <= x < SALA[0] + SALA[2] and SALA[1] <= y < SALA[1] + SALA[3]
 
 
 def find_start(m, bot):
@@ -102,9 +122,10 @@ def build_actor(m, blocked, bot, chair):
     cum = [0.0]
     for p, q in zip(pts, pts[1:]):
         cum.append(cum[-1] + math.hypot(q[0] - p[0], q[1] - p[1]))
-    sit = (chair["tile"][0] * 32 + 16, (chair["tile"][1] + 1) * 32 - SEAT_DROP)
+    standing = chair.get("standing", False)
+    sit = stand(chair["tile"]) if standing else (chair["tile"][0] * 32 + 16, (chair["tile"][1] + 1) * 32 - SEAT_DROP)
     return {"bot": bot, "pts": pts, "cum": cum, "len": cum[-1], "face": chair["face"], "sit": sit,
-            "walk_ms": cum[-1] / SPEED * 1000}
+            "rest": "idle" if standing else "sit", "delay": LEAD_MS, "walk_ms": cum[-1] / SPEED * 1000}
 
 
 def along(a, dist, back):
@@ -123,7 +144,7 @@ def along(a, dist, back):
 
 
 def state(a, t, plan):
-    t_in = LEAD_MS
+    t_in = a["delay"]
     arrive = t_in + a["walk_ms"]
     if t < t_in:
         return {"x": a["pts"][0][0], "y": a["pts"][0][1], "anim": "idle", "face": "down"}
@@ -131,25 +152,42 @@ def state(a, t, plan):
         (x, y), face = along(a, (t - t_in) * SPEED / 1000, False)
         return {"x": x, "y": y, "anim": "walk", "face": face}
     if t < plan["leave"]:
-        return {"x": a["sit"][0], "y": a["sit"][1], "anim": "sit", "face": a["face"]}
+        return {"x": a["sit"][0], "y": a["sit"][1], "anim": a["rest"], "face": a["face"]}
     (x, y), face = along(a, (t - plan["leave"]) * SPEED / 1000, True)
     if t >= plan["leave"] + a["walk_ms"]:
         return {"x": a["pts"][0][0], "y": a["pts"][0][1], "anim": "idle", "face": "down"}
     return {"x": x, "y": y, "anim": "walk", "face": face}
 
 
-def speaker(t, plan):
+def speaker(t, plan, n=2):
     k = t - plan["talk"]
     if k < 0 or k >= TALK_MS:
-        return None, 0
-    return int(k // TURN_MS) % 2, int((k % TURN_MS) // 400) % 3 + 1
+        return []
+    turn = int(k // TURN_MS) % 2
+    if n == 2:
+        return [(turn, int((k % TURN_MS) // 400) % 3 + 1)]
+    return [(j, int(((k + j * STAGGER_MS) % TURN_MS) // 400) % 3 + 1) for j in range(n) if j % 2 == turn]
+
+
+def window(a, back):
+    step = 20
+    for ms in range(0, int(a["walk_ms"]) + step, step):
+        (x, y), _ = along(a, ms * SPEED / 1000, back)
+        if not in_sala(x, y):
+            return ms
+    return int(a["walk_ms"])
 
 
 def simulate(m, actors):
-    arrive = max(LEAD_MS + a["walk_ms"] for a in actors)
+    compact = len(actors) > 2
+    arrive = max(a["delay"] + a["walk_ms"] for a in actors)
     plan = {"talk": arrive + SIT_GAP_MS}
     plan["leave"] = plan["talk"] + TALK_MS + HOLD_MS
     end = plan["leave"] + max(a["walk_ms"] for a in actors) + TAIL_MS
+    t = 0.0
+    if compact:
+        end = plan["leave"] + max(window(a, True) for a in actors) + TAIL_MS
+        t = max(0.0, min(a["delay"] + a["walk_ms"] - window(a, True) for a in actors) - LEAD_MS)
     map_w, map_h = m["width"] * 32, m["height"] * 32
     dt = 1000 / SIM_HZ
     sx, sy = SALA_CENTER[0] - VIEW_W / 2, SALA_CENTER[1] - VIEW_H / 2
@@ -157,11 +195,18 @@ def simulate(m, actors):
     d0 = min(first, key=lambda s: math.hypot(s["x"] - SALA_CENTER[0], s["y"] - SALA_CENTER[1]))
     sx = rg.clamp(d0["x"] - VIEW_W / 2, 0, map_w - VIEW_W)
     sy = rg.clamp(d0["y"] - 16 - VIEW_H / 2, 0, map_h - VIEW_H)
+    if compact:
+        sx, sy = SALA[0], SALA[1]
     frames = []
     i = 0
-    t = 0.0
     while t < end:
         st = [state(a, t, plan) for a in actors]
+        if compact:
+            if i % SIM_PER_FRAME == 0:
+                frames.append({"now": t, "cam": (sx, sy), "actors": st, "who": speaker(t, plan, len(actors))})
+            i += 1
+            t += dt
+            continue
         gap = math.hypot(st[0]["x"] - st[1]["x"], st[0]["y"] - st[1]["y"])
         if gap > NEAR_PX:
             near = min(st, key=lambda s: math.hypot(s["x"] - SALA_CENTER[0], s["y"] - SALA_CENTER[1]))
@@ -173,8 +218,7 @@ def simulate(m, actors):
         sx = rg.clamp(sx + (tx - VIEW_W / 2 - sx) * FOLLOW_LERP, 0, map_w - VIEW_W)
         sy = rg.clamp(sy + (ty - VIEW_H / 2 - sy) * FOLLOW_LERP, 0, map_h - VIEW_H)
         if i % SIM_PER_FRAME == 0:
-            who, dots = speaker(t, plan)
-            frames.append({"now": t, "cam": (rg.js_round(sx), rg.js_round(sy)), "actors": st, "who": who, "dots": dots})
+            frames.append({"now": t, "cam": (rg.js_round(sx), rg.js_round(sy)), "actors": st, "who": speaker(t, plan)})
         i += 1
         t += dt
     return frames
@@ -228,9 +272,9 @@ def draw(f, base, over, cast):
     for _, cell, px, py in sorted(items, key=lambda it: it[0]):
         rg.paste(im, cell, px - cx, py - cy)
     im.alpha_composite(over.crop(box))
-    if f["who"] is not None:
-        s = f["actors"][f["who"]]
-        b = bubble(f["dots"])
+    for who, dots in f["who"]:
+        s = f["actors"][who]
+        b = bubble(dots)
         rg.paste(im, b, rg.js_round(s["x"]) - b.width // 2 - cx, rg.js_round(s["y"]) - 48 - b.height - cy + 6)
     return im.convert("RGB").resize((VIEW_W * ZOOM, VIEW_H * ZOOM), Image.NEAREST)
 
@@ -238,6 +282,7 @@ def draw(f, base, over, cast):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
+    ap.add_argument("--bots", type=int, default=2)
     ap.add_argument("--smoke", action="store_true")
     ap.add_argument("--max-bytes", type=int, default=rg.MAX_BYTES)
     a = ap.parse_args()
@@ -245,10 +290,24 @@ def main():
     blocked = rg.blocked_tiles(m)
     chairs = find_chairs(m)
     by_seat = {c["seat"]: c for c in chairs}
-    actors = [build_actor(m, blocked, bot, by_seat[seat]) for bot, seat in CAST]
+    if a.bots == 2:
+        names = [b for b, _ in CAST]
+        actors = [build_actor(m, blocked, bot, by_seat[seat]) for bot, seat in CAST]
+    else:
+        slots = chairs + find_spots(m)
+        if a.bots < 2 or a.bots > len(slots):
+            raise SystemExit("--bots must be 2..%d" % len(slots))
+        names = [b for b, _ in CAST] + [b for b in desk_bots(m) if b not in dict(CAST)]
+        names = names[:a.bots]
+        if len(names) < a.bots:
+            raise SystemExit("only %d bots with desks" % len(names))
+        actors = [build_actor(m, blocked, bot, slot) for bot, slot in zip(names, slots)]
+        longest = max(x["walk_ms"] for x in actors)
+        for x in actors:
+            x["delay"] = LEAD_MS + max(0.0, longest - ARRIVE_SPREAD_MS - x["walk_ms"])
     sim = simulate(m, actors)
     base, over = rg.split_map(m)
-    cast = Cast([b for b, _ in CAST])
+    cast = Cast(names)
     frames = [draw(f, base, over, cast) for f in sim]
     for colors, keep, of in (FIT_STEPS[:1] if a.smoke else FIT_STEPS):
         data = rg.encode(frames, colors, keep, of)

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import raw from '../../../../public/world/v2/world.tmj?raw';
 import homesRaw from '../../../../scripts/team-homes.json?raw';
 import {
-  V2_TILE_LAYERS, blockedTiles, botId, objects, propsOf, reachable, rectOf, tileOf, tilesOfType, validateWorldV2, type Homes, type V2Map,
+  V2_TILE_LAYERS, blockedTiles, botId, objects, propsOf, reachable, rectOf, tileOf, tilesOfType, validateDistricts, validateWorldV2, type Homes, type V2Map,
 } from './world-v2-check';
 
 const map = JSON.parse(raw) as V2Map;
@@ -78,7 +78,7 @@ describe('world v2 map', () => {
     }
     const layers = ['walls', 'furniture_high'].map((n) => map.layers.find((l) => l.name === n)!.data!);
     const extra = map.tilesets.find((t) => t.name === 'tiles-extra')!;
-    for (const s of signs.filter((o) => !propsOf(o).builtin)) {
+    for (const s of signs.filter((o) => propsOf(o).house !== undefined && !propsOf(o).builtin)) {
       const g = layers.map((d) => d[Math.floor((s.y + 4) / 32) * map.width + Math.floor((s.x + 4) / 32)]!);
       expect(g.some((v) => v >= extra.firstgid && v < extra.firstgid + extra.tilecount), `sign of "${String(propsOf(s).house)}" has no sign tiles`).toBe(true);
     }
@@ -99,7 +99,7 @@ describe('world v2 map', () => {
     const box = { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
     expect(box.x1 - box.x0).toBe(4);
     expect(box.y1 - box.y0).toBe(4);
-    const chairs = objects(map).filter((o) => o.point && propsOf(o).room === 'sala');
+    const chairs = objects(map).filter((o) => o.point && propsOf(o).room === 'sala' && propsOf(o).kind === undefined);
     expect(chairs.map((c) => propsOf(c).seat).sort()).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
     for (const c of chairs) {
       const t = tileOf(map, c);
@@ -122,6 +122,51 @@ describe('world v2 map', () => {
       const t = tileOf(map, c);
       expect(blocked.has(t.y * map.width + t.x)).toBe(false);
     }
+  });
+
+  it('seats at least 12 in the meeting room: 8 chairs and 4 standing spots, all inside it and reachable', () => {
+    const sala = rectOf(map, find(map, 'sala'));
+    const spots = objects(map).filter((o) => o.point && propsOf(o).room === 'sala' && propsOf(o).kind === 'spot');
+    expect(spots).toHaveLength(4);
+    const reach = reachable(map, blockedTiles(map), tileOf(map, objects(map).find((o) => propsOf(o).role === 'avatar')!));
+    for (const s of spots) {
+      const t = tileOf(map, s);
+      expect(t.x > sala.x && t.x < sala.x + sala.w - 1 && t.y >= sala.y && t.y < sala.y + sala.h).toBe(true);
+      expect(reach.has(t.y * map.width + t.x)).toBe(true);
+    }
+  });
+
+  it('puts the meeting room on the plaza and Segurança in its own block south of it', () => {
+    const plaza = rectOf(map, objects(map).find((o) => propsOf(o).kind === 'plaza')!);
+    const sala = rectOf(map, find(map, 'sala'));
+    expect(sala.x >= plaza.x && sala.y >= plaza.y && sala.x + sala.w <= plaza.x + plaza.w && sala.y + sala.h <= plaza.y + plaza.h).toBe(true);
+    const seg = rectOf(map, find(map, 'seguranca'));
+    expect(seg.y).toBeGreaterThanOrEqual(plaza.y + plaza.h);
+    expect(propsOf(find(map, 'seguranca')).department).toBe('engineering');
+    const districts = objects(map).filter((o) => propsOf(o).kind === 'district');
+    expect(districts.map((d) => propsOf(d).label)).toEqual(['Direção', 'Engenharia', 'Segurança', 'Growth', 'Finanças', 'Operações · Servidores', 'Operações · Biblioteca']);
+    const ops = districts.filter((d) => propsOf(d).sector === 'operations');
+    expect(ops).toHaveLength(2);
+    const inside = (r: ReturnType<typeof rectOf>, o: ReturnType<typeof rectOf>): boolean => o.x >= r.x && o.y >= r.y && o.x + o.w <= r.x + r.w && o.y + o.h <= r.y + r.h;
+    const home = (id: string): string => String(propsOf(districts.find((d) => inside(rectOf(map, d), rectOf(map, find(map, id))))!).label);
+    expect(['sala', 'prefeitura'].map(home)).toEqual(['Direção', 'Direção']);
+    expect(['qa', 'deck', 'dfl', 'itera'].map(home)).toEqual(['Engenharia', 'Engenharia', 'Engenharia', 'Engenharia']);
+    expect(['seguranca', 'banco', 'biblioteca', 'servidores'].map(home)).toEqual(['Segurança', 'Finanças', 'Operações · Biblioteca', 'Operações · Servidores']);
+    const signs = objects(map).filter((o) => propsOf(o).kind === 'sign' && propsOf(o).district !== undefined);
+    expect(signs).toHaveLength(districts.length);
+  });
+
+  it('rejects overlapping districts and districts missing a prop', () => {
+    expect(validateDistricts(map)).toEqual([]);
+    const m = clone();
+    const ds = objects(m).filter((o) => propsOf(o).kind === 'district');
+    ds[1]!.x = ds[0]!.x;
+    ds[1]!.y = ds[0]!.y;
+    ds[2]!.properties = ds[2]!.properties!.filter((p) => p.name !== 'sector');
+    const errs = validateDistricts(m);
+    expect(errs).toContain('district "direcao" overlaps "engenharia"');
+    expect(errs).toContain('district "bairro-seguranca" is missing prop "sector"');
+    expect(validateWorldV2(m, homes)).toEqual(expect.arrayContaining(errs));
   });
 
   it('has a pier with two boats and the PORTO sign', () => {
@@ -247,7 +292,7 @@ describe('ground surfaces (run dust)', () => {
     expect(missing).toHaveLength(0);
   });
   it('marks the plaza paved, the pier wood and the lake trail as loose ground', () => {
-    expect(at(48, 30)).toBe('paved');
+    expect(at(48, 36)).toBe('paved');
     expect(at(85, 52)).toBe('wood');
     expect(new Set(ground.filter((g) => g !== 0).map((g) => surfaceByGid.get(g & 0x1fffffff)))).toEqual(new Set(['grass', 'dirt', 'sand', 'paved', 'floor', 'wood', 'water']));
   });
