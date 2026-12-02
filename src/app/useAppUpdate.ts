@@ -12,10 +12,11 @@ const POLL_MS = 5 * 60 * 1000;
 // momento exato em que ele reabre na home screen), reconectar o WS (o redeploy DERRUBA
 // o WS, então a reconexão é o sinal mais próximo do deploy) e um poll lento de rede
 // de segurança pra aba que fica visível e conectada o dia inteiro.
-export function useAppUpdate(connected: boolean): { updateReady: boolean; applyUpdate: () => void } {
+export function useAppUpdate(connected: boolean): { updateReady: boolean; applyUpdate: () => void; newEntry: string | null } {
   const mine = useRef<string | null>(null);
   if (mine.current === null) mine.current = loadedEntry();
-  const [updateReady, setUpdateReady] = useState(false);
+  const [newEntry, setNewEntry] = useState<string | null>(null);
+  const updateReady = newEntry !== null;
 
   useEffect(() => {
     if (updateReady || !mine.current) return;
@@ -24,17 +25,20 @@ export function useAppUpdate(connected: boolean): { updateReady: boolean; applyU
 
     const check = async () => {
       if (document.visibilityState !== 'visible') return;
-      if (hasUpdate(mine.current, await fetchBuild(ctrl.signal))) setUpdateReady(true);
+      const served = await fetchBuild(ctrl.signal);
+      if (hasUpdate(mine.current, served)) setNewEntry(served!.entry);
     };
     const loop = () => { timer = setTimeout(() => { void check(); loop(); }, POLL_MS); };
 
     void check();
     loop();
     document.addEventListener('visibilitychange', check);
+    navigator.serviceWorker?.addEventListener('controllerchange', check);
     return () => {
       ctrl.abort();
       if (timer) clearTimeout(timer);
       document.removeEventListener('visibilitychange', check);
+      navigator.serviceWorker?.removeEventListener('controllerchange', check);
     };
     // `connected` entra como dependência pra remontar o efeito (e checar na hora) a
     // cada reconexão do WS.
@@ -47,5 +51,5 @@ export function useAppUpdate(connected: boolean): { updateReady: boolean; applyU
     location.reload();
   }, []);
 
-  return { updateReady, applyUpdate };
+  return { updateReady, applyUpdate, newEntry };
 }

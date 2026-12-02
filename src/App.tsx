@@ -72,6 +72,8 @@ import { useOfflineLatch } from './app/useOfflineLatch';
 import { useReconnectAction } from './app/useReconnectAction';
 import { useDiagReporter } from './app/diag/useDiagReporter';
 import { useAppUpdate } from './app/useAppUpdate';
+import { useAutoReload } from './app/useAutoReload';
+import { reloadLoses } from './app/auto-reload';
 import { usePairingEject } from './app/usePairingEject';
 import { useLiveConnection } from './app/useLiveConnection';
 import { useQuotaGate } from './app/useQuotaGate';
@@ -153,7 +155,7 @@ function CockpitBody() {
   const reconnect = useReconnectAction(reconnectNow, conn.ws);
   const diag = useDiagReporter({ conn: conn.ws, authRejected: SUPABASE_ENABLED && authRequired, agentOnline, showOffline, offlineSince });
   const [updateClosed, setUpdateClosed] = useState(false);
-  const { updateReady, applyUpdate } = useAppUpdate(conn.ws === 'connected');
+  const { updateReady, applyUpdate, newEntry } = useAppUpdate(conn.ws === 'connected');
   const seal = useSealState();
   const ejectPairing = usePairingEject(agentOnline, sbAuth.session?.user.id, conn.ws === 'connected');
   const isMobile = useIsMobile();
@@ -223,6 +225,8 @@ function CockpitBody() {
   }, [handleNew]);
 
   const call = useCall({ messages, phase, onSend: handleSend, sessionKey: activeSessionId, pendingIds: cockpit.pendingSessionIds });
+  const reloadHeld = updateClosed || showOffline || restarting || phase !== 'idle' || call.state.phase !== 'off' || reloadLoses(cockpit.unsent);
+  useAutoReload(newEntry, reloadHeld, applyUpdate);
 
   const sidebarSessions = useMemo(() => withoutBotThreads(sessions, cockpit.bots), [sessions, cockpit.bots]);
   useActiveBoxUnread(sidebarSessions, cockpit.seen, activeSessionId, runningAnywhere);
@@ -349,7 +353,7 @@ function CockpitBody() {
             {/* Um de cada vez na mesma âncora, e offline ganha: sem servidor não há
                 versão nova pra buscar, e recarregar ali só daria página em branco. */}
             <RestartNotice show={restarting && !showOffline} />
-            <UpdateNotice show={updateReady && !updateClosed && !showOffline && !restarting && !anyRunning} onApply={applyUpdate} onDismiss={() => setUpdateClosed(true)} />
+            <UpdateNotice show={updateReady && !updateClosed && !showOffline && !restarting} loses={reloadLoses(cockpit.unsent)} onApply={applyUpdate} onDismiss={() => setUpdateClosed(true)} />
           </div>
 
           <RouteContent
