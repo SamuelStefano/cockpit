@@ -41,6 +41,7 @@ interface TeamWorldProps {
   onTalkSend?: (botId: string, text: string, recording: boolean) => void;
   onTalkClose?: () => void;
   watch?: WatchView;
+  onNewChat?: () => void;
   onWatchOpen?: (botId: string) => void;
   onWatchClose?: () => void;
 }
@@ -61,7 +62,7 @@ const chipOn = 'border-emerald-400/40 bg-emerald-500/20 text-emerald-200';
 
 // 2D team world: bots as NPCs on a plaza, projects as houses on a street. The
 // canvas only ever receives names, states and counts (see world-state.ts).
-export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeetingsGet, onMeetingStart, mergedCounts, teamMessages, paused = false, onPauseSet, talk, onTalkOpen, onTalkSend, onTalkClose, watch, onWatchOpen, onWatchClose }: TeamWorldProps) {
+export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeetingsGet, onMeetingStart, mergedCounts, teamMessages, paused = false, onPauseSet, talk, onTalkOpen, onTalkSend, onTalkClose, watch, onWatchOpen, onWatchClose, onNewChat }: TeamWorldProps) {
   const demo = useMemo(() => isDemo(location.search), []);
   const v2 = useMemo(() => isWorldV2(location.search, storedV2()), []);
   const mapError = v2 ? null : WORLD_ERROR;
@@ -246,6 +247,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
           onSend={(t) => (demo ? demoSend(talkBot.id, t) : onTalkSend?.(talkBot.id, t, ui.recording))}
           onOpenPc={() => { if (!demo) navigateTo(agentPath(talkBot.id, 'computador')); }}
           onWatch={onWatchOpen && !demo ? () => { setWatchId(talkBot.id); onWatchOpen(talkBot.id); } : undefined}
+          onUseComputer={onNewChat && !demo ? () => { closeTalk(); onNewChat(); } : undefined}
           onFollow={() => setFollowId((f) => (f === talkBot.id ? null : talkBot.id))}
           onClose={closeTalk}
         />
