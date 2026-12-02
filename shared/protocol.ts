@@ -17,6 +17,7 @@ import type { TeamMessage } from './team-messages';
 import type { TeamMeeting } from './team-meeting';
 import type { ExecutorState, HeavyJob } from './heavy-job';
 import type { TeamState } from './team-state';
+import type { TeamWall } from './team-wall';
 import type { TalkChunkPayload, TalkPayload } from './team-talk';
 import type { WatchChunk, WatchItem, WatchState } from './team-watch';
 import type { PrDetail, PrDiff, PrsSnapshot, SessionPrs } from './prs';
@@ -919,6 +920,7 @@ export type ClientMsg =
   | { t: 'deliverables-get' }
   | { t: 'deliverable-get'; path: string }
   | { t: 'team-computer-get'; botId: string }
+  | { t: 'team-wall-get' }
   | { t: 'skill-list' }
   | { t: 'versions-list'; kind: VersionKind; id: string }
   | { t: 'versions-diff'; kind: VersionKind; id: string; from: string; to: string }
@@ -1138,6 +1140,7 @@ export type ServerMsg =
   | { t: 'team-rotate-result'; botId: string; ok: boolean; error?: string; words?: number }
   | { t: 'team-meetings'; items: TeamMeeting[] }
   | { t: 'team-state'; state: TeamState }
+  | { t: 'team-wall'; wall: TeamWall }
   | { t: 'team-talk'; talk: TalkPayload }
   | { t: 'team-talk-chunk'; botId: string; msgId?: string; chunk: TalkChunkPayload }
   | { t: 'team-watch'; botId: string; state: WatchState; items: WatchItem[]; message?: string }

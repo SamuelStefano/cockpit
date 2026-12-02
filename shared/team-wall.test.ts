@@ -1,0 +1,33 @@
+import { describe, expect, it } from 'vitest';
+import { buildTeamWall, TEAM_WALL_STEPS, wallStepOfTool, type TeamWallInput } from './team-wall';
+
+const input = (over: Partial<TeamWallInput> = {}): TeamWallInput => ({
+  team: [{ id: 'a', name: 'Ana', sessionId: 's1' }],
+  liveCount: () => 0,
+  waiting: new Set(),
+  runningTool: () => undefined,
+  now: 5,
+  ...over,
+});
+const one = (over: Partial<TeamWallInput> = {}) => buildTeamWall(input(over)).items[0];
+
+describe('team wall', () => {
+  it('maps tools to a closed set of steps', () => {
+    expect(wallStepOfTool('Bash')).toBe('running');
+    expect(wallStepOfTool('mcp__deck-team__team_send')).toBe('messaging');
+    for (const name of ['mcp__x__secret_token_abc', 'constructor', '__proto__', '']) expect(wallStepOfTool(name)).toBe('tool');
+    expect(TEAM_WALL_STEPS).toContain(wallStepOfTool('Read'));
+  });
+
+  it('derives status and step', () => {
+    expect(one()).toEqual({ agentId: 'a', nome: 'Ana', status: 'idle', ultimoPasso: 'idle', slotExtra: 0 });
+    expect(one({ team: [{ id: 'a', name: 'Ana' }] }).status).toBe('offline');
+    expect(one({ liveCount: () => 1 })).toMatchObject({ status: 'working', ultimoPasso: 'thinking' });
+    expect(one({ liveCount: () => 3, runningTool: () => 'Edit' })).toMatchObject({ ultimoPasso: 'editing', slotExtra: 2 });
+    expect(one({ liveCount: () => 1, waiting: new Set(['a']), runningTool: () => 'Bash' })).toMatchObject({ status: 'waiting', ultimoPasso: 'waiting' });
+  });
+
+  it('never reports a leftover tool of an agent that is not running', () => {
+    expect(one({ runningTool: () => 'Bash' }).ultimoPasso).toBe('idle');
+  });
+});
