@@ -5,6 +5,7 @@ import type { TeamMessage } from '../../../shared/team-messages';
 import { isRunning, MEETING_LIMITS, type MeetingInput, type TeamMeeting } from '../../../shared/team-meeting';
 import { MeetingPanel } from './MeetingPanel';
 import { NpcDialog } from './NpcDialog';
+import { BotMonitorModal } from './world/BotMonitorModal';
 import { initialTalk, talkReducer, type TalkState } from './world/talk-state';
 import { navigateTo } from '../../lib/route-nav';
 import { agentPath } from '../../useRoute';
@@ -74,6 +75,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
   const [side, setSide] = useState<'top' | 'bottom'>('bottom');
   const [talkId, setTalkId] = useState<string | null>(null);
   const [followId, setFollowId] = useState<string | null>(null);
+  const [monitorId, setMonitorId] = useState<string | null>(null);
   const recordingRef = useRef(false);
   const [demoMeet, setDemoMeet] = useState(() => demoMeeting(location.search));
   const host = useRef<HTMLDivElement>(null);
@@ -120,6 +122,10 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
         mode: modeRef.current,
         coarse: isCoarse(),
         onOpenBot: (id) => {
+          if (!demo) {
+            setMonitorId(id);
+            return;
+          }
           setTalkId(id);
           setFollowId(null);
           if (demo) {
@@ -153,6 +159,11 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
     }, 250);
     return () => clearInterval(id);
   }, [talkId]);
+  const openTalkFromMonitor = (id: string) => {
+    setMonitorId(null);
+    setTalkId(id);
+    onTalkOpen?.(id, ui.recording);
+  };
   const demoSend = (botId: string, text: string) => {
     dispatchDemo({ t: 'sent', msgId: `demo-${Date.now()}` });
     const reply = `Recebi: "${text.slice(0, 60)}". Já estou olhando isso agora.`;
@@ -163,6 +174,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
     if (talkId && onTalkOpen && !demo) onTalkOpen(talkId, ui.recording);
   }, [ui.recording]); // eslint-disable-line react-hooks/exhaustive-deps
   const talkBot = talkId ? (demo ? DEMO_TEAM : bots).find((b) => b.id === talkId) : undefined;
+  const monitorBot = monitorId ? bots.find((b) => b.id === monitorId) : undefined;
   useEffect(() => {
     world.current?.setSpeed?.(speed);
     try { localStorage.setItem(WORLD_SPEED_STORAGE_KEY, String(speed)); } catch { return; }
@@ -226,6 +238,15 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
           onOpenPc={() => { if (!demo) navigateTo(agentPath(talkBot.id, 'computador')); }}
           onFollow={() => setFollowId((f) => (f === talkBot.id ? null : talkBot.id))}
           onClose={closeTalk}
+        />
+      )}
+      {monitorId && !demo && monitorBot && (
+        <BotMonitorModal
+          bot={monitorBot} state={state?.bots.find((b) => b.id === monitorBot.id)?.status ?? 'no-session'} following={followId === monitorBot.id}
+          onClose={() => setMonitorId(null)}
+          onTalk={() => openTalkFromMonitor(monitorBot.id)}
+          onOpenPc={() => { setMonitorId(null); navigateTo(agentPath(monitorBot.id, 'computador')); }}
+          onFollow={() => setFollowId((f) => (f === monitorBot.id ? null : monitorBot.id))}
         />
       )}
       {ui.recording && (
