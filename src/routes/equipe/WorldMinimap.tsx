@@ -13,6 +13,7 @@ export function WorldMinimap({ world }: { world: { current: WorldHandle | null }
     const draw = () => {
       const el = canvas.current;
       const s = world.current?.minimap?.();
+      if (!(window as any).__mmlog) { (window as any).__mmlog = 1; console.log('MM', !!world.current, typeof world.current?.minimap, !!s, !!el); }
       if (!el || !s) return;
       snap.current = s;
       const { scale, w, h } = minimapSize(s.worldW, s.worldH, MAX_W, MAX_H);
