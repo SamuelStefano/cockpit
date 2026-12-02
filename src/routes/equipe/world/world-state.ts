@@ -21,6 +21,9 @@ export interface NpcView {
   // The bot's own building and desk, unfiltered: the 32 px map knows buildings the 16 px map lacks.
   homeV2?: string;
   seatV2?: number;
+  // Department and project ids (never text); they pick the office and the house in the 32 px map.
+  sector?: string;
+  project?: string;
   // True during the short plaza stroll of a bot that has been idle for a long time.
   onBreak: boolean;
   sprite?: string;
@@ -116,7 +119,7 @@ export function deriveWorld(state: TeamState | null, opts: DeriveOptions = {}): 
   const breakers = plazaBreakers(now, state.bots.filter((b) => b.status === 'idle'));
   const npcs = state.bots.map((b): NpcView => ({
     id: b.id, name: b.name, mode: b.status, badge: badgeText(opts.counts?.[b.id]),
-    home: homeOf(b), ...(b.home ? { homeV2: b.home } : {}), ...(b.homeSeat !== undefined ? { seatV2: b.homeSeat } : {}), ...(b.homeSeat !== undefined && b.home === homeOf(b) ? { homeSeat: b.homeSeat } : {}), onBreak: breakers.has(b.id), ...(b.sprite ? { sprite: b.sprite } : {}), ...(HEX.test(b.color ?? '') ? { color: b.color } : {}), meeting: inMeeting.has(b.id) || talkers.has(b.id),
+    home: homeOf(b), ...(b.sector ? { sector: b.sector } : {}), ...(b.project ? { project: b.project } : {}), ...(b.home ? { homeV2: b.home } : {}), ...(b.homeSeat !== undefined ? { seatV2: b.homeSeat } : {}), ...(b.homeSeat !== undefined && b.home === homeOf(b) ? { homeSeat: b.homeSeat } : {}), onBreak: breakers.has(b.id), ...(b.sprite ? { sprite: b.sprite } : {}), ...(HEX.test(b.color ?? '') ? { color: b.color } : {}), meeting: inMeeting.has(b.id) || talkers.has(b.id),
     ...(b.id === moderatorId ? { moderator: true } : {}),
     ...(b.doing === true ? { doing: true } : {}),
   }));

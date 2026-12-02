@@ -1,14 +1,18 @@
-import { blockedTiles, botId, objects, propsOf, reachable, tileOf, type Pt, type V2Map } from './world-v2-check';
+import { blockedTiles, botId, objects, propsOf, reachable, rectOf, tileOf, type Pt, type V2Map } from './world-v2-check';
+import { placeOf, slotIndex, type Place } from './world-place';
+import type { TeamBotStatus } from '../../../../shared/team-state';
 
 export type Face4 = 'left' | 'down' | 'up' | 'right';
 export type BotMode = 'working' | 'idle' | 'waiting';
 export type BotAnim = 'idle' | 'walk' | 'sit' | 'type' | 'talk' | 'celebrate' | 'carry' | 'sleep' | 'run';
-export type SeatKind = 'desk' | 'chair' | 'plaza';
+export type SeatKind = 'desk' | 'chair' | 'plaza' | 'bench' | 'floor';
 
-export interface SeatNpc { id: string; name?: string; home: string; homeSeat?: number; homeV2?: string; seatV2?: number; meeting?: boolean; moderator?: boolean; onBreak?: boolean }
-export interface Seat { kind: SeatKind; tile: Pt; x: number; y: number; face: Face4; seated: boolean }
+export interface SeatNpc { id: string; name?: string; home: string; homeSeat?: number; homeV2?: string; seatV2?: number; meeting?: boolean; moderator?: boolean; onBreak?: boolean; place?: Place }
+// entry: the walkable tile to reach before stepping onto a blocked seat (a bench).
+export interface Seat { kind: SeatKind; tile: Pt; x: number; y: number; face: Face4; seated: boolean; entry?: Pt }
 export interface DeskSpot { tile: Pt; face: Face4; house: string; seat: number; bot: string | null }
 export interface ChairSpot { tile: Pt; face: Face4; seat: number; moderator: boolean }
+export interface BenchSpot { tile: Pt; face: Face4; entry: Pt }
 
 export interface V2Layout {
   map: V2Map;
@@ -17,6 +21,8 @@ export interface V2Layout {
   desks: DeskSpot[];
   chairs: ChairSpot[];
   spots: ChairSpot[];
+  benches: BenchSpot[];
+  houseSlots: Record<string, Pt[]>;
   plaza: Pt[];
   spawn: Pt;
   center: Pt;
@@ -42,6 +48,7 @@ export const VIEW_TILES = { x: 14, y: 9 } as const;
 const FACES: readonly Face4[] = ['left', 'down', 'up', 'right'];
 const faceOf = (v: unknown): Face4 => (FACES.includes(v as Face4) ? (v as Face4) : 'down');
 const key = (m: V2Map, p: Pt): number => p.y * m.width + p.x;
+const dist2 = (a: Pt, b: Pt): number => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
 const inMap = (m: V2Map, p: Pt): boolean => p.x >= 0 && p.y >= 0 && p.x < m.width && p.y < m.height;
 
 export const isWalkable = (m: V2Map, blocked: Set<number>, p: Pt): boolean => inMap(m, p) && !blocked.has(key(m, p));
@@ -80,7 +87,42 @@ export function buildLayout(m: V2Map): V2Layout {
     }
   }
   ring.sort((a, b) => a.d - b.d || a.p.y - b.p.y || a.p.x - b.p.x);
-  return { map: m, blocked, reach, desks, chairs, spots, plaza: ring.length > 0 ? ring.map((r) => r.p) : [spawn], spawn, center };
+  const taken = new Set(desks.map((d) => key(m, d.tile)));
+  const benches: BenchSpot[] = points
+    .filter(({ p }) => p.kind === 'bench')
+    .flatMap(({ o, p }) => {
+      const t = tileOf(m, o);
+      const entry = [{ x: t.x, y: t.y + 1 }, { x: t.x, y: t.y - 1 }, { x: t.x + 1, y: t.y + 1 }, { x: t.x + 1, y: t.y - 1 }].find((e) => inMap(m, e) && reach.has(key(m, e)));
+      if (!entry) return [];
+      const face = faceOf(p.face);
+      return [t, { x: t.x + 1, y: t.y }].map((tile) => ({ tile, face, entry: { x: tile.x, y: entry.y } })).filter((b) => reach.has(key(m, b.entry)));
+    })
+    .sort((a, b) => a.tile.y - b.tile.y || a.tile.x - b.tile.x);
+  return { map: m, blocked, reach, desks, chairs, spots, benches, houseSlots: houseSlotsOf(m, reach, taken), plaza: ring.length > 0 ? ring.map((r) => r.p) : [spawn], spawn, center };
+}
+
+// Free floor of each house (the building zone that starts where its house object does),
+// checkerboard-spread and ordered from the door side so neighbours do not stand shoulder to shoulder.
+function houseSlotsOf(m: V2Map, reach: Set<number>, taken: Set<number>): Record<string, Pt[]> {
+  const zones = objects(m, 'zones').filter((z) => propsOf(z).kind === 'building');
+  const out: Record<string, Pt[]> = {};
+  for (const o of objects(m)) {
+    const p = propsOf(o);
+    if (p.kind !== 'house' || typeof p.id !== 'string') continue;
+    const at = tileOf(m, o);
+    const zone = zones.find((z) => { const t = tileOf(m, z); return t.x === at.x && t.y === at.y; });
+    if (!zone) continue;
+    const r = rectOf(m, zone);
+    const tiles: Pt[] = [];
+    for (let y = r.y; y < r.y + r.h; y++) {
+      for (let x = r.x; x < r.x + r.w; x++) {
+        const t = { x, y };
+        if ((x + y) % 2 === 0 && reach.has(key(m, t)) && !taken.has(key(m, t))) tiles.push(t);
+      }
+    }
+    out[p.id] = tiles.sort((a, b) => b.y - a.y || Math.abs(a.x - (r.x + r.w / 2)) - Math.abs(b.x - (r.x + r.w / 2)) || a.x - b.x);
+  }
+  return out;
 }
 
 export function standPoint(m: V2Map, tile: Pt): Pt {
@@ -106,10 +148,10 @@ export function groundProps(m: V2Map, x: number, y: number): Record<string, stri
 export function resolveSeats(l: V2Layout, npcs: readonly SeatNpc[]): Map<string, Seat> {
   const out = new Map<string, Seat>();
   const taken = new Set<number>();
-  const sit = (id: string, kind: SeatKind, tile: Pt, face: Face4): void => {
-    const seated = kind !== 'plaza';
+  const sit = (id: string, kind: SeatKind, tile: Pt, face: Face4, entry?: Pt): void => {
+    const seated = kind !== 'plaza' && kind !== 'floor';
     taken.add(key(l.map, tile));
-    out.set(id, { kind, tile, face, seated, ...seatPoint(l.map, tile, seated) });
+    out.set(id, { kind, tile, face, seated, ...seatPoint(l.map, tile, seated), ...(entry ? { entry } : {}) });
   };
   const free = (tile: Pt): boolean => !taken.has(key(l.map, tile));
 
@@ -126,7 +168,30 @@ export function resolveSeats(l: V2Layout, npcs: readonly SeatNpc[]): Map<string,
     if (spot) sit(n.id, 'plaza', spot.tile, spot.face);
   }
 
-  const pending = (): SeatNpc[] => npcs.filter((n) => !out.has(n.id) && !n.onBreak);
+  const placed = (kind: Place['kind']): SeatNpc[] => npcs.filter((n) => !out.has(n.id) && n.place?.kind === kind);
+  for (const n of placed('office')) {
+    const house = n.place!.house;
+    const d = l.desks.find((x) => x.house === house && (x.bot === n.id || (n.name !== undefined && x.bot === botId(n.name))) && free(x.tile));
+    if (d) sit(n.id, 'desk', d.tile, d.face);
+  }
+  for (const n of placed('office')) {
+    const d = l.desks.find((x) => x.house === n.place!.house && x.bot === null && free(x.tile));
+    if (d) sit(n.id, 'desk', d.tile, d.face);
+  }
+  const benchOrder = [...l.benches].sort((a, b) => dist2(a.tile, l.center) - dist2(b.tile, l.center));
+  for (const n of placed('bench')) {
+    const b = benchOrder.find((x) => free(x.tile));
+    if (b) sit(n.id, 'bench', b.tile, b.face, b.entry);
+  }
+  const mates = (house: string | undefined): string[] => npcs.filter((n) => n.place?.kind === 'house' && n.place.house === house).map((n) => n.id);
+  for (const n of placed('house')) {
+    const slots = l.houseSlots[n.place!.house!] ?? [];
+    const start = slotIndex(n.id, mates(n.place!.house), slots.length);
+    const t = start < 0 ? undefined : [...slots.slice(start), ...slots.slice(0, start)].find(free);
+    if (t) sit(n.id, 'floor', t, 'down');
+  }
+
+  const pending = (): SeatNpc[] => npcs.filter((n) => !out.has(n.id) && !n.onBreak && !n.place);
   for (const n of pending()) {
     const d = l.desks.find((x) => (x.bot === n.id || (n.name !== undefined && x.bot === botId(n.name))) && free(x.tile));
     if (d) sit(n.id, 'desk', d.tile, d.face);
@@ -149,6 +214,17 @@ export function resolveSeats(l: V2Layout, npcs: readonly SeatNpc[]): Map<string,
     i++;
   }
   return out;
+}
+
+export type PlacedNpc = SeatNpc & { mode: TeamBotStatus; sector?: string; project?: string };
+
+// resolveSeats driven by the real state of each bot (see placeOf).
+export function resolvePlaced(l: V2Layout, npcs: readonly PlacedNpc[]): Map<string, Seat> {
+  const houses = new Set(l.desks.map((d) => d.house));
+  return resolveSeats(l, npcs.map((n) => ({
+    ...n,
+    place: placeOf({ id: n.id, mode: n.mode, meeting: n.meeting === true, onBreak: n.onBreak === true, sector: n.sector, project: n.project, home: n.homeV2 }, houses),
+  })));
 }
 
 export const clampZoomV2 = (z: number): number => Math.min(MAX_ZOOM_V2, Math.max(MIN_ZOOM_V2, Math.round(z) || MIN_ZOOM_V2));
@@ -226,6 +302,7 @@ export function boxBlocked(m: V2Map, blocked: Set<number>, x: number, y: number,
 }
 
 export function botAnim(mode: BotMode, seat: Pick<Seat, 'kind' | 'seated'>, moderator = false): BotAnim {
+  if (seat.kind === 'bench') return 'sit';
   if (seat.kind === 'chair') return moderator ? 'talk' : 'sit';
   if (seat.seated) return mode === 'working' ? 'type' : mode === 'waiting' ? 'talk' : 'sit';
   return mode === 'waiting' ? 'talk' : 'idle';

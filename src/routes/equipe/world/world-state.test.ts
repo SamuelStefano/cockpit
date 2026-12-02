@@ -43,7 +43,7 @@ describe('deriveWorld', () => {
     expect(w.npcs).toEqual([
       { id: 'a', name: 'Íris', mode: 'working', badge: '3', home: 'escritorio', onBreak: false, meeting: false },
       { id: 'b', name: 'Otto', mode: 'idle', badge: null, home: 'escritorio', onBreak: false, meeting: false },
-      { id: 'c', name: 'Luffy', mode: 'waiting', badge: null, home: 'itera', onBreak: false, meeting: false },
+      { id: 'c', name: 'Luffy', mode: 'waiting', badge: null, home: 'itera', project: 'itera', onBreak: false, meeting: false },
     ]);
     const dump = JSON.stringify(w);
     expect(dump).not.toContain('secret');
