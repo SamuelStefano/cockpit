@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { joinTranscript, SPEECH_LANG } from './speech';
-import { normalizeDictation } from './speech-normalize';
+import { normalizeDictation, punctuateDictation } from './speech-normalize';
 import { speechErrorMessage, isFatalSpeechError, noCaptureMessage, KEYBOARD_DICTATION_HINT } from './speech-errors';
 import { rememberEngineFailure, hasRecentEngineFailure } from './speech-fallback';
 // No toque a Web Speech API costuma faltar (iOS Safari/webviews) ou ser instável
 // — mas o TECLADO nativo tem ditado ótimo.
 import { isTouchMobile } from './touch';
+
+// Only a fresh composer or one that ended a sentence gets a capital: dictation can continue a typed phrase.
+const startsSentence = (base: string): boolean => !base.trim() || /[.!?…]\s*$/.test(base.trim());
 import { primeScribeAudio, scribePaused, scribeSupported, startScribe, type ScribeSession } from './call/scribe-capture';
 
 // Tipos mínimos da Web Speech API (não vêm no lib.dom de todo target). Só o que
@@ -168,7 +171,7 @@ export function useSpeechInput(value: string, setValue: (v: string) => void, foc
         if (r.isFinal) finalRef.current += normalizeDictation(r[0].transcript);
         else interim += normalizeDictation(r[0].transcript);
       }
-      setValueRef.current(joinTranscript(baseRef.current, finalRef.current + interim));
+      setValueRef.current(joinTranscript(baseRef.current, punctuateDictation(finalRef.current + interim, !interim.trim(), startsSentence(baseRef.current))));
     };
     rec.onerror = (e) => { lastErrorRef.current = e?.error ?? 'unknown'; };
     const ended = () => {
@@ -230,10 +233,10 @@ export function useSpeechInput(value: string, setValue: (v: string) => void, foc
     setListening(true);
     let heard = '';
     scribeRef.current = startScribe({
-      onHeard: ({ text }) => {
+      onHeard: ({ text, isFinal }) => {
         if (!wantRef.current) return;
         heard = text;
-        setValueRef.current(joinTranscript(baseRef.current, text));
+        setValueRef.current(joinTranscript(baseRef.current, punctuateDictation(text, isFinal, startsSentence(baseRef.current))));
       },
       onFatal: (message) => {
         scribeRef.current = null;
