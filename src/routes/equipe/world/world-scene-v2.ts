@@ -5,7 +5,7 @@ import type { WorldHandle, WorldOptions } from './world-scene';
 import type { NpcView, WorldView } from './world-state';
 import { isDepartmentId, departmentById, type DepartmentId } from '../../../../shared/departments';
 import type { MinimapSnapshot } from './world-minimap';
-import { parseFocus, wheelStep, type CameraMode } from './camera-mode';
+import { parseFocus, parseSpawn, wheelStep, type CameraMode } from './camera-mode';
 import { nudgePills } from './pill-layout';
 import { buildRoadGraph, createTraffic, stepTraffic, VEHICLE_MODELS, type Traffic } from './world-traffic';
 import { buildSolids, findFootPath, footBlocked, type Solids } from './world-collision';
@@ -615,7 +615,7 @@ class WorldSceneV2 extends Phaser.Scene {
   }
 
   private buildAvatar(): void {
-    const f = standPoint(this.raw, this.layout.spawn);
+    const f = standPoint(this.raw, parseSpawn(location.search) ?? this.layout.spawn);
     const sheet = sheetFor(this.meta, AVATAR_SHEET, AVATAR_SHEET);
     const o = this.origin();
     const tex = sheetTexture(sheet);
