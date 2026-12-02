@@ -81,3 +81,37 @@ describe('session PR list latency (virtual clock)', () => {
     expect(late?.error).toBeUndefined();
   });
 });
+
+describe('live gh cap', () => {
+  const REPOS = Array.from({ length: 10 }, (_, i) => `s${i}`);
+  let live = 0;
+  let peak = 0;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    clearSessionPrsCache();
+    live = 0; peak = 0;
+    const urls = REPOS.map((r) => url(r, 1));
+    writeFileSync(file, urls.map((u, i) => JSON.stringify({ type: 'pr-link', prUrl: u, i })).join('\n') + '\n');
+    setGhForTest(async (args) => {
+      live++; peak = Math.max(peak, live);
+      await new Promise((r) => setTimeout(r, 12_000));
+      live--;
+      const urlsIn = args.filter((a) => /^u\d+=https:/.test(a)).map((a) => a.slice(a.indexOf('=') + 1));
+      const data: Record<string, unknown> = {};
+      urlsIn.forEach((u, i) => { const [repo, , n] = u.split('/').slice(4); data[`p${i}`] = { url: u, number: Number(n), state: 'OPEN', repository: { nameWithOwner: `o/${repo}` } }; });
+      return JSON.stringify({ data });
+    });
+  });
+  afterEach(() => { vi.useRealTimers(); setGhForTest(null); });
+
+  it('never has more than 4 gh alive, stragglers past their timeout included', async () => {
+    let done = false;
+    const run = getSessionPrs('bench', true).then(() => { done = true; });
+    for (let i = 0; i < 2000 && !done; i++) await vi.advanceTimersByTimeAsync(100);
+    await vi.advanceTimersByTimeAsync(60_000);
+    await run;
+    expect(peak).toBeLessThanOrEqual(4);
+    expect(peak).toBeGreaterThan(0);
+  });
+});

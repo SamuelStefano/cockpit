@@ -78,6 +78,20 @@ async function batch(query: string, vars: Record<string, string>): Promise<{ dat
 
 const REPO_TIMEOUT_MS = 8_000;
 const REPO_CONCURRENCY = 4;
+// Every live gh counts, stragglers included: one box answers all panels and tabs, and
+// a gh that outlives its repo timeout keeps its slot until it exits.
+const GH_SLOTS = 4;
+let slotsFree = GH_SLOTS;
+const slotWaiters: (() => void)[] = [];
+const takeSlot = (): Promise<() => void> => new Promise((resolve) => {
+  const grant = () => {
+    slotsFree--;
+    let freed = false;
+    resolve(() => { if (freed) return; freed = true; slotsFree++; slotWaiters.shift()?.(); });
+  };
+  if (slotsFree > 0) grant(); else slotWaiters.push(grant);
+});
+export const ghSlotsFree = (): number => slotsFree;
 
 export interface HydrateOptions { repoTimeoutMs?: number; concurrency?: number }
 export interface HydrateProgress { prs: PrSummary[]; error?: string; loadingRepos: string[] }
@@ -119,7 +133,8 @@ async function hydrate(urls: string[], onPart?: (p: HydrateProgress) => void, op
   const stragglers: Promise<void>[] = [];
 
   const runRepo = async (repo: string): Promise<void> => {
-    const job = fetchRepoChunks(byRepo.get(repo) ?? [], sessions, byUrl).then((err) => {
+    const release = await takeSlot();
+    const job = fetchRepoChunks(byRepo.get(repo) ?? [], sessions, byUrl).finally(release).then((err) => {
       loading.delete(repo);
       if (err) errors.set(repo, err); else errors.delete(repo);
       emit();

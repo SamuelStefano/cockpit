@@ -68,3 +68,14 @@ export function saveStoredSnapshot(snapshot: PrsSnapshot, receivedAt: number, st
   const cap = <T>(l: T[]) => l.slice(0, MAX_PRS_PER_LIST * 2);
   writeJson(snapshotKey(), { snapshot: { ...snapshot, mine: cap(snapshot.mine), merged: cap(snapshot.merged), review: cap(snapshot.review) }, receivedAt }, store);
 }
+
+export function clearStoredPrs(store: Pick<Storage, 'length' | 'key' | 'removeItem'> | null = defaultClearStore()): void {
+  if (!store) return;
+  const keys: string[] = [];
+  for (let i = 0; i < store.length; i++) { const k = store.key(i); if (k?.startsWith('cockpit.prs.')) keys.push(k); }
+  for (const k of keys) store.removeItem(k);
+}
+
+function defaultClearStore(): Storage | null {
+  try { return typeof localStorage === 'undefined' ? null : localStorage; } catch { return null; }
+}
