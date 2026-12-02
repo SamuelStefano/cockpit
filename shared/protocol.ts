@@ -916,6 +916,8 @@ export type ClientMsg =
   | { t: 'team-ws-repos-get' }
   | { t: 'team-ws-connect'; repo: string }
   | { t: 'session-file-get'; sessionId: string; path: string }
+  | { t: 'deliverables-get' }
+  | { t: 'deliverable-get'; path: string }
   | { t: 'team-computer-get'; botId: string }
   | { t: 'skill-list' }
   | { t: 'versions-list'; kind: VersionKind; id: string }
@@ -1145,6 +1147,8 @@ export type ServerMsg =
   | { t: 'team-pending'; items: TeamPendingQuestion[] }
   | { t: 'team-files'; botId: string; items: BotFile[]; error?: string }
   | { t: 'team-file'; botId: string; path: string; mime?: string; size?: number; mtime?: number; dataB64?: string; error?: string }
+  | { t: 'deliverables'; items: BotFile[]; error?: string }
+  | { t: 'deliverable'; path: string; mime?: string; size?: number; mtime?: number; dataB64?: string; error?: string }
   | { t: 'team-file-saved'; botId: string; path: string; ok: boolean; mtime?: number; error?: string }
   | { t: 'team-ws-log'; botId: string; items: WsCommit[]; status: WsRepoStatus; error?: string }
   | { t: 'team-ws-diff'; botId: string; hash: string; files: WsDiffFile[]; patch: string; error?: string }
