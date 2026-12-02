@@ -1,24 +1,21 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
-import { claimAutoReload, domHoldsWork, hasUnsent, reloadLoses } from './auto-reload';
+import { claimAutoReload, domHoldsWork, reloadLoses } from './auto-reload';
 
 const none = { drafts: {}, attachments: 0 };
 
 describe('unsent work', () => {
   it('is empty with blank drafts only', () => {
-    expect(hasUnsent({ ...none, drafts: { a: '  ' } })).toBe(false);
+    expect(reloadLoses({ ...none, drafts: { 'new-1': '  ' } })).toBe(false);
   });
-  it('a saved draft holds the automatic reload but survives a manual one', () => {
-    const w = { ...none, drafts: { 'f0e1': 'oi' } };
-    expect(hasUnsent(w)).toBe(true);
-    expect(reloadLoses(w)).toBe(false);
+  it('a saved draft survives a reload, so it does not hold one', () => {
+    expect(reloadLoses({ ...none, drafts: { f0e1: 'oi' } })).toBe(false);
   });
   it.each([
     { ...none, drafts: { 'new-1': 'oi' } },
     { ...none, attachments: 1 },
   ])('would be lost by a reload: %o', (w) => {
     expect(reloadLoses(w)).toBe(true);
-    expect(hasUnsent(w)).toBe(true);
   });
 });
 

@@ -11,10 +11,6 @@ export function reloadLoses({ drafts, attachments }: UnsentWork): boolean {
   return attachments > 0 || Object.entries(drafts).some(([k, v]) => k.startsWith('new-') && !!v.trim());
 }
 
-export function hasUnsent(work: UnsentWork): boolean {
-  return reloadLoses(work) || Object.values(work.drafts).some((v) => !!v.trim());
-}
-
 // Forms outside the composer keep their text only in the DOM and component
 // state, so anything filled in or an open dialog holds the automatic reload.
 export function domHoldsWork(doc: Document = document): boolean {

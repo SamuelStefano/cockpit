@@ -73,7 +73,7 @@ import { useReconnectAction } from './app/useReconnectAction';
 import { useDiagReporter } from './app/diag/useDiagReporter';
 import { useAppUpdate } from './app/useAppUpdate';
 import { useAutoReload } from './app/useAutoReload';
-import { hasUnsent, reloadLoses } from './app/auto-reload';
+import { reloadLoses } from './app/auto-reload';
 import { usePairingEject } from './app/usePairingEject';
 import { useLiveConnection } from './app/useLiveConnection';
 import { useQuotaGate } from './app/useQuotaGate';
@@ -225,7 +225,7 @@ function CockpitBody() {
   }, [handleNew]);
 
   const call = useCall({ messages, phase, onSend: handleSend, sessionKey: activeSessionId, pendingIds: cockpit.pendingSessionIds });
-  const reloadHeld = updateClosed || showOffline || restarting || phase !== 'idle' || call.state.phase !== 'off' || hasUnsent(cockpit.unsent);
+  const reloadHeld = updateClosed || showOffline || restarting || phase !== 'idle' || call.state.phase !== 'off' || reloadLoses(cockpit.unsent);
   useAutoReload(newEntry, reloadHeld, applyUpdate);
 
   const sidebarSessions = useMemo(() => withoutBotThreads(sessions, cockpit.bots), [sessions, cockpit.bots]);
