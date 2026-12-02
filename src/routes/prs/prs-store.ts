@@ -1,16 +1,14 @@
-import type { PrsSnapshot, SessionPrs } from '../../../shared/prs';
+import type { SessionPrs } from '../../../shared/prs';
 import { currentBoxId } from '../../cockpit/boxes-store';
 
 // Last good lists, kept across reloads so the panel paints before the box answers.
 // Bump the version when PrSummary changes shape: an older entry is dropped, not painted.
 // Keyed by box: another machine's list must never paint under this one's name.
 const sessionsKey = () => `cockpit.prs.sessions.v1.${currentBoxId() ?? 'local'}`;
-const snapshotKey = () => `cockpit.prs.snapshot.v1.${currentBoxId() ?? 'local'}`;
 const MAX_SESSIONS = 20;
 const MAX_PRS_PER_LIST = 60;
 
 export interface StoredSession { session: SessionPrs; receivedAt: number }
-export interface StoredSnapshot { snapshot: PrsSnapshot; receivedAt: number }
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
@@ -53,20 +51,6 @@ export function saveStoredSession(sessionId: string, session: SessionPrs, receiv
   const entry: StoredSession = { session: { ...session, error: undefined, loadingRepos: undefined, prs: session.prs.slice(0, MAX_PRS_PER_LIST) }, receivedAt };
   const kept = Object.entries({ ...all, [sessionId]: entry }).sort((a, b) => b[1].receivedAt - a[1].receivedAt).slice(0, MAX_SESSIONS);
   writeJson(sessionsKey(), Object.fromEntries(kept), store);
-}
-
-export function loadStoredSnapshot(store: Store | null = defaultStore()): StoredSnapshot | null {
-  const raw = readJson(snapshotKey(), store);
-  if (!isObj(raw) || typeof raw.receivedAt !== 'number' || !isObj(raw.snapshot)) return null;
-  const s = raw.snapshot;
-  if (!Array.isArray(s.mine) || !Array.isArray(s.merged) || !Array.isArray(s.review)) return null;
-  return raw as unknown as StoredSnapshot;
-}
-
-export function saveStoredSnapshot(snapshot: PrsSnapshot, receivedAt: number, store: Store | null = defaultStore()): void {
-  if (snapshot.error) return;
-  const cap = <T>(l: T[]) => l.slice(0, MAX_PRS_PER_LIST * 2);
-  writeJson(snapshotKey(), { snapshot: { ...snapshot, mine: cap(snapshot.mine), merged: cap(snapshot.merged), review: cap(snapshot.review) }, receivedAt }, store);
 }
 
 export function clearStoredPrs(store: Pick<Storage, 'length' | 'key' | 'removeItem'> | null = defaultClearStore()): void {

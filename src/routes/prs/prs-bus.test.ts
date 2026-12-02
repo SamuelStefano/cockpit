@@ -206,14 +206,12 @@ describe('instant paint and progressive frames', () => {
     expect(entry().hydrating).toBe(true);
   });
 
-  it('paints the stored global snapshot before the box answers', () => {
-    const snapshot = { fetchedAt: 1, mine: [pr(2)], merged: [], review: [], mergedSinceDays: 30, mergedTruncated: false };
-    prsDispatch({ t: 'prs', snapshot });
-    const at = getPrsState().snapshotAt;
+  it('does not paint the central list from storage: the center always starts empty until the box answers', () => {
+    prsDispatch({ t: 'prs', snapshot: { fetchedAt: 1, mine: [pr(2)], merged: [], review: [], mergedSinceDays: 30, mergedTruncated: false } });
     resetPrsBus();
     requestPrs();
-    expect(getPrsState().snapshot?.mine[0]?.number).toBe(2);
-    expect(getPrsState().snapshotAt).toBe(at);
+    expect(getPrsState().snapshot).toBeNull();
+    expect(localStorage.getItem('cockpit.prs.snapshot.v1.local')).toBeNull();
   });
 
   it('keeps hydrating on a progress frame and holds the PRs of repos still loading', () => {
@@ -231,7 +229,6 @@ describe('instant paint and progressive frames', () => {
 
   it('ignores corrupt storage', () => {
     localStorage.setItem('cockpit.prs.sessions.v1', '{nope');
-    localStorage.setItem('cockpit.prs.snapshot.v1', '[1');
     expect(requestSessionPrs('s1', true)).toBe(true);
     expect(requestPrs()).toBe(true);
     expect(entry().session).toBeNull();
