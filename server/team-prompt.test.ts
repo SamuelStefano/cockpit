@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { buildBotIdentity, findTurnBot, botTurnParams, botTurnFor } from './team-prompt';
 import type { TeamBot } from '../shared/protocol';
+import { botWorkspace } from './engine/restricted-profile';
 
 const mk = (id: string, over: Partial<TeamBot> = {}): TeamBot => ({
   id, name: id, label: '', instructions: '', mascot: { shape: 'blob', color: '#22c55e' }, profile: 'full', createdAt: 0, updatedAt: 0, ...over,
@@ -161,5 +162,16 @@ describe('memory block in the bot prompt', () => {
   it('reaches botTurnParams and botTurnFor', () => {
     expect(botTurnParams(team, 'bot-lead1', undefined, [mem(['lead1'])])?.appendSystemPrompt).toContain('Tom caloroso.');
     expect(botTurnFor(team, 'bot-lead1', undefined, 'admin', [mem(['lead1'])])?.appendSystemPrompt).toContain('Tom caloroso.');
+  });
+});
+
+describe('buildBotIdentity image rule', () => {
+  it('points a full bot at its own workspace, the only folder the Deck reads', () => {
+    expect(buildBotIdentity(team[0], team)).toContain(`salve o arquivo na pasta ${botWorkspace('capo1')}`);
+  });
+
+  it('keeps the working directory for a bot confined to its workspace', () => {
+    const confined = mk('conf1', { profile: 'restricted' });
+    expect(buildBotIdentity(confined, [confined])).toContain('salve o arquivo no seu diretório de trabalho');
   });
 });
