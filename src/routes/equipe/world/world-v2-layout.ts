@@ -76,13 +76,15 @@ export function buildLayout(m: V2Map): V2Layout {
   const reach = reachable(m, blocked, spawn);
   const rx = Math.max(1, Number(centerObj?.p.rx) || 3);
   const ry = Math.max(1, Number(centerObj?.p.ry) || 2);
+  const screens = objects(m).filter((o) => propsOf(o).kind === 'wall-screen').map((o) => ({ from: tileOf(m, o), to: tileAt(m, o.x + o.width - 1, o.y + o.height - 1) }));
+  const hidden = (p: Pt): boolean => screens.some((s) => p.x >= s.from.x && p.x <= s.to.x && p.y >= s.from.y && p.y <= s.to.y);
   const ring: { p: Pt; d: number }[] = [];
   for (let dy = -ry; dy <= ry; dy++) {
     for (let dx = -rx; dx <= rx; dx++) {
       const p = { x: center.x + dx, y: center.y + dy };
       const d = (dx / rx) ** 2 + (dy / ry) ** 2;
       if (d > 1 || Math.abs(dx + dy) % 2 !== 0) continue;
-      if (!inMap(m, p) || !reach.has(key(m, p)) || (p.x === spawn.x && p.y === spawn.y)) continue;
+      if (!inMap(m, p) || !reach.has(key(m, p)) || (p.x === spawn.x && p.y === spawn.y) || hidden(p)) continue;
       ring.push({ p, d });
     }
   }

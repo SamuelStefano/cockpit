@@ -549,6 +549,20 @@ SEG_AT = (52, 39)
 FOUNTAIN_AT = (54, 23)
 
 
+WALL_WINGS = (("left", "wall_wing_left", 43), ("right", "wall_wing_right", 50))
+WALL_BASE_Y = 24
+
+
+def monitor_wall(w):
+    for wing, name, x in WALL_WINGS:
+        it = ITEMS_XT[name]
+        y = WALL_BASE_Y - it["h"] + 1
+        w.put("xt", name, x, y, "furniture_low")
+        w.reserved.update({(x + i, y + j) for i in range(it["w"]) for j in range(it["h"])})
+        sx, sy, sw, sh = it["screen"]
+        w.obj("wall-screen-" + wing, x * T + sx, y * T + sy, sw, sh, kind="wall-screen", wing=wing)
+
+
 def plaza_detail(w):
     fx, fy = FOUNTAIN_AT
     cx, cy = fx + 1, fy + 1
@@ -582,8 +596,9 @@ def plaza_detail(w):
         w.point_obj("loja-spot-%d" % s, xx, 35, room="loja", seat=s, face="up")
     for x, y in ((41, 27), (53, 27), (42, 35), (51, 35)):
         lamp(w, x, y)
-    for x in (43, 51):
-        bench(w, x, 24, "down")
+    monitor_wall(w)
+    for x in (40, 54):
+        bench(w, x, 36, "down")
     bench(w, 41, 33, "up")
     bench(w, 55, 27, "down")
     for x in (45, 50):
@@ -1127,7 +1142,7 @@ BOSQUE_TARGETS = [("lake pier", (111, 19)), ("lake picnic", (109, 31)), ("lake s
 
 
 DISTRICTS = [
-    ("direcao", "Direção", "direction", "#ffd96c4a", (40, 12, 17, 26), (45, 21)),
+    ("direcao", "Direção", "direction", "#ffd96c4a", (40, 12, 17, 26), (42, 21)),
     ("engenharia", "Engenharia", "engineering", "#ff6fa8dc", (2, 14, 30, 30), (30, 27)),
     ("bairro-seguranca", "Segurança", "security", "#ff4a6fa5", (50, 38, 10, 9), (50, 40)),
     ("growth", "Growth", "growth", "#fff08a24", (61, 14, 32, 32), (61, 27)),

@@ -1,4 +1,5 @@
 import type { TeamState, TeamStateBot } from '../../../../shared/team-state';
+import { TEAM_WALL_STEPS, type TeamWallItem } from '../../../../shared/team-wall';
 
 const COLORS = ['#3fd17f', '#ff6b6b', '#4dabf7', '#ffd166', '#b69cff', '#ff9f43', '#38d9a9', '#f783ac'];
 let colorIdx = 0;
@@ -71,4 +72,14 @@ export function demoDoing(tick: number): ReadonlySet<string> {
   const phase = tick % DEMO_DOING_CYCLE;
   if (phase < 2 || phase >= 10) return new Set();
   return new Set([DOING_ORDER[Math.floor(tick / DEMO_DOING_CYCLE) % DOING_ORDER.length]!]);
+}
+
+const DEMO_STEPS = TEAM_WALL_STEPS.filter((s) => s !== 'waiting' && s !== 'idle');
+
+export function demoWall(tick: number): TeamWallItem[] {
+  return DEMO_BOTS.map((b, i): TeamWallItem => {
+    const status = b.status === 'working' ? 'working' : b.status === 'waiting' ? 'waiting' : i % 3 === 0 ? 'offline' : 'idle';
+    const ultimoPasso = status === 'working' ? DEMO_STEPS[(i + tick) % DEMO_STEPS.length]! : status === 'waiting' ? 'waiting' : 'idle';
+    return { agentId: b.id, nome: b.name, status, ultimoPasso, paralelas: status === 'working' && i % 4 === 0 ? 2 : 0, slotExtra: null };
+  });
 }

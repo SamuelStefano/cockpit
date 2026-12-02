@@ -16,6 +16,7 @@ import type { WatchView } from './equipe/world/watch-state';
 import type { TeamState } from '../../shared/team-state';
 import type { MeetingInput, TeamMeeting } from '../../shared/team-meeting';
 import type { TeamMessage } from '../../shared/team-messages';
+import type { TeamWall } from '../../shared/team-wall';
 
 export type Tab = 'rotinas' | 'memoria' | 'mundo';
 
@@ -45,6 +46,8 @@ interface EquipePageProps {
   watch?: WatchView;
   onWatchOpen?: (botId: string) => void;
   onWatchClose?: () => void;
+  teamWall?: TeamWall | null;
+  onTeamWallGet?: () => void;
   views: BotView[];
   connected: boolean;
   isAdmin: boolean;
@@ -84,7 +87,8 @@ export function EquipePage(p: EquipePageProps) {
           onMeetingsGet={p.onMeetingsGet ?? (() => {})} onMeetingStart={p.onMeetingStart ?? (() => {})}
           paused={p.teamPaused ?? false} onPauseSet={p.onTeamPauseSet} teamMessages={p.teamMessages}
           talk={p.talk} onTalkOpen={p.onTalkOpen} onTalkSend={p.onTalkSend} onTalkClose={p.onTalkClose}
-          watch={p.watch} onWatchOpen={p.onWatchOpen} onWatchClose={p.onWatchClose} />
+          watch={p.watch} onWatchOpen={p.onWatchOpen} onWatchClose={p.onWatchClose}
+          teamWall={p.teamWall} onTeamWallGet={p.onTeamWallGet} />
         </div>
       </div>
     );
