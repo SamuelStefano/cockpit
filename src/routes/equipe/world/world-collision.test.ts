@@ -45,8 +45,9 @@ describe('prop hitboxes', () => {
     expect(trees.length).toBeGreaterThan(200);
     for (const t of trees) {
       const at = tileOf(map, t);
-      const row = at.y - 1;
+      const row = at.y;
       const boxes = [at.x, at.x + 1].flatMap((x) => solids[row * map.width + x] ?? []);
+      expect(boxes.length, `tree at ${at.x},${row}`).toBeGreaterThan(0);
       for (const b of boxes) expect(b.w < T || b.h < T, `tree at ${at.x},${row}`).toBe(true);
     }
   });
@@ -66,7 +67,7 @@ describe('footBlocked', () => {
   it('lets the avatar pass above a trunk but not through it', () => {
     const tree = objects(map).find((o) => propsOf(o).kind === 'tree')!;
     const at = tileOf(map, tree);
-    const row = at.y - 1;
+    const row = at.y;
     const cx = (at.x + 1) * T;
     expect(footBlocked(map, solids, cx, row * T + T - 2)).toBe(true);
     expect(footBlocked(map, solids, cx, row * T + 12)).toBe(false);
