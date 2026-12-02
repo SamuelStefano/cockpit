@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { PrSummary } from '../../../../shared/prs';
 import { clearPrsUnavailable, getPrsState, PRS_UNAVAILABLE_MESSAGE, requestPrDetail, requestSessionPrs, subscribePrs } from '../prs-bus';
 import { groupByRepo } from '../prs-view';
 
-const WIDE = '(min-width: 1024px)';
+export const WIDE = '(min-width: 1024px)';
 
 // `markers`: how many PR dividers the thread shows; a new one means the chat just
 // opened a PR, so the count on the button is asked again.
@@ -11,6 +11,7 @@ export function useChatPrs(sessionId: string, markers: number, connected: boolea
   const state = useSyncExternalStore(subscribePrs, getPrsState, getPrsState);
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
+  const listScroll = useRef(0);
   const entry = state.sessions[sessionId];
   const session = entry?.session ?? null;
 
@@ -24,7 +25,8 @@ export function useChatPrs(sessionId: string, markers: number, connected: boolea
   // Side by side there is room for the code at once; on a phone the list comes first.
   const fallback = open && !picked && typeof window !== 'undefined' && window.matchMedia?.(WIDE).matches ? groups[0]?.prs[0]?.url ?? null : null;
   const selectedUrl = picked ?? fallback;
-  const selected = prs.find((p) => p.url === selectedUrl) ?? null;
+  // The detail frame stands in for the summary while the list is still loading.
+  const selected = prs.find((p) => p.url === selectedUrl) ?? (selectedUrl ? state.details[selectedUrl]?.detail ?? null : null);
 
   useEffect(() => { if (open && connected && selectedUrl) requestPrDetail(selectedUrl); }, [open, connected, selectedUrl]);
 
@@ -36,6 +38,7 @@ export function useChatPrs(sessionId: string, markers: number, connected: boolea
     open, setOpen, groups, created, selected, selectedUrl, select: setPicked,
     count: session ? session.createdUrls.length + session.mentionedUrls.length : 0,
     createdCount: session?.createdUrls.length ?? 0,
+    partial: !!entry?.partial, stale: !!entry?.stale, receivedAt: entry?.receivedAt, listScroll,
     loading: !unavailable && !session?.prs && !session?.error && (entry?.hydrating ?? true), refreshing: !!entry?.hydrating,
     unavailable, error: session?.error ?? (unavailable ? PRS_UNAVAILABLE_MESSAGE[unavailable] : undefined),
     detail: selectedUrl ? state.details[selectedUrl] : undefined, retryDetail, refresh,

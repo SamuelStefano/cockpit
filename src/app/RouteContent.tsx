@@ -73,7 +73,7 @@ export function RouteContent({ route, agentRoute, skillRoute, isMobile, isAdmin,
       return (
         <EquipePage
           tab={route === '/equipe/memoria' ? 'memoria' : route === '/equipe/mundo' ? 'mundo' : 'rotinas'}
-          teamState={c.teamState} onTeamStateGet={c.onTeamStateGet} meetings={c.meetings} onMeetingsGet={c.onMeetingsGet} onMeetingStart={c.onMeetingStart} teamPaused={c.teamPaused} onTeamPauseSet={c.onTeamPauseSet}
+          teamState={c.teamState} onTeamStateGet={c.onTeamStateGet} meetings={c.meetings} teamMessages={c.teamMessages} onMeetingsGet={c.onMeetingsGet} onMeetingStart={c.onMeetingStart} teamPaused={c.teamPaused} onTeamPauseSet={c.onTeamPauseSet}
           talk={c.talk} onTalkOpen={c.onTalkOpen} onTalkSend={c.onTalkSend} onTalkClose={c.onTalkClose}
           memory={{ memories: c.memories, loaded: c.memoriesLoaded, onList: c.onMemList, onSave: c.onMemSave, onDelete: c.onMemDelete }}
           views={agent.views} connected={connected} isAdmin={isAdmin} capsKnown={capsKnown}

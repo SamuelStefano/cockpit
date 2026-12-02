@@ -1,3 +1,4 @@
+import { clearStoredPrs } from './routes/prs/prs-store';
 import './components/delight.css';
 import { useTurnHaptics } from './app/useTurnHaptics';
 import { useEdgeSwipeOpen } from './components/useEdgeSwipeOpen';
@@ -251,7 +252,7 @@ function CockpitBody() {
   const chatWithTeam = { ...chatProps, teamSlot: kanbanOn && cockpit.planner ? <KanbanButton planner={cockpit.planner} bots={cockpit.bots} /> : undefined, agentSwitch, phoneTeam, footer: bodyFooter };
   const userId = sbAuth.session?.user.id;
   const account = useMemo(
-    () => ({ userId, onSignOut: SUPABASE_ENABLED ? sbAuth.signOut : undefined, onChangePassword: SUPABASE_ENABLED ? sbAuth.changePassword : undefined, drops: dropApi }),
+    () => ({ userId, onSignOut: SUPABASE_ENABLED ? async () => { clearStoredPrs(); await sbAuth.signOut(); } : undefined, onChangePassword: SUPABASE_ENABLED ? sbAuth.changePassword : undefined, drops: dropApi }),
     [userId, sbAuth.signOut, sbAuth.changePassword, dropApi],
   );
 

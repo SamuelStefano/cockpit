@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { TeamBot } from '../../../shared/protocol';
 import type { TeamState } from '../../../shared/team-state';
+import type { TeamMessage } from '../../../shared/team-messages';
 import { isRunning, MEETING_LIMITS, type MeetingInput, type TeamMeeting } from '../../../shared/team-meeting';
 import { MeetingPanel } from './MeetingPanel';
 import { NpcDialog } from './NpcDialog';
@@ -29,6 +30,7 @@ interface TeamWorldProps {
   paused?: boolean;
   onPauseSet?: (paused: boolean) => void;
   talk?: TalkState;
+  teamMessages?: TeamMessage[];
   onTalkOpen?: (botId: string, recording: boolean) => void;
   onTalkSend?: (botId: string, text: string, recording: boolean) => void;
   onTalkClose?: () => void;
@@ -49,7 +51,7 @@ const chipOn = 'border-emerald-400/40 bg-emerald-500/20 text-emerald-200';
 
 // 2D team world: bots as NPCs on a plaza, projects as houses on a street. The
 // canvas only ever receives names, states and counts (see world-state.ts).
-export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeetingsGet, onMeetingStart, mergedCounts, paused = false, onPauseSet, talk, onTalkOpen, onTalkSend, onTalkClose }: TeamWorldProps) {
+export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeetingsGet, onMeetingStart, mergedCounts, teamMessages, paused = false, onPauseSet, talk, onTalkOpen, onTalkSend, onTalkClose }: TeamWorldProps) {
   const demo = useMemo(() => isDemo(location.search), []);
   const v2 = useMemo(() => isWorldV2(location.search, storedV2()), []);
   const mapError = v2 ? null : WORLD_ERROR;
@@ -94,8 +96,8 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
   const celebrate = useCelebrate(merged);
 
   const view = useMemo(
-    () => (demo ? deriveWorld(demoTeamState(Date.now(), tick), { counts: DEMO_COUNTS, projects: DEMO_PROJECTS, meeting, celebrate }) : deriveWorld(state, { meeting, celebrate, now: clock })),
-    [demo, state, tick, meeting, celebrate, clock],
+    () => (demo ? deriveWorld(demoTeamState(Date.now(), tick), { counts: DEMO_COUNTS, projects: DEMO_PROJECTS, meeting, celebrate }) : deriveWorld(state, { meeting, celebrate, now: clock, talks: teamMessages })),
+    [demo, state, tick, meeting, celebrate, clock, teamMessages],
   );
   const onTalkOpenRef = useRef(onTalkOpen);
   onTalkOpenRef.current = onTalkOpen;

@@ -57,7 +57,8 @@ export function buildBotIdentity(bot: TeamBot, team: TeamBot[], memories?: Memor
 export function findTurnBot(team: TeamBot[], sessionKey: string, sessionId?: string): TeamBot | undefined {
   const id = botIdFromKey(sessionKey);
   if (id) return team.find((b) => b.id === id);
-  if (sessionId) return team.find((b) => b.sessionId === sessionId) ?? team.find((b) => b.previousSessionIds?.includes(sessionId));
+  if (sessionId) return team.find((b) => b.sessionId === sessionId) ?? team.find((b) => b.previousSessionIds?.includes(sessionId))
+    ?? team.find((b) => b.extraSessionIds?.includes(sessionId));
   return undefined;
 }
 
@@ -69,6 +70,7 @@ export interface BotTurn {
   mode?: TeamBot['mode'];
   effort?: TeamBot['effort'];
   profile: TeamBot['profile'];
+  side?: boolean;
   skills?: string[];
   permissions?: BotPermissions;
 }
@@ -85,22 +87,31 @@ export async function botDenyRules(turn: Pick<BotTurn, 'skills' | 'permissions'>
 // A turn driven by anyone but admin is always restricted, whatever team.json says:
 // a non-admin account can reach that file through other means, the profile it
 // stored there must not be what unlocks Bash.
-export function botTurnFor(team: TeamBot[], sessionKey: string, sessionId: string | undefined, role: Role | undefined, memories?: Memory[], executorOn = false): BotTurn | undefined {
-  const turn = botTurnParams(team, sessionKey, sessionId, memories, executorOn);
+export function botTurnFor(team: TeamBot[], sessionKey: string, sessionId: string | undefined, role: Role | undefined, memories?: Memory[], executorOn = false, fresh = false): BotTurn | undefined {
+  const turn = botTurnParams(team, sessionKey, sessionId, memories, executorOn, fresh);
   if (!turn || role === 'admin') return turn;
   return { ...turn, profile: 'restricted', ...(turn.permissions ? { permissions: { ...turn.permissions, write: false } } : {}) };
 }
 
-export function botTurnParams(team: TeamBot[], sessionKey: string, sessionId?: string, memories?: Memory[], executorOn = false): BotTurn | undefined {
+export function botTurnParams(team: TeamBot[], sessionKey: string, sessionId?: string, memories?: Memory[], executorOn = false, fresh = false): BotTurn | undefined {
   const bot = findTurnBot(team, sessionKey, sessionId);
   if (!bot) return undefined;
   // After `team rotate` the bot has no bound session: a stale id from a tab must not
   // resume the old thread, and the first turn carries the bot's handoff.
   const rotated = !!bot.rotatedAt && !bot.sessionId;
+  // A parallel conversation: a brand-new one (`fresh`) or one already recorded as extra.
+  const side = (fresh && !!bot.sessionId) || (!!sessionId && !!bot.extraSessionIds?.includes(sessionId));
+  if (side) return { ...turnBase(bot), resumeId: fresh ? undefined : sessionId, appendSystemPrompt: buildBotIdentity(bot, team, memories, executorOn), side: true };
   return {
-    botId: bot.id,
+    ...turnBase(bot),
     resumeId: rotated ? undefined : bot.sessionId ?? (sessionId && bot.previousSessionIds?.includes(sessionId) ? undefined : sessionId),
     appendSystemPrompt: buildBotIdentity(bot, team, memories, executorOn) + (rotated ? handoffPromptBlock(bot.id) : ''),
+  };
+}
+
+function turnBase(bot: TeamBot): Omit<BotTurn, 'resumeId' | 'appendSystemPrompt'> {
+  return {
+    botId: bot.id,
     profile: bot.profile === 'full' ? 'full' : 'restricted',
     ...(bot.model ? { model: bot.model } : {}),
     ...(bot.mode ? { mode: bot.mode } : {}),

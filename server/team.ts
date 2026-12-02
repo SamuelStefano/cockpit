@@ -90,6 +90,20 @@ export function bindBotSession(id: string, sessionId: string, now = Date.now()):
   });
 }
 
+// Records a parallel conversation: it speaks as the bot but never becomes the main
+// session (team_send and the Kanban keep aiming at `sessionId`).
+export function bindBotSideSession(id: string, sessionId: string, now = Date.now()): Promise<TeamBot[] | null> {
+  return serialize(async () => {
+    const all = await getTeam();
+    const bot = all.find((b) => b.id === id);
+    if (!bot || bot.sessionId === sessionId || bot.extraSessionIds?.includes(sessionId) || bot.previousSessionIds?.includes(sessionId)) return null;
+    bot.extraSessionIds = [...(bot.extraSessionIds ?? []), sessionId].slice(-5);
+    bot.updatedAt = now;
+    await writeTeam(all);
+    return all;
+  });
+}
+
 export type RotateResult = { ok: true; bots: TeamBot[] } | { ok: false; error: string };
 
 // Drops the bot's bound session so its next turn starts a new one. Only the server

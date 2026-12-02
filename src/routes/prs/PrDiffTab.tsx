@@ -10,7 +10,7 @@ import { usePrDiff } from './usePrDiff';
 
 const NO_THREADS: PrReviewThread[] = [];
 
-export function PrDiffTab({ pr, detail }: { pr: PrSummary; detail: PrDetail | null }) {
+export function PrDiffTab({ pr, detail, wrapPaths = false }: { pr: PrSummary; detail: PrDetail | null; wrapPaths?: boolean }) {
   const d = usePrDiff(pr.url);
   const threads = detail?.threads ?? NO_THREADS;
 
@@ -46,7 +46,7 @@ export function PrDiffTab({ pr, detail }: { pr: PrSummary; detail: PrDetail | nu
         <PrDiffFileNav files={d.files} onJump={(path) => d.toggleOpen(path, true)} />
         <div className="min-w-0 flex-1 space-y-3">
           {d.files.length
-            ? d.files.map((v) => <PrDiffFileCard key={v.file.path} file={v.file} rows={v.rows} open={v.open} viewed={v.viewed} prUrl={pr.url} threads={threads} wrap={d.wrap} onToggle={d.toggleOpen} onViewed={d.toggleViewed} />)
+            ? d.files.map((v) => <PrDiffFileCard key={v.file.path} file={v.file} rows={v.rows} open={v.open} viewed={v.viewed} prUrl={pr.url} threads={threads} wrap={d.wrap} wrapPaths={wrapPaths} onToggle={d.toggleOpen} onViewed={d.toggleViewed} />)
             : <EmptyState size="xs" title="Nenhum arquivo com esse nome" />}
         </div>
       </div>

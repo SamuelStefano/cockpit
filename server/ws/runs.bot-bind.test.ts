@@ -10,7 +10,7 @@ process.env.COCKPIT_AWAITING = join(dir, 'awaiting.json');
 process.env.COCKPIT_TEAM_PENDING = join(dir, 'team-pending.json');
 
 const SID = '6ef8f243-a5aa-4082-bb40-29b66e7fa756';
-const team = vi.hoisted(() => ({ bindBotSession: vi.fn(async (): Promise<unknown[] | null> => [{ id: 'capo1' }]) }));
+const team = vi.hoisted(() => ({ bindBotSideSession: vi.fn(async (): Promise<unknown[] | null> => [{ id: 'capo1' }]), bindBotSession: vi.fn(async (): Promise<unknown[] | null> => [{ id: 'capo1' }]) }));
 vi.mock('../team', () => team);
 vi.mock('../canvas/cv-liveness', () => ({ readBusyElsewhereSessionIds: vi.fn(async () => []) }));
 vi.mock('../canvas/orchestrator', () => ({ readOrchestratorSync: () => undefined, isTmuxAliveSync: () => false, paneLostClaudeSync: () => false, tmuxStateSync: () => 'alive' }));
@@ -41,6 +41,24 @@ import { recordLiveTool, getLive } from '../agent-live';
 
 type Ev = (ev: unknown) => void;
 const lastOnEvent = (): Ev => (vi.mocked(run).mock.calls.at(-1)![0] as unknown as { onEvent: Ev }).onEvent;
+
+describe('a parallel bot turn', () => {
+  beforeEach(() => { threads.clear(); vi.clearAllMocks(); });
+  it('runs beside the main turn, binds as side, and botLiveKey ignores it', async () => {
+    startRun({ ws: null, sessionKey: 'main-key', prompt: 'a', botId: 'capo1' });
+    startRun({ ws: null, sessionKey: 'new-bot-capo1', prompt: 'b', botId: 'capo1', botSide: true });
+    expect(threads.size).toBe(2);
+    expect(vi.mocked(run).mock.results.every((r) => r.type === 'return')).toBe(true);
+    const onEvent = lastOnEvent();
+    onEvent({ type: 'system', session_id: SID });
+    await Promise.resolve(); await Promise.resolve();
+    expect(team.bindBotSession).not.toHaveBeenCalled();
+    expect(team.bindBotSideSession).toHaveBeenCalledWith('capo1', SID);
+    const { botLiveKey, botLiveCount } = await import('./runs');
+    expect(botLiveKey('capo1')).toBe('main-key');
+    expect(botLiveCount('capo1')).toBe(2);
+  });
+});
 
 describe('a bot turn binds its session', () => {
   beforeEach(() => { threads.clear(); vi.clearAllMocks(); });
