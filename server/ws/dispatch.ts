@@ -41,6 +41,7 @@ import { sendTalk, sendTalkMessage } from './team-talk';
 import { sendWatch, stopWatch } from './team-watch';
 import { clearBotQuestion, sendTeamPending } from './team-pending-frames';
 import { sendSessionFile } from './session-file-frames';
+import { sendDeliverable, sendDeliverables } from './deliverables-frames';
 import { saveBotFile, sendBotComputer, sendBotFile, sendBotFiles } from './team-files-frames';
 import { sendWsDiff, sendWsLog, sendWsRepos, wsConnect, wsRestore, wsSync } from './agents-repo-frames';
 import { validateBotInput, botIdFromKey, MAX_BOT_CONVERSATIONS } from '../../shared/team';
@@ -1059,6 +1060,14 @@ export async function handle(ws: WebSocket, msg: ClientMsg, role?: Role, ctx: Ha
     }
     case 'team-ws-connect': {
       await wsConnect(ws, msg.repo);
+      return;
+    }
+    case 'deliverables-get': {
+      await sendDeliverables(ws, role);
+      return;
+    }
+    case 'deliverable-get': {
+      await sendDeliverable(ws, msg.path, role);
       return;
     }
     case 'session-file-get': {

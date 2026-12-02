@@ -5,8 +5,8 @@ import { isBotSettingsPath, parseSettingsText, settingsDeniedForStudent } from '
 import { botWorkspace } from './engine/restricted-profile';
 
 export const MAX_BOT_FILE_BYTES = 10 * 1024 * 1024;
-const MAX_LIST = 500;
-const MAX_DEPTH = 4;
+export const MAX_LIST = 500;
+export const MAX_DEPTH = 4;
 const MAX_REL_PATH = 512;
 
 const MIME: Record<string, string> = {
