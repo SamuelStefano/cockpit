@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 const srv = spawn('npm', ['run', 'dev'], { stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 9000));
 const b = await chromium.launch();
-const p = await b.newPage({ viewport: { width: 1440, height: 900 } });
+const p = await b.newPage({ viewport: { width: 960, height: 600 } });
 await p.goto('http://127.0.0.1:5173/equipe/mundo?demo=1&mode=god', { waitUntil: 'networkidle' });
 await p.waitForSelector('[data-world-ready="1"]', { timeout: 20000 });
 await p.waitForTimeout(1500);
