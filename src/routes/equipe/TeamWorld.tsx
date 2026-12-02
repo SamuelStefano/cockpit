@@ -5,6 +5,9 @@ import type { TeamMessage } from '../../../shared/team-messages';
 import { isRunning, MEETING_LIMITS, type MeetingInput, type TeamMeeting } from '../../../shared/team-meeting';
 import { MeetingPanel } from './MeetingPanel';
 import { NpcDialog } from './NpcDialog';
+import { WorldMinimap } from './WorldMinimap';
+import { WorldSearch } from './WorldSearch';
+import { savePref } from '../../lib/persist';
 import { initialTalk, talkReducer, type TalkState } from './world/talk-state';
 import { navigateTo } from '../../lib/route-nav';
 import { agentPath } from '../../useRoute';
@@ -69,6 +72,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
     return () => clearInterval(id);
   }, []);
   const [panel, setPanel] = useState(false);
+  const [miniOpen, setMiniOpen] = useState(true);
   const [picked, setPicked] = useState<string[]>([]);
   const [demoTalk, dispatchDemo] = useReducer(talkReducer, initialTalk);
   const [side, setSide] = useState<'top' | 'bottom'>('bottom');
@@ -130,6 +134,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
           }
           onTalkOpenRef.current?.(id, recordingRef.current);
         },
+        onOpenHouse: (department) => { if (demo) return; savePref('canvas.mode', 'kanban'); navigateTo(`/canvas?dept=${department}`); },
         onToggleBot: (id) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= MEETING_LIMITS.maxParticipants ? p : [...p, id])),
         onSpeedChange: setSpeed,
         onReady: () => { setReady(true); h.update(viewRef.current); },
@@ -162,6 +167,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
   useEffect(() => {
     if (talkId && onTalkOpen && !demo) onTalkOpen(talkId, ui.recording);
   }, [ui.recording]); // eslint-disable-line react-hooks/exhaustive-deps
+  const searchable = useMemo(() => (demo ? DEMO_TEAM : bots).map((b) => ({ id: b.id, name: b.name, label: b.label })), [demo, bots]);
   const talkBot = talkId ? (demo ? DEMO_TEAM : bots).find((b) => b.id === talkId) : undefined;
   useEffect(() => {
     world.current?.setSpeed?.(speed);
@@ -192,6 +198,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
           <div className="absolute left-2 top-2 flex gap-1.5">
             <button type="button" className={`${chip} ${ui.mode === 'avatar' ? chipOn : chipOff}`} aria-pressed={ui.mode === 'avatar'} onClick={() => dispatch({ t: 'set-mode', mode: 'avatar' })}>Deck</button>
             <button type="button" className={`${chip} ${ui.mode === 'god' ? chipOn : chipOff}`} aria-pressed={ui.mode === 'god'} onClick={() => dispatch({ t: 'set-mode', mode: 'god' })}>Modo Deus</button>
+            {ui.mode === 'god' && <WorldSearch bots={searchable} onPick={(id) => world.current?.flyTo?.(id)} />}
           </div>
           <div className="absolute right-2 top-2 flex items-center gap-1.5 max-sm:left-2 max-sm:right-auto max-sm:top-12">
             {demo && <span className="rounded-md border border-amber-400/30 bg-amber-500/15 px-2 py-1 text-[11px] text-amber-200">demo</span>}
@@ -213,6 +220,12 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
               bots={demo ? DEMO_TEAM : bots} running={!!meeting} picked={picked} onPick={setPicked} onClose={() => setPanel(false)}
               onStart={(i) => { if (demo) setDemoMeet(true); else onMeetingStart(i); }}
             />
+          )}
+          {ui.mode === 'god' && ready && (
+            <div className="absolute bottom-2 right-2 flex flex-col items-end gap-1 max-sm:hidden">
+              <button type="button" className={`${chip} ${chipOff} !px-2 !py-0.5`} aria-pressed={miniOpen} onClick={() => setMiniOpen((v) => !v)}>{miniOpen ? 'Ocultar mapa' : 'Mapa'}</button>
+              {miniOpen && <WorldMinimap world={world} />}
+            </div>
           )}
           <p className="pointer-events-none absolute bottom-2 left-2 rounded bg-neutral-950/70 px-2 py-1 text-[11px] text-neutral-400 max-sm:hidden">
             {ui.mode === 'avatar' ? 'WASD ou setas · botão direito para andar · clique num bot (ou E perto dele) para conversar' : 'arraste para mover · roda ou pinça para o zoom · clique num bot'}

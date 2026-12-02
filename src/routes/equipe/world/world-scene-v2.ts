@@ -3,6 +3,8 @@ import { stepSpeed, clampSpeed, avatarStep } from './world-speed';
 import { DUST_ANCHOR, DUST_FPS, DUST_FRAME, DUST_FRAMES, DUST_POOL, dustAllowed, dustTick, lookahead, surfaceOfProps, stickRuns } from './world-run';
 import type { WorldHandle, WorldOptions } from './world-scene';
 import type { NpcView, WorldView } from './world-state';
+import { isDepartmentId, departmentById, type DepartmentId } from '../../../../shared/departments';
+import type { MinimapSnapshot } from './world-minimap';
 import { parseFocus, wheelStep, type CameraMode } from './camera-mode';
 import { nudgePills } from './pill-layout';
 import { buildRoadGraph, createTraffic, stepTraffic, VEHICLE_MODELS, type Traffic } from './world-traffic';
@@ -125,6 +127,8 @@ class WorldSceneV2 extends Phaser.Scene {
   private rings = new Map<string, Phaser.GameObjects.Ellipse>();
   private lastCelebrate: string[] | null = null;
   private lastTick = 0;
+  private flight: Phaser.Tweens.Tween | null = null;
+  private houseBoxes: { x: number; y: number; w: number; h: number; department: DepartmentId | null }[] | null = null;
   private speed = 1;
   private traffic: Traffic | null = null;
   private vehicleSprites: Phaser.GameObjects.Sprite[] = [];
@@ -269,6 +273,67 @@ class WorldSceneV2 extends Phaser.Scene {
   setSelection(selecting: boolean, ids: string[]): void {
     this.selecting = selecting;
     this.selected = new Set(ids);
+  }
+
+  private houses(): NonNullable<typeof this.houseBoxes> {
+    if (!this.houseBoxes) {
+      this.houseBoxes = objects(this.raw).filter((o) => !o.point && propsOf(o).kind === 'house').map((o) => {
+        const d = propsOf(o).department;
+        return { x: o.x, y: o.y, w: o.width, h: o.height, department: isDepartmentId(d) ? d : null };
+      });
+    }
+    return this.houseBoxes;
+  }
+
+  private houseDepartmentAt(wx: number, wy: number): DepartmentId | null {
+    const h = this.houses().find((b) => wx >= b.x && wx < b.x + b.w && wy >= b.y && wy < b.y + b.h);
+    return h?.department ?? null;
+  }
+
+  minimap(): MinimapSnapshot {
+    const v = this.cameras.main.worldView;
+    return {
+      worldW: this.worldW,
+      worldH: this.worldH,
+      houses: this.houses().map((h) => ({ x: h.x, y: h.y, w: h.w, h: h.h, color: departmentById(h.department ?? undefined)?.color ?? '#8d8a85' })),
+      bots: [...this.bots.values()].map((b) => ({ x: b.sprite.x, y: b.sprite.y })),
+      view: { x: v.x, y: v.y, w: v.width, h: v.height },
+    };
+  }
+
+  scrollTo(x: number, y: number): void {
+    if (this.mode !== 'god') return;
+    const cam = this.cameras.main;
+    this.stopFlight();
+    if (this.followId) this.releaseFollow();
+    cam.setScroll(cam.clampX(Math.round(x)), cam.clampY(Math.round(y)));
+    this.userMoved = true;
+  }
+
+  private stopFlight(): void {
+    this.flight?.stop();
+    this.flight = null;
+  }
+
+  flyTo(id: string): void {
+    const b = this.bots.get(id);
+    if (!b || !this.ready) return;
+    const cam = this.cameras.main;
+    this.stopFlight();
+    if (this.followId) this.releaseFollow();
+    if (cam.zoom < 2) { cam.setZoom(2); this.userZoomed = true; this.applyLabelScale(); }
+    const toX = cam.clampX(Math.round(b.sprite.x - cam.width / 2 / cam.zoom));
+    const toY = cam.clampY(Math.round(b.sprite.y - cam.height / 2 / cam.zoom));
+    const fromX = cam.scrollX;
+    const fromY = cam.scrollY;
+    this.userMoved = true;
+    this.flight = this.tweens.addCounter({
+      from: 0, to: 1, duration: 400, ease: 'Sine.easeInOut',
+      onUpdate: (t) => { const k = t.getValue() ?? 0; cam.setScroll(fromX + (toX - fromX) * k, fromY + (toY - fromY) * k); },
+      onComplete: () => { cam.setScroll(toX, toY); this.flight = null; },
+    });
+    const ring = this.add.ellipse(b.sprite.x, b.sprite.y - 2, 26, 11, GREEN, 0.3).setStrokeStyle(1, GREEN).setDepth(9999);
+    this.tweens.add({ targets: ring, alpha: 0, scaleX: 1.8, scaleY: 1.8, duration: 1400, onComplete: () => ring.destroy() });
   }
 
   celebrate(id: string): void {
@@ -572,6 +637,7 @@ class WorldSceneV2 extends Phaser.Scene {
     this.input.mouse?.disableContextMenu();
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       this.downAt.set(p.id, { x: p.x, y: p.y });
+      this.stopFlight();
       if (p.rightButtonDown() && this.mode === 'avatar') this.moveTo(p.worldX, p.worldY);
     });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
@@ -589,6 +655,10 @@ class WorldSceneV2 extends Phaser.Scene {
       p.updateWorldPoint(this.cameras.main);
       const hit = this.botAt(p.worldX, p.worldY);
       if (hit) { if (this.selecting) this.opts.onToggleBot(hit); else this.opts.onOpenBot(hit); return; }
+      if (this.mode === 'god') {
+        const dept = this.houseDepartmentAt(p.worldX, p.worldY);
+        if (dept) { this.opts.onOpenHouse?.(dept); return; }
+      }
       if (this.mode === 'avatar') this.moveTo(p.worldX, p.worldY);
     });
     this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => {
@@ -876,6 +946,9 @@ export function createWorldV2(opts: WorldOptions & { onError?: () => void }): Wo
     screenPos: (id) => scene.screenPos(id),
     celebrate: (id) => scene.celebrate(id),
     setStick: (x, y) => scene.setStick(x, y),
+    flyTo: (id) => scene.flyTo(id),
+    scrollTo: (x, y) => scene.scrollTo(x, y),
+    minimap: () => scene.minimap(),
     refresh: () => game.scale.refresh(),
     destroy: () => { scene.dispose(); game.destroy(true); },
   };

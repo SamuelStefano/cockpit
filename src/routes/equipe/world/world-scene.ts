@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import type { DepartmentId } from '../../../../shared/departments';
+import type { MinimapSnapshot } from './world-minimap';
 import {
   AVATAR_SPAWN, FLOWER_BEDS, HOUSES, MAP_H, MAP_W, PLAZA, ROAD, STREET, TILE, TREES, WORLD,
   doorTiles, findPath, parseColor, inf, isBlocked, tf, tileCenter, toTile, type Face, type HouseDef, type Point, type Sheet,
@@ -73,6 +75,7 @@ export interface WorldOptions {
   coarse: boolean;
   onOpenBot: (id: string) => void;
   onToggleBot: (id: string) => void;
+  onOpenHouse?: (department: DepartmentId) => void;
   onReady?: () => void;
   onSpeedChange?: (speed: number) => void;
 }
@@ -89,6 +92,9 @@ export interface WorldHandle {
   celebrate: (id: string) => void;
   // Virtual stick, each axis in -1..1; (0, 0) releases it.
   setStick: (x: number, y: number) => void;
+  flyTo?: (id: string) => void;
+  scrollTo?: (x: number, y: number) => void;
+  minimap?: () => MinimapSnapshot;
   refresh: () => void;
   destroy: () => void;
 }

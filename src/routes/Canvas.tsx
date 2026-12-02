@@ -14,6 +14,7 @@ import { CanvasLoadingState } from './canvas/CanvasLoadingState';
 import { CanvasSurface } from './canvas/CanvasSurface';
 import { CanvasTimeline } from './canvas/CanvasTimeline';
 import { Kanban } from './canvas/Kanban';
+import { departmentById, isDepartmentId } from '../../shared/departments';
 import { KanbanDock } from './canvas/KanbanDock';
 import { CanvasAnalysis } from './canvas/CanvasAnalysis';
 import { useDflPontos } from './pontos/useDflPontos';
@@ -36,6 +37,8 @@ export function Canvas(p: CanvasRouteProps) {
   // The pan/zoom canvas needs a mouse: on touch the board is the kanban list.
   const coarse = useCoarse();
   const view = coarse && r.mode === 'canvas' ? 'kanban' : r.mode;
+  const [deptId, setDeptId] = useState(() => { const d = new URLSearchParams(location.search).get('dept'); return isDepartmentId(d) ? d : null; });
+  const dept = departmentById(deptId ?? undefined);
   const [center, setCenter] = useState<{ id: string; n: number } | null>(null);
   const [dockOpen, setDockOpen] = usePersisted('canvas.kanbanOpen', false);
   // Destructured: `r` is a fresh object every render, r.select is stable.
@@ -143,6 +146,12 @@ export function Canvas(p: CanvasRouteProps) {
             {/* Same gate the map/chain views already have (review item 12c) —
                 without it, kanban rendered with an empty graph for the whole
                 first build: four "nada por aqui" columns and a 0 0 0 0 strip. */}
+            {dept && (
+              <div className="flex items-center gap-2 px-3 py-1.5 text-xs text-neutral-300">
+                <span className="rounded-md border px-2 py-0.5" style={{ borderColor: dept.color, color: dept.color }} data-kanban-department={dept.id}>{dept.name}</span>
+                <button type="button" className="text-neutral-500 hover:text-neutral-200" onClick={() => { setDeptId(null); history.replaceState(null, '', location.pathname); }}>limpar</button>
+              </div>
+            )}
             {!p.graph ? <CanvasLoadingState loadingSince={p.loadingSince} stale={p.stale} onRetry={p.onCanvasGet} /> : kanban}
           </div>
         ) : r.mode === 'chain' ? (
