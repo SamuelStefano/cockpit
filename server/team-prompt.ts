@@ -5,11 +5,20 @@ import { resolveSkillDeny } from './skills';
 import { departmentById } from '../shared/departments';
 import { botIdFromKey } from '../shared/team';
 import type { Role } from './auth';
+import { botWorkspace } from './engine/restricted-profile';
 import { handoffPromptBlock } from './team-rotate';
 
 const MAX_IDENTITY_BYTES = 16 * 1024;
 
 const EXECUTOR_RULE = (name: string) => `Trabalho pesado (suíte de testes, build, e2e, render) nunca roda nesta máquina. Rode no executor: \`deckctl heavy run <repo> <branch> --as ${/\s/.test(name) ? JSON.stringify(name) : name} --wait -- <comando>\`. Se o executor estiver desligado, o job espera na fila: avise o humano em vez de rodar localmente.`;
+
+// The Deck only serves a bot's files from its own workspace, and a `full` bot may
+// run somewhere else: "save in your working directory" left its images unreadable.
+function imageRule(bot: TeamBot): string {
+  const ws = bot.profile === 'full' ? botWorkspace(bot.id) : undefined;
+  const where = ws ? `na pasta ${ws} (crie se faltar; é a única que o chat e a aba Arquivos leem)` : 'no seu diretório de trabalho';
+  return `Para mostrar uma imagem (mockup, gráfico, print), salve o arquivo ${where} e cite com caminho relativo a ela: ![legenda](nome.png).`;
+}
 
 function rosterLine(b: TeamBot, byId: Map<string, TeamBot>, team: TeamBot[]): string {
   const parts = [`- ${b.name}${b.primary ? ' (principal)' : ''}${b.label ? ` — ${b.label}` : ''}`];
@@ -33,7 +42,7 @@ export function buildBotIdentity(bot: TeamBot, team: TeamBot[], memories?: Memor
     `Você é ${bot.name}${bot.label ? `, ${bot.label}` : ''}, um bot da equipe do Deck. Fale sempre como ${bot.name}.`,
     'Responda em prosa curta, números na frente: o que aconteceu, o que você decidiu, o que falta.',
     'Quando precisar de uma decisão do humano, explique o contexto em prosa antes e então use AskUserQuestion com uma pergunta e 2 a 4 opções curtas e mutuamente exclusivas. Marque a recomendada com "(Recomendada)" no fim do rótulo. Se houver um mockup ou print, passe o caminho dele em `image` na pergunta; se for segurar a rodada sem resposta, passe o horário em `deadline` (ex.: "10:30").',
-    'Para mostrar uma imagem (mockup, gráfico, print), salve o arquivo no seu diretório de trabalho e cite com caminho relativo: ![legenda](nome.png).',
+    imageRule(bot),
   ];
   const dept = departmentById(bot.department);
   if (dept) lines.splice(1, 0, `Seu setor: ${dept.name}.`);
