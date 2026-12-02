@@ -16,6 +16,7 @@ import type { MergedCounts } from './world/world-celebrate';
 import { WORLD_ERROR } from './world/world-map';
 import type { WorldHandle } from './world/world-scene';
 import { WORLD_V2_STORAGE_KEY, isWorldV2 } from './world/world-v2-layout';
+import { WORLD_SPEEDS, WORLD_SPEED_STORAGE_KEY, parseStoredSpeed, speedLabel } from './world/world-speed';
 
 interface TeamWorldProps {
   state: TeamState | null;
@@ -41,6 +42,7 @@ const DEMO_TEAM: TeamBot[] = DEMO_BOTS.map((b) => ({ id: b.id, name: b.name, lab
 const DEMO_TICK_MS = 7000;
 const isCoarse = (): boolean => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const storedV2 = (): string | null => { try { return localStorage.getItem(WORLD_V2_STORAGE_KEY); } catch { return null; } };
+const storedSpeed = (): number => { try { return parseStoredSpeed(localStorage.getItem(WORLD_SPEED_STORAGE_KEY)); } catch { return parseStoredSpeed(null); } };
 const loadFactory = (v2: boolean) => (v2
   ? import('./world/world-scene-v2').then((m) => ({ create: m.createWorldV2, loadFont: m.loadWorldFont }))
   : import('./world/world-scene').then((m) => ({ create: m.createWorld, loadFont: m.loadWorldFont })));
@@ -57,6 +59,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
   const mapError = v2 ? null : WORLD_ERROR;
   const [ui, dispatch] = useReducer(worldUiReducer, location.search, (s) => initialWorldUi(parseInitialMode(s)));
   const [ready, setReady] = useState(false);
+  const [speed, setSpeed] = useState(storedSpeed);
   const [failed, setFailed] = useState(false);
   const [tick, setTick] = useState(0);
   // Re-derives the world so the plaza breaks of long-idle bots start and end on time.
@@ -128,6 +131,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
           onTalkOpenRef.current?.(id, recordingRef.current);
         },
         onToggleBot: (id) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= MEETING_LIMITS.maxParticipants ? p : [...p, id])),
+        onSpeedChange: setSpeed,
         onReady: () => { setReady(true); h.update(viewRef.current); },
         onError: () => { if (!dead) setFailed(true); },
       } as Parameters<typeof create>[0]);
@@ -159,6 +163,10 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
     if (talkId && onTalkOpen && !demo) onTalkOpen(talkId, ui.recording);
   }, [ui.recording]); // eslint-disable-line react-hooks/exhaustive-deps
   const talkBot = talkId ? (demo ? DEMO_TEAM : bots).find((b) => b.id === talkId) : undefined;
+  useEffect(() => {
+    world.current?.setSpeed?.(speed);
+    try { localStorage.setItem(WORLD_SPEED_STORAGE_KEY, String(speed)); } catch { return; }
+  }, [speed, ready]);
   useEffect(() => { world.current?.setMode(ui.mode); }, [ui.mode]);
   useEffect(() => { world.current?.setSelection(panel, picked); }, [panel, picked, ready]);
   useEffect(() => {
@@ -189,6 +197,13 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
             {demo && <span className="rounded-md border border-amber-400/30 bg-amber-500/15 px-2 py-1 text-[11px] text-amber-200">demo</span>}
             {onPauseSet && !demo && (
               <button type="button" className={`${chip} ${paused ? chipOn : chipOff}`} aria-pressed={paused} onClick={() => onPauseSet(!paused)}>{paused ? 'Retomar vila' : 'Pausar vila'}</button>
+            )}
+            {v2 && (
+              <div role="group" aria-label="Velocidade da vila" className="flex gap-1">
+                {WORLD_SPEEDS.map((s) => (
+                  <button key={s} type="button" className={`${chip} ${speed === s ? chipOn : chipOff}`} aria-pressed={speed === s} onClick={() => setSpeed(s)}>{speedLabel(s)}</button>
+                ))}
+              </div>
             )}
             <button type="button" className={`${chip} ${panel ? chipOn : chipOff}`} aria-pressed={panel} onClick={() => setPanel((v) => !v)}>Reunião</button>
             <button type="button" className={`${chip} ${chipOff}`} aria-pressed={false} onClick={() => dispatch({ t: 'toggle-recording' })}>Gravação</button>

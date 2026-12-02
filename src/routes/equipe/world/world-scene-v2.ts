@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { DUST_ANCHOR, DUST_FPS, DUST_FRAME, DUST_FRAMES, DUST_POOL, dustAllowed, dustTick, lookahead, surfaceOfProps, runSpeed, stickRuns } from './world-run';
+import { stepSpeed, clampSpeed, avatarStep } from './world-speed';
+import { DUST_ANCHOR, DUST_FPS, DUST_FRAME, DUST_FRAMES, DUST_POOL, dustAllowed, dustTick, lookahead, surfaceOfProps, stickRuns } from './world-run';
 import type { WorldHandle, WorldOptions } from './world-scene';
 import type { NpcView, WorldView } from './world-state';
 import { parseFocus, wheelStep, type CameraMode } from './camera-mode';
@@ -26,7 +27,6 @@ const INK = 0x0a0908;
 const PILL = 0x14110f;
 const PILL_LINE = 0x39342e;
 
-const AVATAR_SPEED = 130;
 const BOT_SPEED = 90;
 const FOOT_HALF_W = 6;
 const FOOT_H = 6;
@@ -118,6 +118,8 @@ class WorldSceneV2 extends Phaser.Scene {
   private rings = new Map<string, Phaser.GameObjects.Ellipse>();
   private lastCelebrate: string[] | null = null;
   private lastTick = 0;
+  private speed = 1;
+  private simTime = 0;
   private fpsEl: HTMLDivElement | null = null;
   private fpsFrames = 0;
   private fpsSince = 0;
@@ -170,6 +172,7 @@ class WorldSceneV2 extends Phaser.Scene {
     if (!s) return;
     this.dustNext = (this.dustNext + 1) % this.dust.length;
     s.setPosition(Math.round(x - dx * 4), Math.round(y - dy * 3)).setDepth(charDepth(this.depths, y) - 1).setFlipX(this.dustNext % 2 === 0).setVisible(true).play('dust-run');
+    s.anims.timeScale = this.speed;
   }
 
   create(): void {
@@ -230,6 +233,20 @@ class WorldSceneV2 extends Phaser.Scene {
     if (this.ready) this.applyMode();
   }
 
+  setSpeed(speed: number): void {
+    this.speed = clampSpeed(speed);
+    for (const d of this.dust) d.anims.timeScale = this.speed;
+  }
+
+  getSpeed(): number {
+    return this.speed;
+  }
+
+  private setSpeedAndNotify(speed: number): void {
+    this.setSpeed(speed);
+    this.opts.onSpeedChange?.(this.speed);
+  }
+
   setRecording(recording: boolean): void {
     this.recording = recording;
     if (this.marker) this.marker.setVisible(false);
@@ -244,7 +261,7 @@ class WorldSceneV2 extends Phaser.Scene {
   celebrate(id: string): void {
     const b = this.bots.get(id);
     if (!b || !this.ready) return;
-    b.jumpAt = this.time.now;
+    b.jumpAt = this.simTime;
   }
 
   dispose(): void {
@@ -438,7 +455,7 @@ class WorldSceneV2 extends Phaser.Scene {
   }
 
   private stepBots(dt: number): void {
-    const now = this.time.now;
+    const now = this.simTime;
     for (const b of this.bots.values()) {
       const sp = b.sprite;
       const next = b.route[0];
@@ -449,7 +466,7 @@ class WorldSceneV2 extends Phaser.Scene {
         const dx = t.x - sp.x;
         const dy = t.y - sp.y;
         const dist = Math.hypot(dx, dy);
-        const step = Math.min(dist, (BOT_SPEED * dt) / 1000);
+        const step = Math.min(dist, (BOT_SPEED * dt * this.speed) / 1000);
         if (dist <= step + 0.001) { sp.setPosition(t.x, t.y); b.route.shift(); } else { sp.x += (dx / dist) * step; sp.y += (dy / dist) * step; b.face = faceFrom(dx, dy); }
         anim = 'walk';
       } else {
@@ -462,6 +479,7 @@ class WorldSceneV2 extends Phaser.Scene {
       b.lift = jumping ? Math.sin(jk * Math.PI) * JUMP_PX : 0;
       if (jumping) this.play(sp, b.sheet, 'celebrate', 'down');
       else this.play(sp, b.sheet, anim, b.face);
+      sp.anims.timeScale = this.speed;
       const o = this.origin();
       sp.setOrigin(o.x, o.y + b.lift / this.meta.frame.h);
       sp.setDepth(charDepth(this.depths, sp.y));
@@ -507,6 +525,9 @@ class WorldSceneV2 extends Phaser.Scene {
     if (kb) {
       const k = (c: string): Phaser.Input.Keyboard.Key => kb.addKey(c, false);
       kb.addKey('E', false).on('down', () => { if (!isTypingTarget(document.activeElement as HTMLElement | null) && this.mode === 'avatar') { const id = this.botNearAvatar(); if (id) this.opts.onOpenBot(id); } });
+      const shift = (dir: 1 | -1): void => { if (!isTypingTarget(document.activeElement as HTMLElement | null)) this.setSpeedAndNotify(stepSpeed(this.speed, dir)); };
+      kb.addKey('OPEN_BRACKET', false).on('down', () => shift(-1));
+      kb.addKey('CLOSED_BRACKET', false).on('down', () => shift(1));
       this.keys = { W: k('W'), A: k('A'), S: k('S'), D: k('D'), UP: k('UP'), DOWN: k('DOWN'), LEFT: k('LEFT'), RIGHT: k('RIGHT'), SHIFT: k('SHIFT') };
     }
     this.input.addPointer(1);
@@ -638,7 +659,7 @@ class WorldSceneV2 extends Phaser.Scene {
     let { vx, vy } = this.mode === 'avatar' ? this.keyAxis() : { vx: 0, vy: 0 };
     const keyed = vx !== 0 || vy !== 0;
         const running = keyed && ((!!this.keys?.SHIFT.isDown && !isTypingTarget(document.activeElement as HTMLElement | null)) || (this.stickDriven && stickRuns(Math.hypot(this.stick.x, this.stick.y))));
-    const step = (runSpeed(AVATAR_SPEED, running) * dt) / 1000;
+    const step = avatarStep(dt, running);
     let routed = false;
     if (vx !== 0 || vy !== 0) {
       if (this.followId) this.releaseFollow();
@@ -760,9 +781,10 @@ class WorldSceneV2 extends Phaser.Scene {
   update(time: number, dt: number): void {
     this.stepLook(dt);
     if (!this.ready) return;
+    this.simTime += dt * this.speed;
     this.stepAvatar(dt);
     this.stepBots(dt);
-    this.tickWorld(time);
+    this.tickWorld(this.simTime);
     this.applyLabelScale();
     this.layoutPills();
     this.placeRings();
@@ -808,6 +830,8 @@ export function createWorldV2(opts: WorldOptions & { onError?: () => void }): Wo
     update: (view) => scene.sync(view),
     setMode: (m) => scene.setMode(m),
     setRecording: (r) => scene.setRecording(r),
+    setSpeed: (s) => scene.setSpeed(s),
+    getSpeed: () => scene.getSpeed(),
     setSelection: (s, ids) => scene.setSelection(s, ids),
     follow: (id) => scene.follow(id),
     screenPos: (id) => scene.screenPos(id),
