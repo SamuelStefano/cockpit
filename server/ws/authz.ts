@@ -59,6 +59,8 @@ const STUDENT_ALLOWED: ReadonlySet<ClientMsg['t']> = new Set([
   'team-computer-get',
   // Monitor wall: agent id, name and enums only (shared/team-wall.ts), no transcript.
   'team-wall-get',
+  // Company panel: ids, numbers and enums only (shared/village-panel.ts).
+  'village-panel-get',
   // The box's own `gh` login: the box's own `gh` login, never another account's.
   'prs-get', 'prs-detail-get', 'prs-diff-get', 'prs-session-get', 'prs-merge',
 ]);

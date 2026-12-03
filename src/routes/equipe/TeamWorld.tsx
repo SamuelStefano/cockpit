@@ -264,14 +264,17 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
               onStart={(i) => { if (demo) setDemoMeet(true); else onMeetingStart(i); }}
             />
           )}
+          {ui.mode === 'avatar' && ready && v2 && (
+            <button type="button" className={`${chip} ${chipOff} absolute bottom-2 right-2`} title="Tecla C" onClick={() => world.current?.callCar?.()}>Chamar carro</button>
+          )}
           {ui.mode === 'god' && ready && v2 && (
             <div className="absolute bottom-2 right-2 flex flex-col items-end gap-1 max-sm:hidden">
               <button type="button" className={`${chip} ${chipOff} !px-2 !py-0.5`} aria-pressed={miniOpen} onClick={() => setMiniOpen((v) => !v)}>{miniOpen ? 'Ocultar mapa' : 'Mapa'}</button>
               {miniOpen && <WorldMinimap world={world} />}
             </div>
           )}
-          <p className="pointer-events-none absolute bottom-2 left-2 rounded bg-neutral-950/70 px-2 py-1 text-[11px] text-neutral-400 max-sm:hidden">
-            {ui.mode === 'avatar' ? 'WASD ou setas · botão direito para andar · clique num bot (ou E perto dele) para conversar · E num computador para abrir um chat · E num carro estacionado para dirigir' : 'arraste para mover · roda ou pinça para o zoom · clique num bot'}
+          <p className="pointer-events-none absolute bottom-2 left-2 max-w-[calc(100%-10rem)] rounded bg-neutral-950/70 px-2 py-1 text-[11px] text-neutral-400 max-sm:hidden">
+            {ui.mode === 'avatar' ? 'WASD ou setas · botão direito para andar · clique num bot (ou E perto dele) para conversar · E num computador para abrir um chat · E num carro estacionado para dirigir · C para chamar o seu carro' : 'arraste para mover · roda ou pinça para o zoom · clique num bot'}
           </p>
         </>
       )}
