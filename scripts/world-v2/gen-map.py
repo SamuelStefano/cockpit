@@ -521,11 +521,12 @@ def house_obj(w, b, homes):
 
 def zone_roads(w):
     roads = [
-        ("Avenida Central", "road", 46, 21, 4, 1),
-        ("Avenida Central (sul)", "road", 46, 38, 4, 18),
+        ("Avenida Central", "path", 46, 21, 4, 1),
+        ("Avenida Central (sul)", "road", 46, 39, 4, 16),
         ("Rua da Montanha", "road", 31, 10, 34, 2),
-        ("Rua Leste-Oeste", "street", 2, 29, 91, 3),
-        ("Rua dos Projetos", "road", 2, 47, 80, 3),
+        ("Rua Leste-Oeste (oeste)", "street", 2, 29, 38, 3),
+        ("Rua Leste-Oeste (leste)", "street", 57, 29, 36, 3),
+        ("Rua dos Projetos", "road", 2, 47, 74, 3),
         ("Travessa Engenharia", "road", 31, 12, 2, 17),
         ("Travessa Growth", "road", 63, 12, 2, 17),
         ("Beco dos Projetos", "road", 17, 32, 2, 15),
@@ -534,7 +535,7 @@ def zone_roads(w):
     for name, kind, x, y, rw, rh in roads:
         w.paint(x, y, x + rw - 1, y + rh - 1, "D", inset=True)
         w.rect_obj(name, x, y, rw, rh, kind=kind)
-        w.zone(name, "road", x, y, rw, rh)
+        w.zone(name, "path" if kind == "path" else "road", x, y, rw, rh)
 
 
 def zone_plaza(w):
@@ -767,8 +768,8 @@ def zone_seguranca(w, homes):
 def seguranca_road(w):
     x, y = 50, 38
     w.paint(x, y, x + 7, y, "D")
-    w.rect_obj("Rua da Segurança", x, y, 8, 1, kind="road")
-    w.zone("Rua da Segurança", "road", x, y, 8, 1)
+    w.rect_obj("Rua da Segurança", x, y, 8, 1, kind="path")
+    w.zone("Rua da Segurança", "path", x, y, 8, 1)
 
 
 def zone_growth(w, homes):
@@ -975,7 +976,7 @@ def zone_bosque(w):
         x0 = x - 1 if name == "Estrada do Bosque" else x
         w.paint(x0, y, x + rw - 1, y + rh - 1, "D", inset=True)
         w.rect_obj(name, x, y, rw, rh, kind=kind)
-        w.zone(name, "road", x, y, rw, rh)
+        w.zone(name, kind, x, y, rw, rh)
     w.paint(px, 12, px + 1, 13, "D")
     w.paint(111, 33, 112, 36, "D")
     w.paint(30, 67, 31, 69, "D")
@@ -1132,7 +1133,7 @@ DISTRICTS = [
     ("bairro-seguranca", "Segurança", "security", "#ff4a6fa5", (50, 38, 10, 9), (50, 40)),
     ("growth", "Growth", "growth", "#fff08a24", (61, 14, 32, 32), (61, 27)),
     ("financas", "Finanças", "finance", "#ff9ccf6a", (2, 50, 19, 12), (19, 50)),
-    ("operacoes-servidores", "Operações · Servidores", "operations", "#ff6c8ebf", (28, 0, 40, 10), (43, 10)),
+    ("operacoes-servidores", "Operações · Servidores", "operations", "#ff6c8ebf", (28, 0, 40, 10), (43, 8)),
     ("operacoes-biblioteca", "Operações · Biblioteca", "operations", "#ffa970d8", (22, 50, 20, 12), (24, 50)),
 ]
 
@@ -1172,10 +1173,10 @@ def neighbourhood_trees(w, full):
     base = [(36, 14, "round"), (38, 18, "autumn"), (57, 14, "round"), (59, 18, "autumn"), (34, 23, "round"),
             (60, 23, "round"), (36, 26, "pine"), (59, 26, "pine")]
     extra = [(3, 18, "round"), (3, 23, "autumn"), (17, 21, "round"), (13, 13, "pine"), (23, 12, "autumn"),
-             (8, 13, "round"), (40, 42, "round"), (43, 40, "autumn"), (2, 38, "pine"), (2, 33, "round"),
+             (8, 13, "round"), (34, 39, "round"), (43, 39, "autumn"), (2, 38, "pine"), (2, 33, "round"),
              (90, 22, "round"), (79, 21, "pine"), (66, 12, "round"), (79, 13, "autumn"), (88, 13, "round"),
              (39, 51, "round"), (21, 52, "autumn"), (2, 52, "round"), (2, 56, "pine"), (43, 52, "pine"),
-             (74, 51, "autumn"), (90, 31, "pine"), (60, 44, "round"), (74, 44, "autumn")]
+             (74, 51, "autumn"), (90, 31, "pine"), (60, 44, "round"), (76, 44, "autumn")]
     for x, y, v in base + (extra if full else []):
         jittered_tree(w, x, y, v, 23)
     for x, y in ((38, 23), (58, 24), (44, 18), (52, 20)):
@@ -1193,6 +1194,87 @@ def stub(w, b):
             if k:
                 break
         w.paint(x, y, x, y, "D")
+
+
+# ---------------------------------------------------------------- streets
+
+PARKING = (38, 43, 8, 4)
+PARKED = (("hatch", 39, 45), ("taxi", 41, 45), ("van", 43, 45))
+
+
+def zone_parking(w):
+    x, y, pw, ph = PARKING
+    for j in range(y, y + ph):
+        for i in range(x, x + pw):
+            w.clear(i, j, ("ground2", "furniture_low"))
+            w.reserved.add((i, j))
+    w.rect_obj("estacionamento", x, y, pw, ph, kind="parking")
+    w.zone("Estacionamento", "parking", x, y, pw, ph)
+    for k, (model, cx, cy) in enumerate(PARKED):
+        w.obj("car-%d" % k, cx * T, cy * T, point=True, kind="parked-car", model=model, face="up")
+
+
+def zone_rects(w, kind):
+    return [(x, y, zw, zh) for _, k, x, y, zw, zh in w.zones if k == kind]
+
+
+def asphalt(w):
+    """swaps the ground under every road for asphalt, with lane lines, crosswalks and a kerbed sidewalk"""
+    roads = zone_rects(w, "road")
+    cells = {(i, j) for x, y, rw, rh in roads + zone_rects(w, "parking")
+             for j in range(y, y + rh) for i in range(x, x + rw)}
+    paint = {c: "road" for c in cells}
+    horiz = [r for r in roads if r[2] >= r[3]]
+    vert = [r for r in roads if r[2] < r[3]]
+    junction, walks = set(), {}
+    for hx, hy, hw, hh in horiz:
+        for vx, vy, vw, vh in vert:
+            if vx < hx or vx + vw > hx + hw or vy > hy + hh or vy + vh < hy:
+                continue
+            junction |= {(i, j) for i in range(vx, vx + vw) for j in range(hy, hy + hh)}
+            arms = []
+            for row in (hy - 1, hy + hh):
+                if vy <= row < vy + vh:
+                    arms.append([((i, row), "crosswalk_v") for i in range(vx, vx + vw)])
+            for col in (vx - 1, vx + vw):
+                if hx <= col < hx + hw:
+                    arms.append([((col, j), "crosswalk_h") for j in range(hy, hy + hh)])
+            if len(arms) >= 3:
+                for arm in arms:
+                    walks.update(arm)
+    for x, y, rw, rh in roads:
+        flat = rw >= rh
+        width = rh if flat else rw
+        for j in range(y, y + rh):
+            for i in range(x, x + rw):
+                if (i, j) in junction:
+                    continue
+                k = j - y if flat else i - x
+                if width % 2 and k == width // 2:
+                    paint[(i, j)] = "road_lane_h" if flat else "road_lane_v"
+                elif not width % 2 and k in (width // 2 - 1, width // 2):
+                    first = k == width // 2 - 1
+                    paint[(i, j)] = "road_line_" + (("s" if first else "n") if flat else ("e" if first else "w"))
+    paint.update({c: n for c, n in walks.items() if c in cells and c not in junction})
+    for x, y, pw, ph in zone_rects(w, "parking"):
+        paint.update({(i, j): "parking_line" for i in range(x, x + pw, 2) for j in range(y + 1, y + ph - 1)})
+    for (i, j), name in paint.items():
+        set_ground(w, i, j, "ext", name)
+        g = w.L["ground2"][j][i]
+        if g and props_of(g).get("overlay") != "shadow":
+            w.clear(i, j, ("ground2",))
+    soft = {w.gid("ext", n) for n in ("dirt", "grass_0", "grass_1", "grass_2", "grass_3")}
+    soft |= {w.gid("ext", "auto_grass_path", k % 4, k // 4) for k in range(16)}
+    ring = {(i + di, j + dj) for i, j in cells for di in (-1, 0, 1) for dj in (-1, 0, 1)} - cells
+    for i, j in ring:
+        if not (0 <= i < W and 0 <= j < H) or w.L["ground"][j][i] not in soft:
+            continue
+        sides = "".join(s for s, c in (("n", (i, j - 1)), ("s", (i, j + 1))) if c in cells)[:1]
+        sides += "".join(s for s, c in (("e", (i + 1, j)), ("w", (i - 1, j))) if c in cells)[:1]
+        set_ground(w, i, j, "ext", "sidewalk_curb_" + sides if sides else "sidewalk")
+        g = w.L["ground2"][j][i]
+        if g and props_of(g).get("overlay") != "shadow":
+            w.clear(i, j, ("ground2",))
 
 
 # ---------------------------------------------------------------- checks
@@ -1295,6 +1377,8 @@ def build(stage):
     if full:
         bosque_detail(w)
     scatter(w)
+    zone_parking(w)
+    asphalt(w)
     errs = walk_check(w, BOSQUE_TARGETS if full else ())
     return w, errs
 

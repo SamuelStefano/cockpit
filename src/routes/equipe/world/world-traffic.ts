@@ -1,4 +1,6 @@
+import type { Box } from './world-collision';
 import type { Pt, TileRect } from './world-v2-check';
+import { footBox, isSideways } from './world-vehicle-size';
 
 export const VEHICLE_MODELS = ['hatch', 'van', 'bus', 'taxi', 'truck', 'motorbike'] as const;
 export type VehicleModel = (typeof VEHICLE_MODELS)[number];
@@ -7,14 +9,18 @@ export type VehicleFace = 'left' | 'down' | 'up' | 'right';
 export const VEHICLE_SPEED = 110;
 export const MIN_VEHICLES = 8;
 export const MAX_VEHICLES = 14;
-export const LANE_OFFSET = 8;
+export const LANE_OFFSET = 16;
 export const MAX_EDGE = 128;
 export const JOIN_TOLERANCE = 64;
-export const STOP_AHEAD = 40;
+export const STOP_AHEAD = 24;
 export const STOP_BEHIND = 6;
-export const STOP_SIDE = 22;
+export const STOP_SIDE = 20;
+export const CAR_GAP = 12;
+export const GHOST_MS = 1600;
+export const SPAWN_SPACING = 130;
+export const TURN_BLEND = 28;
 export const YIELD_MS = 5000;
-export const WHEEL_PX = 5;
+export const WHEEL_PX = 7;
 
 export interface RoadGraph { nodes: Pt[]; adj: number[][] }
 
@@ -37,6 +43,9 @@ interface Vehicle {
   odo: number;
   wait: number;
   stopped: boolean;
+  jam: number;
+  ghost: number;
+  held: boolean;
 }
 
 export interface Traffic {
@@ -168,10 +177,12 @@ export function createTraffic(graph: RoadGraph, seed: number, count: number = 11
     const i = Math.floor(rng() * cycle.length);
     const at = cycle[i]!;
     if (t.holders.has(at)) continue;
+    const spot = graph.nodes[at]!;
+    if (t.vehicles.some((o) => Math.hypot(graph.nodes[o.cycle[o.i]!]!.x - spot.x, graph.nodes[o.cycle[o.i]!]!.y - spot.y) < SPAWN_SPACING)) continue;
     const id = t.vehicles.length;
     t.holders.set(at, id);
     t.vehicles.push({
-      id, model: VEHICLE_MODELS[Math.floor(rng() * VEHICLE_MODELS.length)]!, cycle, i, t: 0, odo: rng() * 100, wait: 0, stopped: false,
+      id, model: VEHICLE_MODELS[Math.floor(rng() * VEHICLE_MODELS.length)]!, cycle, i, t: 0, odo: rng() * 100, wait: 0, stopped: false, jam: 0, ghost: 0, held: false,
     });
   }
   return t;
@@ -179,31 +190,70 @@ export function createTraffic(graph: RoadGraph, seed: number, count: number = 11
 
 const nextOf = (v: Vehicle): number => v.cycle[(v.i + 1) % v.cycle.length]!;
 
-function heading(g: RoadGraph, v: Vehicle): Pt {
-  const a = g.nodes[v.cycle[v.i]!]!;
-  const b = g.nodes[nextOf(v)]!;
+function edge(g: RoadGraph, from: number, to: number): Pt {
+  const a = g.nodes[from]!;
+  const b = g.nodes[to]!;
   const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
   return { x: (b.x - a.x) / len, y: (b.y - a.y) / len };
 }
 
+const heading = (g: RoadGraph, v: Vehicle): Pt => edge(g, v.cycle[v.i]!, nextOf(v));
+
+// The lane offset eases from the previous edge into this one, so corners do not teleport.
 function position(g: RoadGraph, v: Vehicle): Pt {
   const a = g.nodes[v.cycle[v.i]!]!;
   const h = heading(g, v);
-  return { x: a.x + h.x * v.t - h.y * LANE_OFFSET, y: a.y + h.y * v.t + h.x * LANE_OFFSET };
+  const prev = edge(g, v.cycle[(v.i + v.cycle.length - 1) % v.cycle.length]!, v.cycle[v.i]!);
+  const k = Math.min(1, v.t / TURN_BLEND);
+  const ox = -(prev.y + (h.y - prev.y) * k);
+  const oy = prev.x + (h.x - prev.x) * k;
+  return { x: a.x + h.x * v.t + ox * LANE_OFFSET, y: a.y + h.y * v.t + oy * LANE_OFFSET };
 }
 
 const faceOf = (h: Pt): VehicleFace => (Math.abs(h.x) >= Math.abs(h.y) ? (h.x < 0 ? 'left' : 'right') : (h.y < 0 ? 'up' : 'down'));
 
-function pedestrianAhead(g: RoadGraph, v: Vehicle, walkers: readonly Pt[]): boolean {
+const boxOf = (g: RoadGraph, v: Vehicle): Box => footBox(v.model, faceOf(heading(g, v)), position(g, v));
+
+function relative(g: RoadGraph, v: Vehicle, at: Pt): { fwd: number; lat: number } {
   const h = heading(g, v);
   const p = position(g, v);
+  const dx = at.x - p.x;
+  const dy = at.y - p.y;
+  return { fwd: dx * h.x + dy * h.y, lat: Math.abs(dx * -h.y + dy * h.x) };
+}
+
+function extents(g: RoadGraph, v: Vehicle, b: Box): { along: number; across: number } {
+  const side = isSideways(faceOf(heading(g, v)));
+  return { along: side ? b.w : b.h, across: side ? b.h : b.w };
+}
+
+function pedestrianAhead(g: RoadGraph, v: Vehicle, walkers: readonly Pt[]): boolean {
+  const half = extents(g, v, boxOf(g, v)).along / 2;
   return walkers.some((w) => {
-    const dx = w.x - p.x;
-    const dy = w.y - p.y;
-    const fwd = dx * h.x + dy * h.y;
-    const lat = Math.abs(dx * -h.y + dy * h.x);
-    return fwd > -STOP_BEHIND && fwd <= STOP_AHEAD && lat <= STOP_SIDE;
+    const r = relative(g, v, w);
+    return r.fwd > -STOP_BEHIND && r.fwd <= half + STOP_AHEAD && r.lat <= STOP_SIDE;
   });
+}
+
+function boxAhead(g: RoadGraph, v: Vehicle, b: Box): boolean {
+  const mine = extents(g, v, boxOf(g, v));
+  const other = extents(g, v, b);
+  const r = relative(g, v, { x: b.x + b.w / 2, y: b.y + b.h / 2 });
+  return r.fwd > 0 && r.fwd <= (mine.along + other.along) / 2 + CAR_GAP && r.lat < (mine.across + other.across) / 2 - 2;
+}
+
+// Cars queue behind each other; a knot between cars dissolves after YIELD_MS, a queue behind the player never does.
+function carAhead(tr: Traffic, v: Vehicle, obstacles: readonly Box[], dtMs: number): boolean {
+  const g = tr.graph;
+  if (obstacles.some((b) => boxAhead(g, v, b))) { v.held = true; return true; }
+  const lead = v.ghost > 0 ? undefined : tr.vehicles.find((o) => o !== v && boxAhead(g, v, boxOf(g, o)));
+  v.held = !!lead?.held;
+  if (!lead) { v.jam = 0; return false; }
+  v.jam = v.held ? 0 : v.jam + dtMs;
+  if (v.jam <= YIELD_MS) return true;
+  v.jam = 0;
+  v.ghost = GHOST_MS;
+  return false;
 }
 
 function reverse(v: Vehicle): void {
@@ -228,11 +278,13 @@ function tryDepart(tr: Traffic, v: Vehicle, dtMs: number): boolean {
   return false;
 }
 
-export function stepTraffic(tr: Traffic, dtMs: number, speed: number, walkers: readonly Pt[]): VehicleState[] {
+export function stepTraffic(tr: Traffic, dtMs: number, speed: number, walkers: readonly Pt[], obstacles: readonly Box[] = []): VehicleState[] {
   const g = tr.graph;
   for (const v of tr.vehicles) {
     let left = (VEHICLE_SPEED * dtMs * speed) / 1000;
     v.stopped = false;
+    v.ghost = Math.max(0, v.ghost - dtMs * speed);
+    if (carAhead(tr, v, obstacles, dtMs * speed)) { v.stopped = true; continue; }
     for (let guard = 0; guard < 16 && left > 1e-6; guard++) {
       if (pedestrianAhead(g, v, walkers)) { v.stopped = true; break; }
       if (v.t === 0 && !tryDepart(tr, v, dtMs)) { v.stopped = true; break; }

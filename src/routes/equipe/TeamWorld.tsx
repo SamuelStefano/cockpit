@@ -237,7 +237,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
             </div>
           )}
           <p className="pointer-events-none absolute bottom-2 left-2 rounded bg-neutral-950/70 px-2 py-1 text-[11px] text-neutral-400 max-sm:hidden">
-            {ui.mode === 'avatar' ? 'WASD ou setas · botão direito para andar · clique num bot (ou E perto dele) para conversar' : 'arraste para mover · roda ou pinça para o zoom · clique num bot'}
+            {ui.mode === 'avatar' ? 'WASD ou setas · botão direito para andar · clique num bot (ou E perto dele) para conversar · E num carro estacionado para dirigir' : 'arraste para mover · roda ou pinça para o zoom · clique num bot'}
           </p>
         </>
       )}
