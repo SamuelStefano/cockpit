@@ -54,6 +54,7 @@ interface EquipePageProps {
   cron: CronApi & { loaded: boolean };
   bots: TeamBot[];
   onOpenChat: (id: string) => void;
+  onNewChat: () => void;
   onGo: (to: Route) => void;
   capsKnown?: boolean;
 }
@@ -87,6 +88,7 @@ export function EquipePage(p: EquipePageProps) {
           onMeetingsGet={p.onMeetingsGet ?? (() => {})} onMeetingStart={p.onMeetingStart ?? (() => {})}
           paused={p.teamPaused ?? false} onPauseSet={p.onTeamPauseSet} teamMessages={p.teamMessages}
           talk={p.talk} onTalkOpen={p.onTalkOpen} onTalkSend={p.onTalkSend} onTalkClose={p.onTalkClose}
+          onNewChat={p.onNewChat}
           watch={p.watch} onWatchOpen={p.onWatchOpen} onWatchClose={p.onWatchClose}
           teamWall={p.teamWall} onTeamWallGet={p.onTeamWallGet} />
         </div>

@@ -299,10 +299,6 @@ export function nearestReachable(m: V2Map, reach: Set<number>, to: Pt, radius = 
   return best;
 }
 
-export function boxBlocked(m: V2Map, blocked: Set<number>, x: number, y: number, halfW: number, h: number): boolean {
-  return [[-halfW, -1], [halfW, -1], [-halfW, -h], [halfW, -h]].some(([dx, dy]) => !isWalkable(m, blocked, tileAt(m, x + dx!, y + dy!)));
-}
-
 export function botAnim(mode: BotMode, seat: Pick<Seat, 'kind' | 'seated'>, moderator = false): BotAnim {
   if (seat.kind === 'bench') return 'sit';
   if (seat.kind === 'chair') return moderator ? 'talk' : 'sit';

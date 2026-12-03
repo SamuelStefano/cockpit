@@ -5,13 +5,16 @@ import type { WorldHandle, WorldOptions } from './world-scene';
 import type { NpcView, WorldView } from './world-state';
 import { isDepartmentId, departmentById, type DepartmentId } from '../../../../shared/departments';
 import type { MinimapSnapshot } from './world-minimap';
-import { parseFocus, wheelStep, type CameraMode } from './camera-mode';
+import { parseFocus, parseSpawn, wheelStep, type CameraMode } from './camera-mode';
 import { nudgePills } from './pill-layout';
+import { engineMix } from './sound-logic';
+import { createVillageAudio, type VillageAudio } from './village-audio';
 import { buildRoadGraph, createTraffic, stepTraffic, VEHICLE_MODELS, type Traffic } from './world-traffic';
+import { buildSolids, findFootPath, footBlocked, resolveTarget, type Solids } from './world-collision';
 import { V2_TILE_LAYERS, objects, propsOf, rectOf, tileOf, type Pt, type V2Map } from './world-v2-check';
 import {
-  AVATAR_SHEET, animFrames, animKey, botAnim, boxBlocked, buildLayout, charDepth, depthsFor, findPathV2, fitZoomV2, frameAt, isTypingTarget,
-  nearestReachable, pcAnimName, pcState, pickZoom, resolvePlaced, sheetFor, standPoint, stepZoomV2, tileAnimFrame, tileAnimations, tileAt,
+  AVATAR_SHEET, animFrames, animKey, botAnim, buildLayout, charDepth, depthsFor, findPathV2, fitZoomV2, frameAt, isTypingTarget,
+  pcAnimName, pcState, pickZoom, resolvePlaced, sheetFor, standPoint, stepZoomV2, tileAnimFrame, tileAnimations, tileAt,
   gaitAnim, groundProps, type BotAnim, type BotsMeta, type Face4, type PcState, type Seat, type TileAnim, type V2Depths, type V2Layout,
 } from './world-v2-layout';
 
@@ -39,8 +42,6 @@ const PILL = 0x14110f;
 const PILL_LINE = 0x39342e;
 
 const BOT_SPEED = 90;
-const FOOT_HALF_W = 6;
-const FOOT_H = 6;
 const PC_LIFT = 21;
 const LIGHTS_ALPHA = 0.5;
 const JUMP_MS = 760;
@@ -103,6 +104,7 @@ class WorldSceneV2 extends Phaser.Scene {
   private raw!: V2Map;
   private meta!: BotsMeta;
   private layout!: V2Layout;
+  private solids: Solids = [];
   private depths!: V2Depths;
   private worldW = 0;
   private worldH = 0;
@@ -144,6 +146,7 @@ class WorldSceneV2 extends Phaser.Scene {
   private fpsEl: HTMLDivElement | null = null;
   private fpsFrames = 0;
   private fpsSince = 0;
+  private audio: VillageAudio | null = null;
 
   constructor(opts: WorldOptions & { onError?: () => void }) {
     super('world-v2');
@@ -219,6 +222,7 @@ class WorldSceneV2 extends Phaser.Scene {
 
   private build(): void {
     this.layout = buildLayout(this.raw);
+    this.solids = buildSolids(this.raw);
     this.depths = depthsFor(this.raw);
     this.buildTiles();
     this.buildPcs();
@@ -228,6 +232,8 @@ class WorldSceneV2 extends Phaser.Scene {
     this.buildAvatar();
     this.bindInput();
     this.buildFps();
+    this.audio = createVillageAudio();
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.dispose());
     this.cameras.main.setBounds(0, 0, this.worldW, this.worldH);
     this.scale.on('resize', () => this.onResize());
     this.ready = true;
@@ -351,6 +357,8 @@ class WorldSceneV2 extends Phaser.Scene {
   }
 
   dispose(): void {
+    this.audio?.destroy();
+    this.audio = null;
     this.fpsEl?.remove();
     this.fpsEl = null;
   }
@@ -420,7 +428,10 @@ class WorldSceneV2 extends Phaser.Scene {
   private stepTraffic(dt: number): void {
     if (!this.traffic) return;
     const walkers: Pt[] = [{ x: this.avatar.x, y: this.avatar.y }, ...[...this.bots.values()].map((b) => ({ x: b.sprite.x, y: b.sprite.y }))];
-    for (const v of stepTraffic(this.traffic, dt, this.speed, walkers)) {
+    const cars = stepTraffic(this.traffic, dt, this.speed, walkers);
+    const view = this.cameras.main.worldView;
+    this.audio?.engine(engineMix(this.mode === 'avatar' ? this.avatar : { x: view.centerX, y: view.centerY }, cars));
+    for (const v of cars) {
       const row = this.vehicleRows[VEHICLE_MODELS.includes(v.model) ? v.model : 'hatch']?.[v.face] ?? 0;
       this.vehicleSprites[v.id]!.setFrame(row * 2 + v.wheel).setPosition(Math.round(v.x), Math.round(v.y)).setDepth(charDepth(this.depths, v.y));
     }
@@ -653,7 +664,7 @@ class WorldSceneV2 extends Phaser.Scene {
   }
 
   private buildAvatar(): void {
-    const f = standPoint(this.raw, this.layout.spawn);
+    const f = standPoint(this.raw, parseSpawn(location.search) ?? this.layout.spawn);
     const sheet = sheetFor(this.meta, AVATAR_SHEET, AVATAR_SHEET);
     const o = this.origin();
     const tex = sheetTexture(sheet);
@@ -767,15 +778,11 @@ class WorldSceneV2 extends Phaser.Scene {
   }
 
   private moveTo(wx: number, wy: number): void {
-    const from = tileAt(this.raw, this.avatar.x, this.avatar.y - 1);
-    const reach = this.layout.reach;
-    const wanted = tileAt(this.raw, wx, wy);
-    const to = reach.has(wanted.y * this.raw.width + wanted.x) ? wanted : nearestReachable(this.raw, reach, wanted);
-    if (!to) return;
-    const path = findPathV2(this.raw, this.layout.blocked, from, to);
+    const to = resolveTarget(this.raw, this.solids, this.layout.reach, { x: wx, y: wy });
+    const path = to ? findFootPath(this.raw, this.solids, { x: this.avatar.x, y: this.avatar.y }, to) : [];
     if (path.length === 0) return;
-    this.route = [from, ...path];
-    const end = standPoint(this.raw, to);
+    this.route = path;
+    const end = path[path.length - 1]!;
     if (!this.recording) this.marker.setPosition(end.x, end.y - 2).setVisible(true);
   }
 
@@ -814,7 +821,7 @@ class WorldSceneV2 extends Phaser.Scene {
       this.route = [];
       this.marker.setVisible(false);
     } else if (this.route.length > 0) {
-      const t = standPoint(this.raw, this.route[0]!);
+      const t = this.route[0]!;
       const dx = t.x - a.x;
       const dy = t.y - a.y;
       const dist = Math.hypot(dx, dy);
@@ -831,11 +838,12 @@ class WorldSceneV2 extends Phaser.Scene {
       const px = a.x;
       const py = a.y;
       if (routed) { a.x = nx; a.y = ny; } else {
-        if (!boxBlocked(this.raw, this.layout.blocked, nx, a.y, FOOT_HALF_W, FOOT_H)) a.x = nx;
-        if (!boxBlocked(this.raw, this.layout.blocked, a.x, ny, FOOT_HALF_W, FOOT_H)) a.y = ny;
+        if (!footBlocked(this.raw, this.solids, nx, a.y)) a.x = nx;
+        if (!footBlocked(this.raw, this.solids, a.x, ny)) a.y = ny;
       }
       this.avatarFace = faceFrom(vx, vy);
       const moved = a.x !== px || a.y !== py;
+      this.audio?.walk(Math.hypot(a.x - px, a.y - py), running);
       const gait = gaitAnim(this.meta, running);
       this.play(a, sheet, moved ? gait.anim : 'idle', this.avatarFace);
       a.anims.timeScale = moved ? gait.scale : 1;
@@ -846,6 +854,7 @@ class WorldSceneV2 extends Phaser.Scene {
       this.lookDir = running && moved ? { x: vx / len, y: vy / len } : { x: 0, y: 0 };
     } else {
       a.anims.timeScale = 1;
+      this.audio?.walk(0, false);
       this.dustAcc = 0;
       this.lookDir = { x: 0, y: 0 };
       this.play(a, sheet, 'idle', this.avatarFace);

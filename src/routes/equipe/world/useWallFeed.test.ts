@@ -16,7 +16,9 @@ describe('useWallFeed', () => {
     expect(get).toHaveBeenCalledTimes(1);
     vi.advanceTimersByTime(8000);
     expect(get).toHaveBeenCalledTimes(3);
+    expect(h.result.current).toBe(true);
     h.rerender({ on: false });
+    expect(h.result.current).toBe(false);
     vi.advanceTimersByTime(8000);
     expect(get).toHaveBeenCalledTimes(3);
   });

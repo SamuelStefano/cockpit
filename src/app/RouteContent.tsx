@@ -78,7 +78,7 @@ export function RouteContent({ route, agentRoute, skillRoute, isMobile, isAdmin,
           watch={c.watch} onWatchOpen={c.onWatchOpen} onWatchClose={c.onWatchClose} teamWall={c.teamWall} onTeamWallGet={c.onTeamWallGet}
           memory={{ memories: c.memories, loaded: c.memoriesLoaded, onList: c.onMemList, onSave: c.onMemSave, onDelete: c.onMemDelete }}
           views={agent.views} connected={connected} isAdmin={isAdmin} capsKnown={capsKnown}
-          bots={c.bots} onOpenChat={agent.open}
+          bots={c.bots} onOpenChat={agent.open} onNewChat={chatProps.onNew}
           cron={{ crons: c.crons, loaded: c.cronsLoaded, onCronsGet: c.onCronsGet, onCronSave: c.onCronSave, onCronDelete: c.onCronDelete, onCronRun: c.onCronRun }}
           onGo={navigateTo} />
       );

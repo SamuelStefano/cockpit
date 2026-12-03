@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { TEAM_WALL_STEPS, type TeamWallItem } from '../../../../shared/team-wall';
+import { buildSolids, footBlocked } from './world-collision';
 import { blockedTiles, objects, propsOf, tileOf, type V2Map } from './world-v2-check';
 import { buildLayout, findPathV2 } from './world-v2-layout';
 import { WALL_CELL, WALL_ICONS, hitWall, orderWall, wallBadge, wallBays, wallInView, wallName, wallSlots, wallTiles } from './world-wall';
@@ -64,6 +65,20 @@ describe('monitor wall on the map', () => {
   it('blocks both wing bases and leaves the city hall path free', () => {
     for (const x of [43, 44, 45, 46, 47, 50, 51, 52, 53]) expect(blocked.has(tileKey(x, 24))).toBe(true);
     for (const x of [48, 49]) for (let y = 21; y <= 25; y++) expect(blocked.has(tileKey(x, y))).toBe(false);
+  });
+
+  it('stops the avatar on one straight line along each wing base', () => {
+    const solids = buildSolids(map);
+    const top = 24 * 32 + 13;
+    const bottom = 24 * 32 + 31;
+    for (const [from, to] of [[43, 48], [50, 54]] as const) {
+      for (let x = from * 32 + 6; x <= to * 32 - 6; x += 2) {
+        expect(footBlocked(map, solids, x, top + 1)).toBe(true);
+        expect(footBlocked(map, solids, x, bottom)).toBe(true);
+        expect(footBlocked(map, solids, x, top)).toBe(false);
+        expect(footBlocked(map, solids, x, bottom + 7)).toBe(false);
+      }
+    }
   });
 
   it('routes walkers around the wall base', () => {

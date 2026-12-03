@@ -19,6 +19,8 @@ import { DEMO_BOTS, DEMO_ROLES, DEMO_COUNTS, DEMO_MEETING, DEMO_PROJECTS, demoMe
 import { deriveWorld } from './world/world-state';
 import { useCelebrate } from './world/useCelebrate';
 import { useWallFeed } from './world/useWallFeed';
+import { useWallCues } from './world/useWallCues';
+import { useWorldMute } from './world/useWorldMute';
 import type { MergedCounts } from './world/world-celebrate';
 import { WORLD_ERROR } from './world/world-map';
 import type { WorldHandle } from './world/world-scene';
@@ -43,6 +45,7 @@ interface TeamWorldProps {
   onTalkSend?: (botId: string, text: string, recording: boolean) => void;
   onTalkClose?: () => void;
   watch?: WatchView;
+  onNewChat?: () => void;
   onWatchOpen?: (botId: string) => void;
   onWatchClose?: () => void;
   teamWall?: TeamWall | null;
@@ -65,13 +68,14 @@ const chipOn = 'border-emerald-400/40 bg-emerald-500/20 text-emerald-200';
 
 // 2D team world: bots as NPCs on a plaza, projects as houses on a street. The
 // canvas only ever receives names, states and counts (see world-state.ts).
-export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeetingsGet, onMeetingStart, mergedCounts, teamMessages, paused = false, onPauseSet, talk, onTalkOpen, onTalkSend, onTalkClose, watch, onWatchOpen, onWatchClose, teamWall, onTeamWallGet }: TeamWorldProps) {
+export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeetingsGet, onMeetingStart, mergedCounts, teamMessages, paused = false, onPauseSet, talk, onTalkOpen, onTalkSend, onTalkClose, watch, onWatchOpen, onWatchClose, onNewChat, teamWall, onTeamWallGet }: TeamWorldProps) {
   const demo = useMemo(() => isDemo(location.search), []);
   const v2 = useMemo(() => isWorldV2(location.search, storedV2()), []);
   const mapError = v2 ? null : WORLD_ERROR;
   const [ui, dispatch] = useReducer(worldUiReducer, location.search, (s) => initialWorldUi(parseInitialMode(s)));
   const [ready, setReady] = useState(false);
   const [speed, setSpeed] = useState(storedSpeed);
+  const sound = useWorldMute(v2);
   const [failed, setFailed] = useState(false);
   const [tick, setTick] = useState(0);
   // Re-derives the world so the plaza breaks of long-idle bots start and end on time.
@@ -117,7 +121,8 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
     [demo, state, tick, meeting, celebrate, clock, teamMessages],
   );
   const [wallVisible, setWallVisible] = useState(false);
-  useWallFeed(wallVisible && connected && !demo, onTeamWallGet);
+  const wallLive = useWallFeed(wallVisible && connected && !demo, onTeamWallGet);
+  useWallCues(wallLive, teamWall);
   const wallItems = useMemo(() => (demo ? demoWall(tick) : teamWall?.items ?? []), [demo, tick, teamWall]);
   const onTalkOpenRef = useRef(onTalkOpen);
   onTalkOpenRef.current = onTalkOpen;
@@ -229,6 +234,9 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
                 ))}
               </div>
             )}
+            {v2 && (
+              <button type="button" className={`${chip} ${sound.muted ? chipOn : chipOff}`} aria-pressed={sound.muted} title="Tecla M" onClick={sound.toggle}>{sound.muted ? 'Som desligado' : 'Som ligado'}</button>
+            )}
             <button type="button" className={`${chip} ${panel ? chipOn : chipOff}`} aria-pressed={panel} onClick={() => setPanel((v) => !v)}>Reunião</button>
             <button type="button" className={`${chip} ${chipOff}`} aria-pressed={false} onClick={() => dispatch({ t: 'toggle-recording' })}>Gravação</button>
           </div>
@@ -255,6 +263,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
           onSend={(t) => (demo ? demoSend(talkBot.id, t) : onTalkSend?.(talkBot.id, t, ui.recording))}
           onOpenPc={() => { if (!demo) navigateTo(agentPath(talkBot.id, 'computador')); }}
           onWatch={onWatchOpen && !demo ? () => { setWatchId(talkBot.id); onWatchOpen(talkBot.id); } : undefined}
+          onUseComputer={onNewChat && !demo ? () => { closeTalk(); onNewChat(); } : undefined}
           onFollow={() => setFollowId((f) => (f === talkBot.id ? null : talkBot.id))}
           onClose={closeTalk}
         />
