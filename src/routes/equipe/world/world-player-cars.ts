@@ -73,6 +73,7 @@ export class PlayerCars {
   }
 
   interact(): boolean {
+    console.log("DBG interact", this.host.avatar.x, this.host.avatar.y, JSON.stringify(this.cars.map((c) => [c.box, c.state.face])), this.current ? "drv" : "foot");
     if (this.current) { this.exit(); return true; }
     const car = this.near();
     if (!car) return false;

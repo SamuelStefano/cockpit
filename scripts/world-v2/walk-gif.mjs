@@ -15,6 +15,7 @@ try {
   const browser = await chromium.launch({ args: ['--ignore-gpu-blocklist', '--enable-webgl'] });
   const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
   await page.goto(`http://127.0.0.1:5173/equipe/mundo?demo=1&at=${at.replace(/~/g, String.fromCharCode(38))}`, { waitUntil: 'networkidle' });
+  page.on('console', (m) => { if (m.text().startsWith('DBG')) console.log(m.text()); });
   page.on('pageerror', (e) => console.log('pageerror', e.message));
   await page.waitForSelector('[data-world-ready="1"]', { timeout: 90000, state: 'attached' }).catch(async (e) => { await page.screenshot({ path: dir + '/fail.png' }); console.log(page.url(), (await page.locator('body').innerText()).slice(0, 300), await page.evaluate(() => document.querySelector('[data-world-ready]')?.outerHTML.slice(0,200))); throw e; });
   await page.waitForTimeout(1500);
