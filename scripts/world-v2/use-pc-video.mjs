@@ -37,5 +37,5 @@ try {
   await ctx.close(); await browser.close();
   const v = out + '/' + readdirSync(out).find((f) => f.endsWith('.webm'));
   execSync(`ffmpeg -loglevel error -y -ss ${Math.max(0, skip)} -i ${v} -vf "fps=6,scale=640:-1:flags=neighbor,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=none" ${out}/o.gif`);
-  if (process.env.GIF) { console.log('---GIF---'); console.log(readFileSync(out + '/o.gif').toString('base64')); console.log('---END---'); }
+  if (process.env.UP) execSync(`curl -sf -T ${out}/o.gif ${process.env.UP}`);
 } finally { for (const p of procs) try { process.kill(-p.pid); } catch {} }
