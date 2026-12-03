@@ -7,12 +7,15 @@ const WIND_PEAK = 0.025;
 const BIRD_MIN_MS = 2500;
 const BIRD_SPAN_MS = 6000;
 const TYPED_GAP_S = 0.09;
+export type FishingSound = 'cast' | 'bite' | 'catch' | 'miss' | 'unlock';
+
 const GESTURES = ['pointerdown', 'keydown', 'touchend'] as const;
 
 export interface VillageAudio {
   walk: (movedPx: number, running: boolean) => void;
   engine: (mix: EngineMix) => void;
   cue: (kind: AgentCue) => void;
+  fishing: (kind: FishingSound) => void;
   setMuted: (muted: boolean) => void;
   destroy: () => void;
 }
@@ -128,6 +131,12 @@ function chirp(g: Graph): void {
   for (let i = 0; i < notes; i++) tone(g, base, g.ctx.currentTime + i * 0.11, 0.08, 0.025, base * (1.15 + Math.random() * 0.25));
 }
 
+function fishingSound(g: Graph, kind: FishingSound): void {
+  const at = g.ctx.currentTime;
+  if (kind === 'cast') { tone(g, 900, at, 0.3, 0.07, 250, 'triangle'); tone(g, 320, at + 0.42, 0.14, 0.14, 120); } else if (kind === 'bite') { for (const i of [0, 1, 2]) tone(g, 1318, at + i * 0.12, 0.09, 0.18, 1760, 'square'); } else if (kind === 'miss') tone(g, 330, at, 0.35, 0.12, 150, 'triangle');
+  else (kind === 'unlock' ? [523, 659, 784, 1047, 1319] : [523, 659, 784]).forEach((f, i) => tone(g, f, at + i * 0.1, 0.25, 0.14, f, 'triangle'));
+}
+
 export function createVillageAudio(makeContext: () => AudioContext | null = () => (typeof AudioContext === 'function' ? new AudioContext() : null)): VillageAudio {
   let graph: Graph | null = null;
   let muted = loadMuted();
@@ -179,6 +188,10 @@ export function createVillageAudio(makeContext: () => AudioContext | null = () =
       if (!g) return;
       const at = g.ctx.currentTime;
       if (kind === 'replied') { tone(g, 659, at, 0.25, 0.16); tone(g, 988, at + 0.12, 0.4, 0.14); } else if (kind === 'spoke') { tone(g, 523, at, 0.16, 0.12, 523, 'triangle'); tone(g, 440, at + 0.1, 0.22, 0.1, 440, 'triangle'); } else if (at - lastTyped >= TYPED_GAP_S) { lastTyped = at; burst(g, 3200, 0.025, 0.05); }
+    },
+    fishing(kind) {
+      const g = audible();
+      if (g) fishingSound(g, kind);
     },
     setMuted(next) {
       muted = next;

@@ -12,6 +12,7 @@ import { createVillageAudio, type VillageAudio } from './village-audio';
 import { buildRoadGraph, createTraffic, stepTraffic, VEHICLE_MODELS, type Traffic } from './world-traffic';
 import { PlayerCars, type Prompt } from './world-player-cars';
 import { VillageActionsView } from './world-actions-view';
+import { FISHING_FRAME, FISHING_KEY, FishingView } from './world-fishing-view';
 import { VEHICLE_FRAME, spriteBase } from './world-vehicle-size';
 import { buildSolids, findFootPath, footBlocked, resolveTarget, type Solids } from './world-collision';
 import { V2_TILE_LAYERS, objects, propsOf, rectOf, tileOf, type Pt, type V2Map } from './world-v2-check';
@@ -148,6 +149,7 @@ class WorldSceneV2 extends Phaser.Scene {
   private cars: PlayerCars | null = null;
   private actions: VillageActionsView | null = null;
   private actionPrompt: Prompt | null = null;
+  private fishing: FishingView | null = null;
   private carPrompt: Prompt | null = null;
   private simTime = 0;
   private fpsEl: HTMLDivElement | null = null;
@@ -180,6 +182,7 @@ class WorldSceneV2 extends Phaser.Scene {
     this.load.json(BOTS_KEY, `${V2}bots.json`);
     this.load.json(PC_KEY, `${V2}pc.json`);
     this.load.spritesheet('dust', `${V2}fx/dust.png`, { frameWidth: DUST_FRAME, frameHeight: DUST_FRAME });
+    this.load.spritesheet(FISHING_KEY, `${V2}ui/fishing.png`, FISHING_FRAME);
     this.load.json(VEH_META_KEY, `${V2}vehicles.json`);
     this.load.spritesheet(VEH_KEY, `${V2}vehicles.png`, { frameWidth: VEHICLE_FRAME, frameHeight: VEHICLE_FRAME });
   }
@@ -239,6 +242,7 @@ class WorldSceneV2 extends Phaser.Scene {
     this.buildAvatar();
     this.buildCars();
     this.buildActions();
+    this.buildFishing();
     this.bindInput();
     this.buildFps();
     this.audio = createVillageAudio();
@@ -445,19 +449,33 @@ class WorldSceneV2 extends Phaser.Scene {
     this.actions = new VillageActionsView({ scene: this, map: this.raw, layout: this.layout, avatar: this.avatar, prompt: this.actionPrompt, font: FONT, depth: this.depths.labels + 1, taken });
   }
 
+  private buildFishing(): void {
+    this.fishing = new FishingView({ scene: this, map: this.raw, avatar: this.avatar, prompt: this.makePrompt('E · Pescar'), depth: this.depths.labels + 1, audio: () => this.audio, facing: () => this.avatarFace, turn: (face) => { this.avatarFace = face; this.route = []; this.marker.setVisible(false); } });
+  }
+
+  private stepFishing(dt: number): void {
+    const axis = this.mode === 'avatar' ? this.keyAxis() : { vx: 0, vy: 0 };
+    this.fishing?.step(dt, axis.vx !== 0 || axis.vy !== 0 || this.route.length > 0);
+  }
+
   private pressInteract(): void {
     if (this.cars?.driving) { this.cars.interact(); return; }
+    if (this.fishing?.active) { this.fishing.press(); return; }
     const id = this.botNearAvatar();
     if (id) { this.opts.onOpenBot(id); return; }
-    if (this.actions?.busy || !this.cars?.interact()) this.actions?.interact();
+    if (!this.actions?.busy && this.cars?.interact()) return;
+    if (!this.actions?.interact()) this.fishing?.press();
   }
 
   private drawPrompts(): void {
     const on = this.mode === 'avatar' && !this.recording;
     this.cars?.showPrompt(on && !this.actions?.busy);
     this.actions?.draw(on && !this.cars?.driving, this.labelScale);
-    if (!this.cars?.driving && !this.carPrompt?.c.visible && (this.actions?.busy || !this.botNearAvatar())) return;
-    this.actionPrompt?.c.setVisible(false);
+    const bot = !!this.botNearAvatar();
+    const taken = !!this.cars?.driving || !!this.carPrompt?.c.visible || !!this.actions?.busy || !!this.actions?.offer() || bot;
+    this.fishing?.draw(!taken, on && !this.cars?.driving, this.labelScale);
+    if (this.fishing?.active) this.carPrompt?.c.setVisible(false);
+    if (this.fishing?.active || this.cars?.driving || this.carPrompt?.c.visible || (!this.actions?.busy && bot)) this.actionPrompt?.c.setVisible(false);
   }
 
   private buildCars(): void {
@@ -746,6 +764,7 @@ class WorldSceneV2 extends Phaser.Scene {
       if (!d || this.pinching || p.rightButtonReleased()) return;
       if (Math.hypot(p.x - d.x, p.y - d.y) > 8) return;
       p.updateWorldPoint(this.cameras.main);
+      if (this.mode === 'avatar' && !this.cars?.driving && this.fishing?.tap({ x: p.worldX, y: p.worldY })) return;
       if (this.mode === 'avatar' && !this.cars?.driving && this.actions?.pointer({ x: p.worldX, y: p.worldY }, p.getDuration())) return;
       if (this.mode === 'avatar' && !this.actions?.seat && this.cars?.tap({ x: p.worldX, y: p.worldY }, p.getDuration())) return;
       const bot = this.botAt(p.worldX, p.worldY);
@@ -825,6 +844,7 @@ class WorldSceneV2 extends Phaser.Scene {
   private moveTo(wx: number, wy: number): void {
     if (this.cars?.driving) return;
     this.actions?.stand();
+    this.fishing?.cancel();
     const to = resolveTarget(this.raw, this.solids, this.layout.reach, { x: wx, y: wy });
     const path = to ? findFootPath(this.raw, this.solids, { x: this.avatar.x, y: this.avatar.y }, to) : [];
     if (path.length === 0) return;
@@ -1005,6 +1025,7 @@ class WorldSceneV2 extends Phaser.Scene {
     if (!this.ready) return;
     this.simTime += dt * this.speed;
     this.stepAvatar(dt);
+    this.stepFishing(dt);
     this.stepBots(dt);
     this.stepTraffic(dt);
     this.drawPrompts();

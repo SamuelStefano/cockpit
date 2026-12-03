@@ -10,6 +10,7 @@ import { WorldMinimap } from './WorldMinimap';
 import { WorldSearch } from './WorldSearch';
 import { savePref } from '../../lib/persist';
 import { AgentModal } from './AgentModal';
+import { FishingHud } from './FishingHud';
 import type { WatchView } from './world/watch-state';
 import { initialTalk, talkReducer, type TalkState } from './world/talk-state';
 import { navigateTo } from '../../lib/route-nav';
@@ -240,6 +241,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
             <button type="button" className={`${chip} ${panel ? chipOn : chipOff}`} aria-pressed={panel} onClick={() => setPanel((v) => !v)}>Reunião</button>
             <button type="button" className={`${chip} ${chipOff}`} aria-pressed={false} onClick={() => dispatch({ t: 'toggle-recording' })}>Gravação</button>
           </div>
+          {v2 && <FishingHud chipClass={`${chip} ${chipOff}`} />}
           {panel && (
             <MeetingPanel
               bots={demo ? DEMO_TEAM : bots} running={!!meeting} picked={picked} onPick={setPicked} onClose={() => setPanel(false)}
