@@ -18,6 +18,10 @@ import {
   gaitAnim, groundProps, type BotAnim, type BotsMeta, type Face4, type PcState, type Seat, type TileAnim, type V2Depths, type V2Layout,
 } from './world-v2-layout';
 
+import type { TeamWallItem } from '../../../../shared/team-wall';
+import { wallBays, wallInView } from './world-wall';
+import { WallView } from './world-wall-view';
+
 const BASE = import.meta.env.BASE_URL;
 const V2 = `${BASE}world/v2/`;
 const FONT = 'KenneyMini';
@@ -130,6 +134,9 @@ class WorldSceneV2 extends Phaser.Scene {
   private lastCelebrate: string[] | null = null;
   private lastTick = 0;
   private flight: Phaser.Tweens.Tween | null = null;
+  private wall: WallView | null = null;
+  private wallItems: readonly TeamWallItem[] = [];
+  private wallSeen = false;
   private houseBoxes: { x: number; y: number; w: number; h: number; department: DepartmentId | null }[] | null = null;
   private speed = 1;
   private traffic: Traffic | null = null;
@@ -219,6 +226,7 @@ class WorldSceneV2 extends Phaser.Scene {
     this.depths = depthsFor(this.raw);
     this.buildTiles();
     this.buildPcs();
+    this.buildWall();
     this.buildDust();
     this.buildTraffic();
     this.buildAvatar();
@@ -375,6 +383,37 @@ class WorldSceneV2 extends Phaser.Scene {
         if (anim) this.animated.push({ tile, anim });
       });
     }
+  }
+
+  private buildWall(): void {
+    const bays = wallBays(this.raw);
+    if (bays.length === 0) return;
+    this.wall = new WallView(this, bays, this.depths.layers.furniture_high! + 0.5, FONT);
+    this.wall.setItems(this.wallItems);
+  }
+
+  setWall(items: readonly TeamWallItem[]): void {
+    this.wallItems = items;
+    this.wall?.setItems(items);
+  }
+
+  private stepWall(now: number): void {
+    if (!this.wall) return;
+    const v = this.cameras.main.worldView;
+    const seen = wallInView(this.wall.bays, { x: v.x, y: v.y, w: v.width, h: v.height });
+    if (seen !== this.wallSeen) {
+      this.wallSeen = seen;
+      this.opts.onWallVisible?.(seen);
+    }
+    if (seen) this.wall.tick(now);
+  }
+
+  // A bot standing behind the wall is hidden by it, so the monitor wins the click.
+  private monitorAt(wx: number, wy: number, bot: string | null): string | null {
+    const id = this.wall?.hit(wx, wy) ?? null;
+    if (!id) return null;
+    const front = bot ? this.bots.get(bot) : undefined;
+    return front && front.sprite.y > Math.max(...this.wall!.bays.map((b) => b.y + b.h)) + this.raw.tileheight ? null : id;
   }
 
   private buildTraffic(): void {
@@ -664,7 +703,8 @@ class WorldSceneV2 extends Phaser.Scene {
       if (!d || this.pinching || p.rightButtonReleased()) return;
       if (Math.hypot(p.x - d.x, p.y - d.y) > 8) return;
       p.updateWorldPoint(this.cameras.main);
-      const hit = this.botAt(p.worldX, p.worldY);
+      const bot = this.botAt(p.worldX, p.worldY);
+      const hit = this.monitorAt(p.worldX, p.worldY, bot) ?? bot;
       if (hit) { if (this.selecting) this.opts.onToggleBot(hit); else this.opts.onOpenBot(hit); return; }
       if (this.mode === 'god') {
         const dept = this.houseDepartmentAt(p.worldX, p.worldY);
@@ -903,6 +943,7 @@ class WorldSceneV2 extends Phaser.Scene {
     this.stepBots(dt);
     this.stepTraffic(dt);
     this.tickWorld(this.simTime);
+    this.stepWall(time);
     this.applyLabelScale();
     this.layoutPills();
     this.placeRings();
@@ -958,6 +999,7 @@ export function createWorldV2(opts: WorldOptions & { onError?: () => void }): Wo
     flyTo: (id) => scene.flyTo(id),
     scrollTo: (x, y) => scene.scrollTo(x, y),
     minimap: () => scene.minimap(),
+    setWall: (items) => scene.setWall(items),
     refresh: () => game.scale.refresh(),
     destroy: () => { scene.dispose(); game.destroy(true); },
   };

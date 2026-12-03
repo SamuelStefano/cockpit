@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import type { DepartmentId } from '../../../../shared/departments';
+import type { TeamWallItem } from '../../../../shared/team-wall';
 import type { MinimapSnapshot } from './world-minimap';
 import {
   AVATAR_SPAWN, FLOWER_BEDS, HOUSES, MAP_H, MAP_W, PLAZA, ROAD, STREET, TILE, TREES, WORLD,
@@ -78,6 +79,7 @@ export interface WorldOptions {
   onOpenHouse?: (department: DepartmentId) => void;
   onReady?: () => void;
   onSpeedChange?: (speed: number) => void;
+  onWallVisible?: (visible: boolean) => void;
 }
 
 export interface WorldHandle {
@@ -95,6 +97,7 @@ export interface WorldHandle {
   flyTo?: (id: string) => void;
   scrollTo?: (x: number, y: number) => void;
   minimap?: () => MinimapSnapshot;
+  setWall?: (items: readonly TeamWallItem[]) => void;
   refresh: () => void;
   destroy: () => void;
 }

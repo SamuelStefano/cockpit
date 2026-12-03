@@ -1,7 +1,7 @@
-export const AGENT_CUES = ['replied', 'spoke', 'typed'] as const;
-export type AgentCue = (typeof AGENT_CUES)[number];
+import { TEAM_WALL_EVENT_KINDS, type TeamWallEvent, type TeamWallEventKind } from '../../../../shared/team-wall';
 
-export interface SeqEvent { seq: number; kind: AgentCue }
+export type AgentCue = TeamWallEventKind;
+export type SeqEvent = Pick<TeamWallEvent, 'seq' | 'kind'>;
 export interface SeqDiff<T> { seen: number; fresh: T[] }
 
 // `seen` is null before the first answer, which only sets the baseline.
@@ -12,4 +12,4 @@ export function diffBySeq<T extends { seq: number }>(seen: number | null, events
 }
 
 // A burst in one poll plays each kind once instead of stacking.
-export const cuesToPlay = (fresh: readonly SeqEvent[]): AgentCue[] => AGENT_CUES.filter((k) => fresh.some((e) => e.kind === k));
+export const cuesToPlay = (fresh: readonly SeqEvent[]): AgentCue[] => TEAM_WALL_EVENT_KINDS.filter((k) => fresh.some((e) => e.kind === k));

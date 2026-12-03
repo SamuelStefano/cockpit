@@ -2,6 +2,7 @@ import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { TeamBot } from '../../../shared/protocol';
 import type { TeamState } from '../../../shared/team-state';
 import type { TeamMessage } from '../../../shared/team-messages';
+import type { TeamWall } from '../../../shared/team-wall';
 import { isRunning, MEETING_LIMITS, type MeetingInput, type TeamMeeting } from '../../../shared/team-meeting';
 import { MeetingPanel } from './MeetingPanel';
 import { NpcDialog } from './NpcDialog';
@@ -14,9 +15,11 @@ import { initialTalk, talkReducer, type TalkState } from './world/talk-state';
 import { navigateTo } from '../../lib/route-nav';
 import { agentPath } from '../../useRoute';
 import { demoMeeting, initialWorldUi, isDemo, parseInitialMode, worldUiReducer, type CameraMode } from './world/camera-mode';
-import { DEMO_BOTS, DEMO_ROLES, DEMO_COUNTS, DEMO_MEETING, DEMO_PROJECTS, demoMergedCounts, demoTeamState } from './world/demo-data';
+import { DEMO_BOTS, DEMO_ROLES, DEMO_COUNTS, DEMO_MEETING, DEMO_PROJECTS, demoMergedCounts, demoTeamState, demoWall } from './world/demo-data';
 import { deriveWorld } from './world/world-state';
 import { useCelebrate } from './world/useCelebrate';
+import { useWallFeed } from './world/useWallFeed';
+import { useWallCues } from './world/useWallCues';
 import { useWorldMute } from './world/useWorldMute';
 import type { MergedCounts } from './world/world-celebrate';
 import { WORLD_ERROR } from './world/world-map';
@@ -45,6 +48,8 @@ interface TeamWorldProps {
   onNewChat?: () => void;
   onWatchOpen?: (botId: string) => void;
   onWatchClose?: () => void;
+  teamWall?: TeamWall | null;
+  onTeamWallGet?: () => void;
 }
 
 const DEMO_TEAM: TeamBot[] = DEMO_BOTS.map((b) => ({ id: b.id, name: b.name, label: DEMO_ROLES[b.id] ?? '', instructions: '', mascot: { shape: 'blob', color: '#3fd17f' }, profile: 'full', createdAt: 0, updatedAt: 0 }));
@@ -63,7 +68,7 @@ const chipOn = 'border-emerald-400/40 bg-emerald-500/20 text-emerald-200';
 
 // 2D team world: bots as NPCs on a plaza, projects as houses on a street. The
 // canvas only ever receives names, states and counts (see world-state.ts).
-export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeetingsGet, onMeetingStart, mergedCounts, teamMessages, paused = false, onPauseSet, talk, onTalkOpen, onTalkSend, onTalkClose, watch, onWatchOpen, onWatchClose, onNewChat }: TeamWorldProps) {
+export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeetingsGet, onMeetingStart, mergedCounts, teamMessages, paused = false, onPauseSet, talk, onTalkOpen, onTalkSend, onTalkClose, watch, onWatchOpen, onWatchClose, onNewChat, teamWall, onTeamWallGet }: TeamWorldProps) {
   const demo = useMemo(() => isDemo(location.search), []);
   const v2 = useMemo(() => isWorldV2(location.search, storedV2()), []);
   const mapError = v2 ? null : WORLD_ERROR;
@@ -115,6 +120,10 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
     () => (demo ? deriveWorld(demoTeamState(Date.now(), tick), { counts: DEMO_COUNTS, projects: DEMO_PROJECTS, meeting, celebrate }) : deriveWorld(state, { meeting, celebrate, now: clock, talks: teamMessages })),
     [demo, state, tick, meeting, celebrate, clock, teamMessages],
   );
+  const [wallVisible, setWallVisible] = useState(false);
+  const wallLive = useWallFeed(wallVisible && connected && !demo, onTeamWallGet);
+  useWallCues(wallLive, teamWall);
+  const wallItems = useMemo(() => (demo ? demoWall(tick) : teamWall?.items ?? []), [demo, tick, teamWall]);
   const onTalkOpenRef = useRef(onTalkOpen);
   onTalkOpenRef.current = onTalkOpen;
   const viewRef = useRef(view);
@@ -146,6 +155,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
         onOpenHouse: (department) => { if (demo) return; savePref('canvas.mode', 'kanban'); navigateTo(`/canvas?dept=${department}`); },
         onToggleBot: (id) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= MEETING_LIMITS.maxParticipants ? p : [...p, id])),
         onSpeedChange: setSpeed,
+        onWallVisible: setWallVisible,
         onReady: () => { setReady(true); h.update(viewRef.current); },
         onError: () => { if (!dead) setFailed(true); },
       } as Parameters<typeof create>[0]);
@@ -153,10 +163,11 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
       ro = new ResizeObserver(() => h.refresh());
       ro.observe(el);
     }).catch(() => { if (!dead) setFailed(true); });
-    return () => { dead = true; ro?.disconnect(); world.current?.destroy(); world.current = null; };
+    return () => { dead = true; setWallVisible(false); ro?.disconnect(); world.current?.destroy(); world.current = null; };
   }, [demo, v2, mapError]);
 
   useEffect(() => { world.current?.update(view); }, [view]);
+  useEffect(() => { world.current?.setWall?.(wallItems); }, [wallItems, ready]);
   useEffect(() => { world.current?.follow(followId); }, [followId, ready]);
   const closeTalk = useMemo(() => () => { setTalkId(null); setFollowId(null); dispatchDemo({ t: 'close' }); onTalkClose?.(); }, [onTalkClose]);
   useEffect(() => {
