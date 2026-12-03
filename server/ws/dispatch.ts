@@ -38,6 +38,7 @@ import { appendVillageLog } from '../village/store';
 import { refuseReady, sendVillage, sendVillagePlan, setVillageConfig } from './village-frames';
 import { sendTeamState } from './team-state-frames';
 import { sendTeamWall } from './team-wall-frames';
+import { sendVillagePanel } from './village-panel-frames';
 import { sendTalk, sendTalkMessage } from './team-talk';
 import { sendWatch, stopWatch } from './team-watch';
 import { clearBotQuestion, sendTeamPending } from './team-pending-frames';
@@ -1088,6 +1089,10 @@ export async function handle(ws: WebSocket, msg: ClientMsg, role?: Role, ctx: Ha
       await sendTeamWall(ws);
       return;
     }
+    case 'village-panel-get': {
+      await sendVillagePanel(ws);
+      return;
+    }
     case 'team-state-get': {
       await sendTeamState(ws, msg, role);
       return;
@@ -1142,7 +1147,7 @@ export async function handle(ws: WebSocket, msg: ClientMsg, role?: Role, ctx: Ha
       return;
     }
     case 'team-pause-set': {
-      await setTeamPause(ws, msg.paused);
+      await setTeamPause(ws, msg.paused, role);
       return;
     }
     case 'village-get': {
