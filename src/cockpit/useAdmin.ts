@@ -18,6 +18,7 @@ export interface Admin {
   onCliInstall: (name: string) => void;
   onCliUpdate: () => void;
   onDeckRestart: (mode: 'idle' | 'now') => void;
+  onDeckOff: (force: boolean) => void;
   onMsg: (msg: ServerMsg) => boolean;
 }
 
@@ -85,6 +86,7 @@ export function useAdmin(send: (m: ClientMsg) => boolean): Admin {
     onCliInstall: useCallback((name: string) => { send({ t: 'admin-cli-install', name }); }, [send]),
     onCliUpdate: useCallback(() => { send({ t: 'admin-cli-update' }); }, [send]),
     onDeckRestart: useCallback((mode: 'idle' | 'now') => { send({ t: 'admin-deck-restart', mode }); }, [send]),
+    onDeckOff: useCallback((force: boolean) => { send({ t: 'admin-deck-off', force }); }, [send]),
     onMsg,
   };
 }

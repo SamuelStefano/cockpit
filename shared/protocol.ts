@@ -582,7 +582,9 @@ export interface PluginInfo { name: string; marketplace: string; version: string
 export interface ClaudeCliInfo { version: string; path: string }
 // bootCommit = código em execução; headCommit = código no disco. Diferentes = o
 // processo está atrás da main e só um restart traz o fix pro ar.
-export interface DeckInfo { bootCommit: string; headCommit: string; inFlight: number; restartArmed: boolean }
+export interface DeckPowerInfo { platform: 'windows' | 'wsl'; onCommand: string }
+// power is set only on boxes that can be switched off from the app (Windows and WSL).
+export interface DeckInfo { bootCommit: string; headCommit: string; inFlight: number; restartArmed: boolean; power?: DeckPowerInfo }
 
 export interface AdminHealth {
   claudeAuth: boolean;         // ~/.claude/.credentials.json existe?
@@ -902,6 +904,7 @@ export type ClientMsg =
   | { t: 'heavy-run'; repo: string; branch: string; dir?: string; command: string; requestedBy?: string }
   | { t: 'heavy-cancel'; id: string }
   | { t: 'heavy-get' }
+  | { t: 'heavy-switch'; paused: boolean }
   | { t: 'team-state-get'; followUpHours?: number }
   | { t: 'team-talk-get'; botId: string; recording?: boolean }
   | { t: 'team-watch-get'; botId: string }
@@ -957,6 +960,7 @@ export type ClientMsg =
   // deploy do repo. Só loopback: fora dele o admin não reinicia a box de um fellow.
   | { t: 'admin-cli-update' }
   | { t: 'admin-deck-restart'; mode: 'idle' | 'now' }
+  | { t: 'admin-deck-off'; force?: boolean }
   // External ACP agents (shared/agents.ts). Admin-only by authorize's default-deny;
   // a custom command is a subprocess the box will spawn: root-only (relay) on the
   // owner's own box (engine), validated in server/agents/custom-agent.ts.

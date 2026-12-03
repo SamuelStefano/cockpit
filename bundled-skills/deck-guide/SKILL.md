@@ -23,7 +23,7 @@ the agent that runs on the user's machine and dials OUT to the relay (no open po
 
 | The person asks about | Read |
 |---|---|
-| connecting a machine, pairing a phone/laptop, passkeys | `references/machines-and-devices.md` |
+| connecting a machine, pairing a phone/laptop, passkeys, turning a Windows/WSL machine off and on | `references/machines-and-devices.md` |
 | chats, agents, skills, contexts, model/effort | `references/sessions-and-models.md` |
 | scheduled prompts, private secrets/scripts | `references/crons-and-drops.md` |
 | the personal Kanban in the header, `deckctl task`, ref and tag | `references/kanban.md` |

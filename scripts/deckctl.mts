@@ -24,7 +24,9 @@ import {
 } from '../shared/planner';
 import { MEETING_LIMITS, type TeamMeeting } from '../shared/team-meeting';
 import { DEPARTMENTS, isDepartmentId, type DepartmentId } from '../shared/departments';
-import { isActive, jobExitCode, type ExecutorState, type HeavyJob } from '../shared/heavy-job';
+import { MACHINE_OFF_LABEL, PAUSED_LABEL, isActive, jobExitCode, type ExecutorState, type HeavyJob } from '../shared/heavy-job';
+import { runPowerScript, type PowerAction } from '../server/deck-power';
+import { inFlight } from '../server/deck-ops';
 import { buildTaskPrompt, buildContinuePrompt } from '../shared/canvas-prompt';
 import { ctxWindow } from '../src/routes/canvas/term-stats-view';
 import { mergeBoard } from '../src/routes/canvas/canvas-board';
@@ -1897,8 +1899,21 @@ export function formatHeavyJob(j: HeavyJob, nameOf: (id: string) => string): str
 }
 
 export function heavyWaitNote(executor: ExecutorState, job: HeavyJob): string | null {
-  if (job.status !== 'queued' || !executor.configured || executor.online !== false) return null;
+  if (job.status !== 'queued' || !executor.configured) return null;
+  if (executor.paused === 'owner') return `job ${shortId(job.id)} stays queued: ${PAUSED_LABEL}; this is not a failure`;
+  if (executor.paused === 'machine') return `job ${shortId(job.id)} stays queued: ${MACHINE_OFF_LABEL}, it resumes by itself when the PC answers; this is not a failure`;
+  if (executor.online !== false) return null;
   return `job ${shortId(job.id)} is waiting for the executor (${executor.label}) to come online; this is not a failure`;
+}
+
+export function heavySwitchStatus(executor: ExecutorState, jobs: HeavyJob[]): string {
+  const queued = jobs.filter((j) => j.status === 'queued').length;
+  const running = jobs.some((j) => j.status === 'running') ? ', 1 running' : '';
+  const state = !executor.configured ? 'executor not configured'
+    : executor.paused === 'owner' ? PAUSED_LABEL
+    : executor.paused === 'machine' ? `${MACHINE_OFF_LABEL} (resumes by itself)`
+    : 'PC disponível para trabalho pesado';
+  return `${state} · ${queued} queued${running}`;
 }
 
 // "--json" typed after the separator belongs to the command.
@@ -1917,12 +1932,12 @@ async function fetchHeavy(client: Client): Promise<Extract<ServerMsg, { t: 'heav
 
 async function waitHeavy(client: Client, id: string, nameOf: (id: string) => string, first: Extract<ServerMsg, { t: 'heavy' }>): Promise<number> {
   let msg = first;
-  let noted = false;
+  let noted: string | null = null;
   for (;;) {
     const job = msg.jobs.find((j) => j.id === id);
     if (!job) fail(`job ${id} vanished from the queue`);
     const note = heavyWaitNote(msg.executor, job);
-    if (note && !noted) { console.log(note); noted = true; }
+    if (note && note !== noted) { console.log(note); noted = note; }
     if (!isActive(job)) {
       console.log(formatHeavyJob(job, nameOf).join('\n'));
       return jobExitCode(job);
@@ -1935,7 +1950,7 @@ async function waitHeavy(client: Client, id: string, nameOf: (id: string) => str
 
 async function cmdHeavy(args: string[], json: boolean): Promise<void> {
   const [sub, ...rest] = args;
-  if (sub !== 'run' && sub !== 'list' && sub !== 'show' && sub !== 'cancel') fail(`unknown heavy subcommand "${sub ?? ''}" — run|list|show|cancel`);
+  if (!['run', 'list', 'show', 'cancel', 'pause', 'resume', 'status'].includes(sub ?? '')) fail(`unknown heavy subcommand "${sub ?? ''}" — run|list|show|cancel|pause|resume|status`);
   if ((sub === 'show' || sub === 'cancel') && !rest[0]) fail(`usage: deckctl heavy ${sub} <id>`);
   const client = await connect();
   try {
@@ -1958,6 +1973,18 @@ async function cmdHeavy(args: string[], json: boolean): Promise<void> {
       process.exit(code);
     }
     const snap = await fetchHeavy(client);
+    if (sub === 'status') {
+      console.log(json ? JSON.stringify(snap.executor, null, 2) : heavySwitchStatus(snap.executor, snap.jobs));
+      return;
+    }
+    if (sub === 'pause' || sub === 'resume') {
+      const paused = sub === 'pause';
+      if (!snap.executor.configured) fail('executor not configured on this Deck');
+      client.send({ t: 'heavy-switch', paused });
+      const ack = await mutationAck(client, (m): m is Extract<ServerMsg, { t: 'heavy' }> => m.t === 'heavy' && (m.executor.paused === 'owner') === paused, `heavy-${sub}`);
+      console.log(heavySwitchStatus(ack.executor, ack.jobs));
+      return;
+    }
     if (sub === 'list') {
       console.log(json ? JSON.stringify(snap.jobs, null, 2) : formatHeavyList(snap.jobs, nameOf).join('\n'));
       return;
@@ -1975,6 +2002,22 @@ async function cmdHeavy(args: string[], json: boolean): Promise<void> {
 }
 
 // --- main --------------------------------------------------------------
+
+export function parseMachineAction(sub: string | undefined): PowerAction {
+  if (sub === 'off' || sub === 'on' || sub === 'status') return sub;
+  throw new Error('use: deckctl machine off|on|status');
+}
+
+// Local on purpose, no WebSocket: `on` has to work while the Deck is down.
+async function cmdMachine(positional: string[], flags: Record<string, unknown>): Promise<void> {
+  const action = parseMachineAction(positional[0]);
+  const dryRun = flags['dry-run'] === true;
+  if (action === 'off' && !dryRun && flags.force !== true) {
+    const flying = await inFlight();
+    if (flying > 0) fail(`${flying} turn(s) in flight: use --force to turn off anyway`);
+  }
+  process.exitCode = runPowerScript(action, dryRun);
+}
 
 const HELP = `deckctl — orchestrate the Deck canvas from a terminal
 
@@ -2012,7 +2055,9 @@ Usage: deckctl <command> [args] [--json]
   meeting start --q "<question>" --with a,b,c [--moderator x]   blind two-round meeting between bots, ends in minutes (ata)
   meeting list | meeting show <id>          meetings, newest first / one meeting (round 1 stays sealed until it closes)
   heavy run <repo> <branch> [--dir d] [--as BOT] [--wait] -- <command...>   queue heavy work (tests, build, e2e, render) on the executor; --wait blocks and exits with the job's code
+  heavy pause | resume | status             owner switch of the executor PC; paused keeps jobs queued, a running one finishes
   heavy list | heavy show <id> | heavy cancel <id>   executor jobs, newest first / status + log tail / cancel a queued or running job
+  machine off|on|status [--dry-run] [--force]   switch the Deck of THIS machine off (stays off across reboots) or on; off refuses with turns in flight without --force
   status                                    one-screen overview + alerts (pending questions, hot-context sessions)
   triage [--apply] [--limit N]              score every session KEEP/PURGE/REVIEW (dry-run by default; --apply acts)
 
@@ -2100,6 +2145,7 @@ async function main(): Promise<void> {
     case 'meeting': return cmdMeeting(positional, flags, json);
     case 'village': return cmdVillage(positional, flags, json);
     case 'heavy': return cmdHeavy(rest, json);
+    case 'machine': return cmdMachine(positional, flags);
     case 'status': return cmdStatus();
     case 'triage': return cmdTriage(flags, json);
     default:

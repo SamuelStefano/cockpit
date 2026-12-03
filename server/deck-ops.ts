@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { claudeBin, cliPath, resolveCli } from './engine/cli-path';
 import { IS_WINDOWS } from './platform';
+import { powerInfo } from './deck-power';
 import { cliUpdater, compareVersions, parseCliVersion } from './engine/cli-update';
 import type { ClaudeCliInfo, DeckInfo } from '../shared/protocol';
 
@@ -39,7 +40,7 @@ function gitHead(): Promise<string> {
 
 // Mesmos sinais que deploy-when-idle.sh usa pra decidir se pode reiniciar: qualquer
 // `claude -p` vivo na box (não só os runs deste processo) e o flock do script.
-async function inFlight(): Promise<number> {
+export async function inFlight(): Promise<number> {
   return run('pgrep', ['-fc', 'claude -p'], { timeout: 5_000 })
     .then((r) => Number.parseInt(r.stdout, 10) || 0).catch(() => 0);
 }
@@ -50,7 +51,7 @@ async function restartArmed(): Promise<boolean> {
 export async function deckInfo(): Promise<DeckInfo> {
   bootCommit ??= gitHead();
   const [boot, head, flying, armed] = await Promise.all([bootCommit, gitHead(), inFlight(), restartArmed()]);
-  return { bootCommit: boot, headCommit: head, inFlight: flying, restartArmed: armed };
+  return { bootCommit: boot, headCommit: head, inFlight: flying, restartArmed: armed, power: powerInfo() };
 }
 
 // Same path as the agent's auto-update: npm latest into the managed prefix (or the

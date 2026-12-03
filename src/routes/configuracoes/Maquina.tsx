@@ -4,6 +4,7 @@ import { VpsMeters } from '../../components/chrome/sidebar/VpsMeters';
 import { TopBarAction } from '../../components/chrome/sidebar/TopBarSlot';
 import { AdminHostOps } from '../AdminHostOps';
 import { AdminDeckUpdate } from '../AdminDeckUpdate';
+import { AdminDeckOff } from '../AdminDeckOff';
 import { AdminInventory } from '../AdminInventory';
 import { Collapsible } from '../Collapsible';
 import { ClaudeAccountCard } from './ClaudeAccountCard';
@@ -24,6 +25,7 @@ interface MaquinaProps {
   onCliInstall: (name: string) => void;
   onCliUpdate: () => void;
   onDeckRestart: (mode: 'idle' | 'now') => void;
+  onDeckOff: (force: boolean) => void;
   claudeAccount: ClaudeAccount | null;
   claudeLogin: ClaudeLoginView;
   onClaudeAccountGet: () => void;
@@ -64,6 +66,7 @@ export function Maquina(p: MaquinaProps) {
             onLoginStart={p.onClaudeLoginStart} onLoginCode={p.onClaudeLoginCode} onLoginCancel={p.onClaudeLoginCancel}
           />
           <AdminDeckUpdate health={p.health} adminOp={p.adminOp} onCliUpdate={p.onCliUpdate} onDeckRestart={p.onDeckRestart} />
+          <AdminDeckOff deck={p.health?.deck} onDeckOff={p.onDeckOff} />
           <AdminHostOps health={p.health} adminOp={p.adminOp} onEnvSet={p.onEnvSet} onEnvUnset={p.onEnvUnset} onMcpAdd={p.onMcpAdd} onMcpRemove={p.onMcpRemove} onCliInstall={p.onCliInstall} />
         </>
       )}

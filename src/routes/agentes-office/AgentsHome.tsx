@@ -39,19 +39,21 @@ interface AgentsHomeProps {
   onHeavyGet?: () => void;
   onHeavyRun?: (input: JobInput) => void;
   onHeavyCancel?: (id: string) => void;
+  isOwner?: boolean;
+  onHeavySwitch?: (paused: boolean) => void;
 }
 
 const noop = () => {};
 const NO_EXECUTOR: ExecutorState = { configured: false, label: '', online: null };
 
-export function AgentsHome({ tab, onTab, views, bots, skills, connected, canEdit, onSkillList, onSave, onDelete, onOpen, onProfile, onNew, meetings = [], onMeetingsGet, onMeetingStart, executor, heavyJobs = [], onHeavyGet, onHeavyRun, onHeavyCancel }: AgentsHomeProps) {
+export function AgentsHome({ tab, onTab, views, bots, skills, connected, canEdit, onSkillList, onSave, onDelete, onOpen, onProfile, onNew, meetings = [], onMeetingsGet, onMeetingStart, executor, heavyJobs = [], onHeavyGet, onHeavyRun, onHeavyCancel, isOwner = false, onHeavySwitch }: AgentsHomeProps) {
   const [view, setView] = useState<EscritorioView>('cards');
   useEffect(() => { if (connected && tab === 'loja') onSkillList?.(); }, [connected, tab, onSkillList]);
   useEffect(() => { if (connected && canEdit) onHeavyGet?.(); }, [connected, canEdit, onHeavyGet]);
   return (
     <div className="flex flex-col gap-4">
       {tab === 'executor'
-        ? <ExecutorTab executor={executor ?? NO_EXECUTOR} jobs={heavyJobs} bots={bots} canEdit={canEdit} onRun={onHeavyRun ?? noop} onCancel={onHeavyCancel ?? noop} />
+        ? <ExecutorTab executor={executor ?? NO_EXECUTOR} jobs={heavyJobs} bots={bots} canEdit={canEdit} onRun={onHeavyRun ?? noop} onCancel={onHeavyCancel ?? noop} canSwitch={isOwner} onSwitch={onHeavySwitch ?? noop} />
         : tab === 'reunioes'
         ? <MeetingsTab meetings={meetings} bots={bots} connected={connected} canEdit={canEdit} onGet={onMeetingsGet ?? noop} onStart={onMeetingStart ?? noop} />
         : tab === 'loja'

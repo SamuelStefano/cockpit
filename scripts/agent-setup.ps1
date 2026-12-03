@@ -106,6 +106,8 @@ $known = @(& git config --global --get-all safe.directory 2>$null)
 if ($known -notcontains $SafeDir) { & git config --global --add safe.directory $SafeDir }
 
 Stop-Agent
+# An explicit reinstall turns a machine switched off by deck-power.ps1 back on.
+Remove-Item (Join-Path $AgentDir 'off'), (Join-Path $env:USERPROFILE '.deck-off') -Force -ErrorAction SilentlyContinue
 Set-Location $SrcDir
 Say 'instalando (pode levar alguns minutos)...'
 if (-not (Quiet npm.cmd ci --no-audit --no-fund)) { Fail 'a instalacao das dependencias falhou.' }
@@ -140,7 +142,7 @@ if (-not `$mutex.WaitOne(0)) { exit 0 }
 `$env:NPM_CONFIG_PREFIX = '$QNpm'
 Set-Location '$QSrc'
 `$log = '$QAgent\agent.log'; `$stale = '$QAgent\deps-stale'; `$marker = '$QAgent\self-update.json'; `$bad = '$QAgent\self-update-bad.json'
-while (`$true) {
+while (-not (Test-Path '$QAgent\off')) {
   `$env:Path = '$QNpm;' + [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
   # A self-update changed the dependencies. tsx lives in node_modules, so a failed
   # install would stop the agent from booting at all: roll back here, not in it.

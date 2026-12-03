@@ -1,4 +1,4 @@
-import { HEAVY_LIMITS, HUMAN, isActive, type ExecutorState, type HeavyJob, type HeavyStatus, type JobInput } from '../../../../shared/heavy-job';
+import { HEAVY_LIMITS, HUMAN, MACHINE_OFF_LABEL, PAUSED_LABEL, isActive, type ExecutorPause, type ExecutorState, type HeavyJob, type HeavyStatus, type JobInput } from '../../../../shared/heavy-job';
 
 export const EXECUTOR_ACCENT = '#38bdf8';
 
@@ -50,6 +50,7 @@ export function queuedCount(jobs: HeavyJob[]): number {
 
 export function stateLabel(state: ExecutorState): string {
   if (!state.configured) return 'não configurado';
+  if (state.paused) return pauseLabel(state.paused);
   return state.online === null ? 'sem verificação' : state.online ? 'online' : 'offline';
 }
 
@@ -57,8 +58,17 @@ export function stateLabel(state: ExecutorState): string {
 export function executorChip(state: ExecutorState | undefined, jobs: HeavyJob[] = []): string | null {
   if (!state?.configured) return null;
   const n = queuedCount(jobs);
+  if (state.paused) return n > 0 ? `${pauseLabel(state.paused)} · ${n} na fila` : pauseLabel(state.paused);
   const base = state.online === null ? state.label : `${state.label} ${state.online ? 'online' : 'offline'}`;
   return n > 0 ? `${base} · ${n} na fila` : base;
+}
+
+export const pauseLabel = (by: ExecutorPause): string => (by === 'owner' ? PAUSED_LABEL : MACHINE_OFF_LABEL);
+
+export function switchHint(state: ExecutorState): string {
+  if (state.paused === 'owner') return `${PAUSED_LABEL}. Os jobs ficam na fila até você ligar de novo.`;
+  if (state.paused === 'machine') return `${MACHINE_OFF_LABEL}: os jobs esperam e a fila volta sozinha quando ele responder. Desligue aqui para manter pausado.`;
+  return 'Desligue para nenhum job novo chegar no PC. O que já está rodando termina.';
 }
 
 export function formBlock(canEdit: boolean, configured: boolean): string | null {
