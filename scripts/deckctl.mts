@@ -24,7 +24,7 @@ import {
 } from '../shared/planner';
 import { MEETING_LIMITS, type TeamMeeting } from '../shared/team-meeting';
 import { DEPARTMENTS, isDepartmentId, type DepartmentId } from '../shared/departments';
-import { PAUSED_LABEL, isActive, jobExitCode, type ExecutorState, type HeavyJob } from '../shared/heavy-job';
+import { MACHINE_OFF_LABEL, PAUSED_LABEL, isActive, jobExitCode, type ExecutorState, type HeavyJob } from '../shared/heavy-job';
 import { runPowerScript, type PowerAction } from '../server/deck-power';
 import { inFlight } from '../server/deck-ops';
 import { buildTaskPrompt, buildContinuePrompt } from '../shared/canvas-prompt';
@@ -1900,7 +1900,8 @@ export function formatHeavyJob(j: HeavyJob, nameOf: (id: string) => string): str
 
 export function heavyWaitNote(executor: ExecutorState, job: HeavyJob): string | null {
   if (job.status !== 'queued' || !executor.configured) return null;
-  if (executor.paused) return `job ${shortId(job.id)} stays queued: ${PAUSED_LABEL}; this is not a failure`;
+  if (executor.paused === 'owner') return `job ${shortId(job.id)} stays queued: ${PAUSED_LABEL}; this is not a failure`;
+  if (executor.paused === 'machine') return `job ${shortId(job.id)} stays queued: ${MACHINE_OFF_LABEL}, it resumes by itself when the PC answers; this is not a failure`;
   if (executor.online !== false) return null;
   return `job ${shortId(job.id)} is waiting for the executor (${executor.label}) to come online; this is not a failure`;
 }
@@ -1908,8 +1909,9 @@ export function heavyWaitNote(executor: ExecutorState, job: HeavyJob): string | 
 export function heavySwitchStatus(executor: ExecutorState, jobs: HeavyJob[]): string {
   const queued = jobs.filter((j) => j.status === 'queued').length;
   const running = jobs.some((j) => j.status === 'running') ? ', 1 running' : '';
-  const state = !executor.configured ? 'executor not configured' : executor.paused
-    ? `${PAUSED_LABEL}${executor.paused === 'machine' ? ' (turned off on the PC)' : ''}`
+  const state = !executor.configured ? 'executor not configured'
+    : executor.paused === 'owner' ? PAUSED_LABEL
+    : executor.paused === 'machine' ? `${MACHINE_OFF_LABEL} (resumes by itself)`
     : 'PC disponível para trabalho pesado';
   return `${state} · ${queued} queued${running}`;
 }
@@ -1930,12 +1932,12 @@ async function fetchHeavy(client: Client): Promise<Extract<ServerMsg, { t: 'heav
 
 async function waitHeavy(client: Client, id: string, nameOf: (id: string) => string, first: Extract<ServerMsg, { t: 'heavy' }>): Promise<number> {
   let msg = first;
-  let noted = false;
+  let noted: string | null = null;
   for (;;) {
     const job = msg.jobs.find((j) => j.id === id);
     if (!job) fail(`job ${id} vanished from the queue`);
     const note = heavyWaitNote(msg.executor, job);
-    if (note && !noted) { console.log(note); noted = true; }
+    if (note && note !== noted) { console.log(note); noted = note; }
     if (!isActive(job)) {
       console.log(formatHeavyJob(job, nameOf).join('\n'));
       return jobExitCode(job);
@@ -1979,7 +1981,7 @@ async function cmdHeavy(args: string[], json: boolean): Promise<void> {
       const paused = sub === 'pause';
       if (!snap.executor.configured) fail('executor not configured on this Deck');
       client.send({ t: 'heavy-switch', paused });
-      const ack = await mutationAck(client, (m): m is Extract<ServerMsg, { t: 'heavy' }> => m.t === 'heavy' && !!m.executor.paused === paused, `heavy-${sub}`);
+      const ack = await mutationAck(client, (m): m is Extract<ServerMsg, { t: 'heavy' }> => m.t === 'heavy' && (m.executor.paused === 'owner') === paused, `heavy-${sub}`);
       console.log(heavySwitchStatus(ack.executor, ack.jobs));
       return;
     }

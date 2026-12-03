@@ -13,6 +13,7 @@ import type { ExecutorConfig, ProbeResult, RunHandle, RunHandlers } from './heav
 
 export const RETRY_MS = 60_000;
 export const FLUSH_MS = 1_000;
+const TIMER_SLACK_MS = 1_000;
 const MAX_ACTIVE = 20;
 
 export function heavyJobsFile(): string {
@@ -99,6 +100,11 @@ function storePause(by: ExecutorPause | null): Promise<void> {
   });
 }
 
+// An owner pause written while the probe was in flight stays.
+function clearMachinePause(): Promise<void> {
+  return serialize(async () => { if (readHeavyPause() === 'machine') writeHeavyPause(null); });
+}
+
 export interface HeavyDeps {
   config: () => ExecutorConfig | null;
   probe: (argv: string[]) => Promise<ProbeResult>;
@@ -156,6 +162,15 @@ async function probeNow(cfg: ExecutorConfig, deps: HeavyDeps): Promise<ProbeResu
   return result;
 }
 
+// A PC that turned itself off comes back by itself: only the probe runs, at most
+// once per RETRY_MS, and nothing else until it answers.
+async function probeMachineBack(cfg: ExecutorConfig, deps: HeavyDeps): Promise<boolean> {
+  if (view.checkedAt !== undefined && deps.now() - view.checkedAt < RETRY_MS - TIMER_SLACK_MS) return false;
+  if ((await probeNow(cfg, deps)) !== true) return false;
+  await clearMachinePause();
+  return true;
+}
+
 function runJob(job: HeavyJob, cfg: ExecutorConfig, deps: HeavyDeps): Promise<void> {
   return new Promise((resolve) => {
     const cur: Current = { id: job.id, handle: null };
@@ -211,16 +226,17 @@ function runJob(job: HeavyJob, cfg: ExecutorConfig, deps: HeavyDeps): Promise<vo
 async function pumpOnce(deps: HeavyDeps): Promise<void> {
   for (;;) {
     const jobs = await getJobs();
-    if (!jobs.some((j) => j.status === 'queued')) {
+    const pause = readHeavyPause();
+    if (pause !== 'machine' && !jobs.some((j) => j.status === 'queued')) {
       cancelRetry?.();
       cancelRetry = null;
       if (view.stalledSince !== undefined) { delete view.stalledSince; await publish(deps); }
       return;
     }
     if (jobs.some((j) => j.status === 'running')) return;
-    // Paused: nothing reaches the PC. The timer only re-reads the switch, which the
-    // other Deck process may have flipped.
-    if (readHeavyPause()) {
+    // The owner's pause: nothing reaches the PC. The timer only re-reads the switch,
+    // which the other Deck process may have flipped.
+    if (pause === 'owner') {
       delete view.stalledSince;
       await publish(deps);
       schedulePump(deps);
@@ -228,6 +244,14 @@ async function pumpOnce(deps: HeavyDeps): Promise<void> {
     }
     const cfg = deps.config();
     if (!cfg) { view.online = null; await publish(deps); schedulePump(deps); return; }
+    if (pause === 'machine') {
+      delete view.stalledSince;
+      const back = await probeMachineBack(cfg, deps);
+      await publish(deps);
+      if (back) continue;
+      schedulePump(deps);
+      return;
+    }
     const probed = await probeNow(cfg, deps);
     if (probed === 'off') { await storePause('machine'); continue; }
     const online = probed;
@@ -303,8 +327,14 @@ export async function recoverHeavyJobs(deps: HeavyDeps): Promise<void> {
 // A cheap probe when someone looks at the page and nothing else has checked for a minute.
 export async function refreshExecutorState(deps: HeavyDeps): Promise<void> {
   const cfg = deps.config();
-  if (!cfg || pumping || current || readHeavyPause()) return;
+  const pause = readHeavyPause();
+  if (!cfg || pumping || current || pause === 'owner') return;
   if (view.checkedAt === undefined || deps.now() - view.checkedAt >= RETRY_MS) {
+    if (pause === 'machine') {
+      // Not awaited: the pump may run a job for many minutes.
+      if (await probeMachineBack(cfg, deps)) void pump(deps);
+      return;
+    }
     await probeNow(cfg, deps);
     if (view.online) delete view.stalledSince;
   }

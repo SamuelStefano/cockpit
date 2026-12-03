@@ -33,6 +33,7 @@ export const HEAVY_LIMITS = { repo: 100, branch: 200, dir: 200, command: 2000, t
 export const HUMAN = 'human';
 export const EXECUTOR_OFF_EXIT = 75;
 export const PAUSED_LABEL = 'PC pausado pelo dono';
+export const MACHINE_OFF_LABEL = 'PC desligado';
 
 const REPO_RE = /^[A-Za-z0-9._-]+(\/[A-Za-z0-9._-]+)?$/;
 const PATH_RE = /^[A-Za-z0-9._/-]+$/;

@@ -186,10 +186,6 @@ describe('exit 75 from a job', () => {
     expect((await getJobs())[0].startedAt).toBeUndefined();
     expect(readHeavyPause()).toBe('machine');
     expect(runs).toHaveLength(1);
-    const seen = probes;
-    fire(RETRY_MS);
-    await vi.waitFor(() => expect(liveTimer(RETRY_MS)).toBeDefined());
-    expect(probes).toBe(seen);
   });
   it('a probe answering "off" pauses before any run', async () => {
     online = 'off';
@@ -200,11 +196,74 @@ describe('exit 75 from a job', () => {
   });
 });
 
+describe('machine pause', () => {
+  async function turnedOff() {
+    online = 'off';
+    await (await start()).done;
+    expect(readHeavyPause()).toBe('machine');
+  }
+  async function retry() {
+    const seen = probes;
+    clock += RETRY_MS;
+    fire(RETRY_MS);
+    await vi.waitFor(() => expect(probes).toBeGreaterThan(seen));
+    await vi.waitFor(() => expect(liveTimer(RETRY_MS) ?? runs[0]).toBeDefined());
+  }
+  it.each([['off' as const], [false]])('stays paused without running while the probe answers %s', async (answer) => {
+    await turnedOff();
+    online = answer;
+    await retry();
+    await retry();
+    expect([readHeavyPause(), runs.length]).toEqual(['machine', 0]);
+    expect(await statuses()).toEqual(['queued']);
+  });
+  it('clears itself when the probe answers again and resumes the queue', async () => {
+    await turnedOff();
+    online = true;
+    await retry();
+    await vi.waitFor(() => expect(runs).toHaveLength(1));
+    expect(readHeavyPause()).toBeNull();
+    runs[0].h.onExit(0);
+    await vi.waitFor(async () => expect(await statuses()).toEqual(['done']));
+  });
+  it('probes at most once per window, even when new jobs arrive', async () => {
+    await turnedOff();
+    const seen = probes;
+    await (await start()).done;
+    await refreshExecutorState(deps());
+    expect(probes).toBe(seen);
+  });
+  it('keeps probing with an empty queue, and a page refresh can clear it', async () => {
+    await turnedOff();
+    await cancelHeavyJob('j1', deps());
+    await retry();
+    expect(liveTimer(RETRY_MS)).toBeDefined();
+    online = true;
+    clock += RETRY_MS;
+    await refreshExecutorState(deps());
+    expect(readHeavyPause()).toBeNull();
+  });
+  it('an owner pause wins over it and is never probed', async () => {
+    await turnedOff();
+    await (await setHeavyPaused(true, deps())).done;
+    online = true;
+    const seen = probes;
+    clock += RETRY_MS;
+    fire(RETRY_MS);
+    await vi.waitFor(() => expect(liveTimer(RETRY_MS)).toBeDefined());
+    await refreshExecutorState(deps());
+    expect([probes, runs.length, readHeavyPause()]).toEqual([seen, 0, 'owner']);
+  });
+});
+
 describe('owner switch', () => {
   it('paused: accepts jobs without probing or running, and resumes on request', async () => {
     await (await setHeavyPaused(true, deps())).done;
     await (await start()).done;
     await refreshExecutorState(deps());
+    clock += RETRY_MS;
+    fire(RETRY_MS);
+    await vi.waitFor(() => expect(liveTimer(RETRY_MS)).toBeDefined());
     expect([probes, runs.length]).toEqual([0, 0]);
     expect(await statuses()).toEqual(['queued']);
     expect(last().executor.paused).toBe('owner');

@@ -94,13 +94,16 @@ if exist "%USERPROFILE%\.deck-off" (exit /b 75) else wsl -d Ubuntu -- <command>
 
 Exit code 75 from the probe means "turned off by the owner" (a job exiting 75 only counts if
 the probe, re-run right after, also exits 75). The Deck then switches the PC off by itself and
-keeps the jobs queued. Only the owner switches it back on.
+keeps the jobs queued. While off for this reason it runs only the probe, once a minute, and
+resumes the queue by itself when the probe succeeds (after `deck-power on`). The probe must
+therefore be guarded too, and succeed only when the PC can take work.
 
 ### Pausing the PC from the Deck
 
 The owner has **PC disponível para trabalho pesado** in the executor tab, or
 `deckctl heavy pause|resume|status`. Paused means no ssh at all: a running job finishes,
 nothing new starts, new jobs wait in the queue and nothing runs on the Deck machine instead.
+The owner's pause is never probed, wins over the automatic one and only the owner lifts it.
 
 ## Updates
 

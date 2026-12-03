@@ -42,6 +42,16 @@ describe('ExecutorTab owner switch', () => {
   });
 });
 
+describe('ExecutorTab machine pause', () => {
+  it('says the PC is off and still lets the owner pause it by hand', () => {
+    const onSwitch = vi.fn();
+    render(<ExecutorTab {...props} canSwitch onSwitch={onSwitch} executor={executor({ paused: 'machine' })} />);
+    expect(screen.getByText('PC desligado')).toBeTruthy();
+    fireEvent.click(screen.getByRole('switch', { name: 'PC disponível para trabalho pesado' }));
+    expect(onSwitch).toHaveBeenCalledWith(true);
+  });
+});
+
 describe('ExecutorTab job list', () => {
   const jobs = [
     job({ id: 'old', createdAt: 1, status: 'done', exitCode: 0, command: 'npm run build', startedAt: 1_000, endedAt: 4_000, tail: 'built ok' }),

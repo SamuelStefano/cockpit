@@ -64,5 +64,6 @@ describe('heavy switch status', () => {
     expect(heavySwitchStatus(paused, [job({ status: 'queued' })])).toBe('PC pausado pelo dono · 1 queued');
     expect(heavyWaitNote(paused, job({ status: 'queued' }))).toContain('PC pausado pelo dono');
     expect(heavySwitchStatus({ ...paused, paused: undefined }, [])).toContain('disponível');
+    expect(heavyWaitNote({ ...paused, paused: 'machine' }, job({ status: 'queued' }))).toContain('resumes by itself');
   });
 });
