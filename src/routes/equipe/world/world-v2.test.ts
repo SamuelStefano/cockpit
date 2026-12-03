@@ -209,7 +209,7 @@ describe('world v2 map', () => {
     // the east road and the south trails cross the old edge at x = 95/96 and y = 63/64
     for (const p of [{ x: 95, y: 30 }, { x: 96, y: 30 }, { x: 63, y: 63 }, { x: 63, y: 64 }, { x: 47, y: 63 }, { x: 47, y: 64 }]) {
       expect(blocked.has(p.y * map.width + p.x), `tile ${p.x},${p.y} is blocked`).toBe(false);
-      expect(tilesOfType(map, 'ground', 'dirt').some((t) => t.x === p.x && t.y === p.y), `tile ${p.x},${p.y} is not road`).toBe(true);
+      expect(['dirt', 'road', 'road_lane_h'].some((k) => tilesOfType(map, 'ground', k).some((t) => t.x === p.x && t.y === p.y)), `tile ${p.x},${p.y} is not road`).toBe(true);
     }
   });
 

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<tileset version="1.10" tiledversion="1.11.2" name="tiles-exterior" tilewidth="32" tileheight="32" tilecount="720" columns="16">
- <image source="tiles-exterior.png" width="512" height="1440"/>
+<tileset version="1.10" tiledversion="1.11.2" name="tiles-exterior" tilewidth="32" tileheight="32" tilecount="736" columns="16">
+ <image source="tiles-exterior.png" width="512" height="1472"/>
  <tile id="0" type="grass_0">
   <properties>
    <property name="surface" value="grass"/>
@@ -33,17 +33,17 @@
  </tile>
  <tile id="6" type="road">
   <properties>
-   <property name="surface" value="dirt"/>
+   <property name="surface" value="paved"/>
   </properties>
  </tile>
  <tile id="7" type="road_lane_h">
   <properties>
-   <property name="surface" value="dirt"/>
+   <property name="surface" value="paved"/>
   </properties>
  </tile>
  <tile id="8" type="road_lane_v">
   <properties>
-   <property name="surface" value="dirt"/>
+   <property name="surface" value="paved"/>
   </properties>
  </tile>
  <tile id="9" type="crosswalk_h">
@@ -3814,6 +3814,31 @@
  <tile id="712" type="town_hall">
   <properties>
    <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="720" type="road_line_n">
+  <properties>
+   <property name="surface" value="paved"/>
+  </properties>
+ </tile>
+ <tile id="721" type="road_line_s">
+  <properties>
+   <property name="surface" value="paved"/>
+  </properties>
+ </tile>
+ <tile id="722" type="road_line_e">
+  <properties>
+   <property name="surface" value="paved"/>
+  </properties>
+ </tile>
+ <tile id="723" type="road_line_w">
+  <properties>
+   <property name="surface" value="paved"/>
+  </properties>
+ </tile>
+ <tile id="724" type="parking_line">
+  <properties>
+   <property name="surface" value="paved"/>
   </properties>
  </tile>
  <wangsets>

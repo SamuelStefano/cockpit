@@ -213,6 +213,11 @@ def build():
           info={"note": "sits on the security roof line, one row above the facade"})
     A.add("siren_glow", [bd.siren_glow(0), bd.siren_glow(1)], GLOW, fps=4)
     A.add("town_hall", bd.town_hall(), tile_props=landmark_props(5, (2,)))
+
+    A.section("streets")
+    for s in ("n", "s", "e", "w"):
+        A.add("road_line_" + s, tr.road_line(s))
+    A.add("parking_line", tr.parking_line())
     return A
 
 

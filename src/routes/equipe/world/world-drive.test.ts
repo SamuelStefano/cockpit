@@ -1,0 +1,53 @@
+import { describe, it, expect } from 'vitest';
+import type { Box } from './world-collision';
+import { DRIVE_MAX, driveBox, stepCar, type CarState, type DriveInput, type Fits } from './world-drive';
+
+const inside = (r: Box) => (b: Box): boolean => b.x >= r.x && b.y >= r.y && b.x + b.w <= r.x + r.w && b.y + b.h <= r.y + r.h;
+const across = inside({ x: 0, y: 0, w: 2000, h: 96 });
+const down = inside({ x: 500, y: 0, w: 64, h: 800 });
+const crossing: Fits = (b) => across(b) || down(b);
+const run = (c: CarState, input: DriveInput, ms: number, fits: Fits = crossing): CarState => {
+  let s = c;
+  for (let t = 0; t < ms; t += 16) s = stepCar('hatch', s, input, 16, fits);
+  return s;
+};
+const start: CarState = { x: 100, y: 48, face: 'right', speed: 0 };
+
+describe('driving', () => {
+  it('accelerates up to the top speed and coasts to a stop', () => {
+    const early = run(start, { vx: 1, vy: 0 }, 200);
+    const later = run(start, { vx: 1, vy: 0 }, 1500);
+    expect(early.speed).toBeGreaterThan(0);
+    expect(early.speed).toBeLessThan(later.speed);
+    expect(later.speed).toBe(DRIVE_MAX);
+    expect(run(later, { vx: 0, vy: 0 }, 2000).speed).toBe(0);
+  });
+
+  it('never leaves the road', () => {
+    const end = run(start, { vx: 1, vy: 0 }, 15000);
+    expect(end.speed).toBe(0);
+    expect(crossing(driveBox('hatch', end.face, end.x, end.y))).toBe(true);
+    expect(end.x).toBeLessThanOrEqual(2000 - 26);
+  });
+
+  it('turns only once the side street is reachable', () => {
+    const early = run(start, { vx: 1, vy: 0 }, 300);
+    expect(run(early, { vx: 0, vy: 1 }, 100).face).toBe('right');
+    const turned = run(run(start, { vx: 1, vy: 0 }, 900), { vx: 0, vy: 1 }, 3000);
+    expect(turned.face).toBe('down');
+    expect(turned.y).toBeGreaterThan(200);
+    expect(down(driveBox('hatch', turned.face, turned.x, turned.y))).toBe(true);
+  });
+
+  it('brakes before heading back', () => {
+    const fast = run(start, { vx: 1, vy: 0 }, 800);
+    const braking = run(fast, { vx: -1, vy: 0 }, 100);
+    expect(braking.face).toBe('right');
+    expect(braking.speed).toBeLessThan(fast.speed);
+    expect(run(fast, { vx: -1, vy: 0 }, 1500).face).toBe('left');
+  });
+
+  it('does not start moving on a turn it cannot make', () => {
+    expect(run(start, { vx: 0, vy: 1 }, 500, inside({ x: 0, y: 30, w: 400, h: 36 }))).toEqual(start);
+  });
+});

@@ -36,10 +36,10 @@ assert len(PALETTE) <= 48 and len(set(PALETTE.values())) == len(PALETTE)
 # ground surface by item name; mirrors SURFACE_RULES in src/routes/equipe/world/world-run.ts
 SURFACE_RULES = (
     (("grass", "auto_grass_path", "auto_grass_sand"), "grass"),
-    (("dirt", "road"), "dirt"),
+    (("dirt",), "dirt"),
     (("sand", "auto_sand_water"), "sand"),
     (("dock_",), "wood"),
-    (("plaza", "auto_grass_plaza", "street", "crosswalk", "sidewalk", "rock_ground", "cliff"), "paved"),
+    (("road", "parking", "plaza", "auto_grass_plaza", "street", "crosswalk", "sidewalk", "rock_ground", "cliff"), "paved"),
     (("floor", "carpet"), "floor"),
     (("water",), "water"),
 )

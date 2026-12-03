@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import raw from '../../../../public/world/v2/world.tmj?raw';
 import { objects, propsOf, rectOf, type V2Map } from './world-v2-check';
+import { footBox } from './world-vehicle-size';
 import {
   MAX_VEHICLES, MIN_VEHICLES, VEHICLE_SPEED, buildRoadGraph, createTraffic, findCycle, mulberry32, stepTraffic, type Traffic,
 } from './world-traffic';
@@ -134,5 +135,19 @@ describe('behaviour', () => {
     const before = t.vehicles.map((v) => v.odo);
     run(t, 10_000, 4);
     expect(t.vehicles.filter((v, i) => v.odo > before[i]!).length).toBeGreaterThan(t.vehicles.length / 2);
+  });
+
+  it('queues behind the car of the player and never drives through it', () => {
+    const t = createTraffic(graph, 6, 8);
+    t.vehicles.splice(1);
+    t.holders.clear();
+    t.holders.set(t.vehicles[0]!.cycle[t.vehicles[0]!.i]!, 0);
+    const first = stepTraffic(t, 0, 1, [])[0]!;
+    const ahead = { left: [-70, 0], right: [70, 0], up: [0, -70], down: [0, 70] }[first.face];
+    const car = footBox('hatch', first.face, { x: first.x + ahead[0]!, y: first.y + ahead[1]! });
+    let last = first;
+    for (let k = 0; k < 300; k++) last = stepTraffic(t, 50, 1, [], [car])[0]!;
+    expect(last.moving).toBe(false);
+    expect(Math.hypot(last.x - first.x, last.y - first.y)).toBeLessThan(70);
   });
 });
