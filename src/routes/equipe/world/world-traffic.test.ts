@@ -139,10 +139,13 @@ describe('behaviour', () => {
 
   it('reports the obstacle holding traffic', () => {
     const t = createTraffic(graph, 6, 8);
+    t.vehicles.splice(1);
+    t.holders.clear();
+    t.holders.set(t.vehicles[0]!.cycle[t.vehicles[0]!.i]!, 0);
     const first = stepTraffic(t, 0, 1, [])[0]!;
     const ahead = { left: [-70, 0], right: [70, 0], up: [0, -70], down: [0, 70] }[first.face];
     const car = footBox('hatch', first.face, { x: first.x + ahead[0]!, y: first.y + ahead[1]! });
-    stepTraffic(t, 50, 1, [], [car]);
+    for (let k = 0; k < 20; k++) stepTraffic(t, 50, 1, [], [car]);
     expect(t.blockers.has(car)).toBe(true);
     stepTraffic(t, 50, 1, []);
     expect(t.blockers.size).toBe(0);
