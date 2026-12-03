@@ -16,6 +16,8 @@ SOLID = 200
 THIN = ("_trunk", "lamp_day", "lamp_floor", "signpost", "plant_", "flower_pot", "easel", "dock_bollard", "bush_")
 # stay full squares: they stand on water or are building-sized
 FULL = ("boat_", "dock_edge", "vault_door", "stage")
+# one straight base under the whole prop: legs reach lower than the frame between them
+LEVEL = ("wall_wing",)
 THIN_DEPTH = 9
 BASE_DEPTH = 18
 
@@ -63,6 +65,11 @@ def main():
                     elif ri == 0:
                         y0 = max(y0, y1 - BASE_DEPTH) if len(rows) == 1 else min(y0 + 8, y1)
                     boxes[str(i)] = [x0, y0, x1 - x0, y1 - y0]
+                if item.startswith(LEVEL):
+                    base = [boxes[str(i)] for i in row if str(i) in boxes]
+                    top, bottom = max(b[1] for b in base), max(b[1] + b[3] for b in base)
+                    for b in base:
+                        b[1], b[3] = top, bottom - top
         out[name] = boxes
     with open(OUT, "w") as f:
         json.dump(out, f, separators=(",", ":"), sort_keys=True)

@@ -64,6 +64,11 @@ export class PlayerCars {
     return this.current !== null;
   }
 
+  engineSource(): { x: number; y: number; moving: boolean } | null {
+    const s = this.current?.state;
+    return s ? { x: s.x, y: s.y, moving: s.speed > 0 } : null;
+  }
+
   footprints(): Box[] {
     return this.cars.map((c) => c.box);
   }

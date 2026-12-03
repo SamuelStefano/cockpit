@@ -5,7 +5,7 @@ Generated files; edit the generators in `scripts/world-v2/`, never the outputs.
 | File | Generator |
 |---|---|
 | `tiles-exterior.*`, `tiles-interior.*`, `pc.*` | `exterior.py`, `interior.py` |
-| `tiles-extra.*` (house name boards, Corte Radar tower) | `extra.py` |
+| `tiles-extra.*` (house name boards, Corte Radar tower, monitor wall wings) | `extra.py` |
 | `world.tmj` (128x80 city map: the 96x64 town plus the Bosque e Lago district east and south of it, tilesets embedded) | `gen-map.py` (reads `scripts/team-homes.json`) |
 
 Preview from the map itself: `python3 scripts/world-v2/render-map.py OUTDIR`.
@@ -18,6 +18,10 @@ Preview from the map itself: `python3 scripts/world-v2/render-map.py OUTDIR`.
 - `objects`: houses (`kind=house`, `id`, `project`, `label`, `door`, `doorX`/`doorY`, `department`, `tint`, `icon`), desks (`project`, `seat`, `face`, `bot`), PCs (`kind=pc`, `house`, `seat`, `bot`, `state`, `view`), the meeting room `sala` (a building in the middle of the plaza) with its chairs (`room=sala`, seat 0 = head) and 4 standing spots (`kind=spot`, `room=sala`), `loja`/`quadro` with two spots each, towers, pier, boats, `dock-sign`, trees, benches, lamps, fountain, `bug-spot`, plaza spawns, roads.
 - Districts: rectangles with `kind=district` and props `id`, `label`, `sector` (direction|engineering|security|growth|finance|operations), `color`; they never overlap (checked by `validateDistricts`). Each has a `kind=sign` object with `district` at its entrance. The two Operações districts share `sector=operations`.
 - `zones`: Lara's zones as rectangles with `kind`.
+
+## Monitor wall
+
+Two wings on the north half of the plaza (4 tiles tall; only the bottom row, y=24, blocks). Each has a `kind=wall-screen` object (`wing`, pixel rect of the screen bay); the engine draws one monitor per agent there (`world-wall.ts`).
 
 ## Signs and the open-PR counter
 
