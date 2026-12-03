@@ -94,6 +94,7 @@ export interface WorldHandle {
   celebrate: (id: string) => void;
   // Virtual stick, each axis in -1..1; (0, 0) releases it.
   setStick: (x: number, y: number) => void;
+  callCar?: () => void;
   flyTo?: (id: string) => void;
   scrollTo?: (x: number, y: number) => void;
   minimap?: () => MinimapSnapshot;
