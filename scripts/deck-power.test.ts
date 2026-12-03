@@ -28,8 +28,8 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-function run(action: string, env: Record<string, string> = {}) {
-  const r = spawnSync('bash', [SCRIPT, action], {
+function run(action: string, env: Record<string, string> = {}, ...args: string[]) {
+  const r = spawnSync('bash', [SCRIPT, action, ...args], {
     encoding: 'utf8',
     env: {
       PATH: `${p('bin')}:/usr/bin:/bin`, HOME: p('home'), FAKE: dir, DECK_UNIT_DIR: p('units'), DECK_CRON_D: p('cron.d'),
@@ -70,6 +70,24 @@ describe('deck-power.sh', () => {
     expect(calls()).toContain('Enable-ScheduledTask');
     expect(calls()).toContain('systemctl enable --now deck-agent');
     expect(readFileSync(p('crontab'), 'utf8')).not.toContain('#deck-off#');
+  });
+
+  it('keeps the vps-guard outside WSL unless forced', () => {
+    writeFileSync(p('cron.d', 'deck-vps-guard'), '*/3 * * * * fellow vps-guard.sh\n');
+    writeFileSync(p('units', 'deck-vps-guard.timer'), '');
+    const plain = { DECK_POWER_IS_WSL: '0' };
+    const kept = run('off', plain);
+    expect(kept.status).toBe(0);
+    expect(kept.out).toContain('só é desativado com --force');
+    expect(calls()).not.toContain('deck-vps-guard');
+    expect(readFileSync(p('cron.d', 'deck-vps-guard'), 'utf8')).not.toContain('#deck-off#');
+    expect(readFileSync(p('crontab'), 'utf8')).not.toContain('#deck-off#');
+    expect(existsSync(marker())).toBe(true);
+
+    expect(run('off', plain, '--force').status).toBe(0);
+    expect(calls()).toContain('systemctl disable --now deck-vps-guard.timer');
+    expect(readFileSync(p('cron.d', 'deck-vps-guard'), 'utf8')).toContain('#deck-off#');
+    expect(readFileSync(p('crontab'), 'utf8')).toContain('#deck-off#');
   });
 
   it('prints the exact command when it cannot use sudo', () => {

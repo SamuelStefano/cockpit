@@ -25,3 +25,38 @@ jobs:
         env:
           DRY_RUN: '1'
         run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/deck-power.ps1 off
+      # Real off/on against a throwaway task on this disposable runner.
+      - name: off and on against a fake keep-alive task
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $name = 'DeckWslKeepAlive-Ubuntu'
+          $marker = Join-Path $env:USERPROFILE '.deck-off'
+          function State { (Get-ScheduledTask -TaskName $name).State.ToString() }
+          function Power($action) {
+            powershell -NoProfile -ExecutionPolicy Bypass -File scripts/deck-power.ps1 $action
+            if ($LASTEXITCODE -ne 0) { throw "deck-power.ps1 $action exited $LASTEXITCODE" }
+          }
+          function Expect($what, $ok) {
+            if (-not $ok) { throw "assertion failed: $what (task $(State), marker $(Test-Path $marker))" }
+            Write-Host "[assert] $what"
+          }
+
+          $run = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument '/c exit 0'
+          $logon = New-ScheduledTaskTrigger -AtLogOn
+          Register-ScheduledTask -TaskName $name -Action $run -Trigger $logon | Out-Null
+          try {
+            Expect 'task starts Ready' ((State) -eq 'Ready')
+            Expect 'marker starts absent' (-not (Test-Path $marker))
+
+            Power 'off'
+            Expect 'off leaves the task Disabled' ((State) -eq 'Disabled')
+            Expect 'off creates .deck-off' (Test-Path $marker)
+
+            Power 'on'
+            for ($i = 0; $i -lt 30 -and (State) -ne 'Ready'; $i++) { Start-Sleep -Seconds 1 }
+            Expect 'on leaves the task Ready' ((State) -eq 'Ready')
+            Expect 'on removes .deck-off' (-not (Test-Path $marker))
+          } finally {
+            Unregister-ScheduledTask -TaskName $name -Confirm:$false
+          }

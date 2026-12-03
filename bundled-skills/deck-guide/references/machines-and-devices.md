@@ -66,7 +66,8 @@ Off means off: it stays that way after a reboot, and nothing is uninstalled.
 - Native Windows: `powershell -NoProfile -ExecutionPolicy Bypass -File "$HOME\.deck-src\scripts\deck-power.ps1" off` (or `on`, `status`).
 
 `off` disables the `DeckWslKeepAlive*` and `deck-agent` tasks, the systemd units or the nohup
-loop and the optional vps-guard schedule, and writes the markers `~/.deck-agent/off` and
+loop and the optional vps-guard schedule (outside WSL the guard is kept unless
+`deck-power.sh off --force`), and writes the markers `~/.deck-agent/off` and
 `%UserProfile%\.deck-off`. A step that needs sudo or administrator is listed as `FALTOU` with
 the exact command. Running the install line again also turns the machine back on.
 

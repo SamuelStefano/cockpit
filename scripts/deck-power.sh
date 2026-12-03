@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Turns the Deck agent of this Linux/WSL box off (and back on) without uninstalling it.
 #   deck-power.sh off|on|status        DRY_RUN=1 prints the plan and changes nothing.
+#   Outside WSL, off leaves the anti-freeze watchdog (vps-guard) running unless --force.
 set -uo pipefail
 
 AGENT_DIR="${DECK_AGENT_DIR:-$HOME/.deck-agent}"
@@ -142,8 +143,18 @@ kill_supervisor() {
   [ -z "$kids" ] || kill $kids 2>/dev/null || true
 }
 
+guard_installed() {
+  [ -f "$UNIT_DIR/deck-vps-guard.timer" ] || [ -f "$CRON_D/deck-vps-guard" ] \
+    || crontab -l 2>/dev/null | grep -qE '^[^#].*# deck-vps-guard$'
+}
+
 guard_off() {
   local f cur
+  # On a server the guard protects everything else running there, not only the Deck.
+  if ! is_wsl && [ "$FORCE" != 1 ]; then
+    if guard_installed; then say "vps-guard mantido: fora do WSL ele só é desativado com --force"; fi
+    return 0
+  fi
   if [ -f "$UNIT_DIR/deck-vps-guard.timer" ] && systemctl is-enabled --quiet deck-vps-guard.timer 2>/dev/null; then
     step "desativar o timer deck-vps-guard" "sudo systemctl disable --now deck-vps-guard.timer" \
       as_root systemctl disable --now deck-vps-guard.timer && remember guard-timer
@@ -260,11 +271,14 @@ power_status() {
   if is_wsl; then run_ps "$PS_STATUS" || say "não consegui consultar o Windows (sem interop com powershell.exe)"; fi
 }
 
+FORCE=0
+if [ "${2:-}" = "--force" ]; then FORCE=1; fi
+
 case "${1:-}" in
   off) power_off ;;
   on) power_on ;;
   status) power_status; exit 0 ;;
-  *) echo "uso: deck-power.sh off|on|status   (DRY_RUN=1 só mostra o plano)" >&2; exit 2 ;;
+  *) echo "uso: deck-power.sh off [--force]|on|status   (DRY_RUN=1 só mostra o plano)" >&2; exit 2 ;;
 esac
 
 if dry; then say "dry-run: nada foi alterado"; exit 0; fi
