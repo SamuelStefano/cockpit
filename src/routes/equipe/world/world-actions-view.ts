@@ -2,12 +2,20 @@ import type Phaser from 'phaser';
 import type { Pt, V2Map } from './world-v2-check';
 import type { V2Layout } from './world-v2-layout';
 import type { Prompt } from './world-player-cars';
-import { VillageActions } from './world-actions';
+import { VillageActions, type Computers, type Offer } from './world-actions';
 import { readSigns, type ReadSign } from './world-signs';
 import { playerSeats, standSpot } from './world-sit';
 
 const TAP_MS = 350;
 const PAD = 10;
+
+const LABEL: Record<Offer['kind'], string> = { sign: 'E · Ler placa', seat: 'E · Sentar', pc: 'E · Usar o computador' };
+
+function anchor(o: Offer): Pt {
+  if (o.kind === 'seat') return { x: o.seat.x, y: o.seat.y - 58 };
+  if (o.kind === 'pc') return { x: o.pc.x + o.pc.w / 2, y: o.pc.y - 6 };
+  return { x: o.sign.x, y: o.sign.y - 52 };
+}
 
 export interface ActionsHost {
   scene: Phaser.Scene;
@@ -19,6 +27,7 @@ export interface ActionsHost {
   depth: number;
   taken: () => Pt[];
   free: (p: Pt) => boolean;
+  computers?: Computers;
 }
 
 export class VillageActionsView extends VillageActions {
@@ -26,7 +35,7 @@ export class VillageActionsView extends VillageActions {
   private shown: ReadSign | null = null;
 
   constructor(private readonly host: ActionsHost) {
-    super(host.map, readSigns(host.map), playerSeats(host.layout), host.avatar, host.taken, (back) => standSpot(host.map, host.layout.reach, back, host.free));
+    super(host.map, readSigns(host.map), playerSeats(host.layout), host.avatar, host.taken, (back) => standSpot(host.map, host.layout.reach, back, host.free), host.computers);
   }
 
   private onPrompt(p: Pt): boolean {
@@ -47,10 +56,10 @@ export class VillageActionsView extends VillageActions {
     this.drawBox(visible, scale);
     const { prompt, avatar } = this.host;
     const offer = this.offer();
-    const at = this.seat ? { x: avatar.x, y: avatar.y - 72 } : offer?.kind === 'seat' ? { x: offer.seat.x, y: offer.seat.y - 58 } : offer ? { x: offer.sign.x, y: offer.sign.y - 52 } : null;
+    const at = this.seat ? { x: avatar.x, y: avatar.y - 72 } : offer ? anchor(offer) : null;
     prompt.c.setVisible(visible && !!at);
     if (!at) return;
-    prompt.say(this.seat ? 'E · Levantar' : offer?.kind === 'seat' ? 'E · Sentar' : 'E · Ler placa');
+    prompt.say(this.seat || !offer ? 'E · Levantar' : LABEL[offer.kind]);
     prompt.c.setPosition(Math.round(at.x), Math.round(at.y));
   }
 

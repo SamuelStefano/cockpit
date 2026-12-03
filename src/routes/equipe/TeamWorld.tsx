@@ -127,6 +127,15 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
   const wallItems = useMemo(() => (demo ? demoWall(tick) : teamWall?.items ?? []), [demo, tick, teamWall]);
   const onTalkOpenRef = useRef(onTalkOpen);
   onTalkOpenRef.current = onTalkOpen;
+  const closeTalkRef = useRef(() => {});
+  const onNewChatRef = useRef(onNewChat);
+  onNewChatRef.current = onNewChat;
+  const [pcNote, setPcNote] = useState(false);
+  useEffect(() => {
+    if (!pcNote) return;
+    const id = setTimeout(() => setPcNote(false), 3000);
+    return () => clearTimeout(id);
+  }, [pcNote]);
   const viewRef = useRef(view);
   viewRef.current = view;
 
@@ -154,6 +163,12 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
           onTalkOpenRef.current?.(id, recordingRef.current);
         },
         onOpenHouse: (department) => { if (demo) return; savePref('canvas.mode', 'kanban'); navigateTo(`/canvas?dept=${department}`); },
+        onUsePc: () => {
+          if (recordingRef.current) return;
+          if (demo) { setPcNote(true); return; }
+          closeTalkRef.current();
+          onNewChatRef.current?.();
+        },
         onToggleBot: (id) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= MEETING_LIMITS.maxParticipants ? p : [...p, id])),
         onSpeedChange: setSpeed,
         onWallVisible: setWallVisible,
@@ -171,6 +186,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
   useEffect(() => { world.current?.setWall?.(wallItems); }, [wallItems, ready]);
   useEffect(() => { world.current?.follow(followId); }, [followId, ready]);
   const closeTalk = useMemo(() => () => { setTalkId(null); setFollowId(null); dispatchDemo({ t: 'close' }); onTalkClose?.(); }, [onTalkClose]);
+  closeTalkRef.current = () => { if (talkId) closeTalk(); };
   useEffect(() => {
     if (!talkId) return;
     const id = setInterval(() => {
@@ -255,10 +271,11 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
             </div>
           )}
           <p className="pointer-events-none absolute bottom-2 left-2 rounded bg-neutral-950/70 px-2 py-1 text-[11px] text-neutral-400 max-sm:hidden">
-            {ui.mode === 'avatar' ? 'WASD ou setas · botão direito para andar · clique num bot (ou E perto dele) para conversar · E num carro estacionado para dirigir' : 'arraste para mover · roda ou pinça para o zoom · clique num bot'}
+            {ui.mode === 'avatar' ? 'WASD ou setas · botão direito para andar · clique num bot (ou E perto dele) para conversar · E num computador para abrir um chat · E num carro estacionado para dirigir' : 'arraste para mover · roda ou pinça para o zoom · clique num bot'}
           </p>
         </>
       )}
+      {pcNote && <p role="status" className="pointer-events-none absolute left-1/2 top-14 z-20 -translate-x-1/2 rounded-md border border-[#3fd17f]/40 bg-neutral-950/90 px-3 py-1.5 text-xs text-[#a8f0b8]">Demo: aqui abre um chat novo no Deck</p>}
       {activeTalk && talkBot && !watchId && (demo || onTalkSend) && (
         <NpcDialog
           bot={talkBot} talk={activeTalk} side={side} recording={ui.recording} following={followId === talkBot.id}
