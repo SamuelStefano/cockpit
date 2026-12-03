@@ -1292,6 +1292,84 @@ def asphalt(w):
             w.clear(i, j, ("ground2",))
 
 
+# ---------------------------------------------------------------- readable signs
+
+STREET_PLATES = (
+    ((30, 28), "Rua Leste-Oeste × Travessa Engenharia", "Norte: Rua da Montanha\nLeste: Praça Central"),
+    ((65, 28), "Rua Leste-Oeste × Travessa Growth", "Norte: Rua da Montanha\nOeste: Praça Central"),
+    ((51, 50), "Rua dos Projetos × Avenida Central", "Norte: Praça Central\nOeste: Banco e Biblioteca"),
+    ((16, 46), "Rua dos Projetos × Beco dos Projetos", "Norte: Rua Leste-Oeste\nOeste: Banco\nLeste: Biblioteca"),
+    ((75, 46), "Rua dos Projetos × Beco do Jardim", "Norte: Rua Leste-Oeste\nLeste: Feira, jardim e Porto"),
+    ((30, 8), "Rua da Montanha", "Leste: Cabine dos Servidores\nSul: Travessa Engenharia"),
+    ((94, 27), "Estrada do Bosque", "Leste: Bosque e Lago\nOeste: Rua Leste-Oeste"),
+)
+
+PLACE_SIGNS = (
+    ((45, 22), "Prefeitura", "Entrada ao norte, pela Avenida Central."),
+    ((42, 37), "Sala de Reunião", "Na Praça Central. A porta fica a oeste."),
+    ((50, 8), "Cabine dos Servidores", "Torres box1 a box5 na montanha."),
+    ((25, 50), "Biblioteca", "Entrada pela Rua dos Projetos."),
+    ((19, 50), "Banco", "Entrada pela Rua dos Projetos."),
+    ((22, 28), "Casa Deck", "Entrada pela Rua Leste-Oeste."),
+    ((31, 33), "Casa Itera", "Entrada pela Rua Leste-Oeste."),
+    ((10, 28), "Oficina QA", "Entrada pela Rua Leste-Oeste."),
+    ((79, 27), "Estúdio", "Entrada pela Rua Leste-Oeste."),
+    ((82, 48), "Porto", "Píer dos deploys, ao sul."),
+    ((36, 42), "Estacionamento", "Chegue perto de um carro e aperte E."),
+)
+
+PATH_SIGNS = (
+    ((105, 27), "Piquenique do Lago", "Trilhas em volta do Lago.\nPíer ao norte."),
+    ((96, 27), "Bosque e Lago", "Leste: Lago\nOeste: Rua Leste-Oeste"),
+    ((49, 66), "Trilha do Bosque", "Oeste: Clareira do Sul\nNorte: Praça Central"),
+)
+
+
+def read_sign(w, x, y, title, text):
+    w.point_obj("read-%d-%d" % (x, y), x, y + 1, kind="read-sign", title=title, text=text)
+
+
+def sign_fits(w, x, y):
+    paved = [r for k in ("road", "path", "parking", "trail", "building", "pier") for r in zone_rects(w, k)]
+    for cy in (y, y + 1):
+        if not (0 <= x < W and 0 <= cy < H) or (x, cy) in w.reserved:
+            return False
+        if any(w.L[n][cy][x] for n in ("walls", "furniture_low", "furniture_high")):
+            return False
+        if any(rx <= x < rx + rw and ry <= cy < ry + rh for rx, ry, rw, rh in paved):
+            return False
+    if any(o.get("point") and o["x"] // T == x and o["y"] // T in (y, y + 1) for o in w.objects):
+        return False
+    return not any(w.blocked(x + dx, y + 1 + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1))
+
+
+def place_sign(w, near, item_ts, item_name, title, text):
+    nx, ny = near
+    spots = sorted(((nx + dx, ny + dy) for dx in range(-8, 9) for dy in range(-8, 9)),
+                   key=lambda p: ((p[0] - nx) ** 2 + (p[1] - ny) ** 2, p[1], p[0]))
+    for x, y in spots:
+        if sign_fits(w, x, y):
+            w.put(item_ts, item_name, x, y, "furniture_low")
+            w.put("ext", "shadow_pole", x, y + 1, "ground2", soft=True)
+            w.reserved.update({(x, y), (x, y + 1)})
+            read_sign(w, x, y, title, text)
+            return
+    raise SystemExit("no room for sign %s near %s" % (title, near))
+
+
+def readable_signs(w, full):
+    if not full:
+        return
+    for _, label, _, _, _, (x, y) in DISTRICTS:
+        read_sign(w, x, y, label, "Você está no distrito %s." % label)
+    for (x, y), title, text in PATH_SIGNS:
+        read_sign(w, x, y, title, text)
+    for near, title, text in STREET_PLATES:
+        place_sign(w, near, "xt", "signpost_street", title, text)
+    for near, title, text in PLACE_SIGNS:
+        place_sign(w, near, "ext", "signpost", title, text)
+
+
 # ---------------------------------------------------------------- checks
 
 def walk_check(w, extra_targets=()):
@@ -1394,6 +1472,7 @@ def build(stage):
     scatter(w)
     zone_parking(w)
     asphalt(w)
+    readable_signs(w, full)
     errs = walk_check(w, BOSQUE_TARGETS if full else ())
     return w, errs
 

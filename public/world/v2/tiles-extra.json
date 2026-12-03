@@ -2,7 +2,7 @@
  "tilewidth": 32,
  "tileheight": 32,
  "columns": 16,
- "rows": 15,
+ "rows": 17,
  "items": {
   "sign_itera": {
    "w": 5,
@@ -463,6 +463,18 @@
     12,
     118,
     78
+   ]
+  },
+  "signpost_street": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     240
+    ],
+    [
+     256
+    ]
    ]
   }
  },
