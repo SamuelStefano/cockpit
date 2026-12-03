@@ -15,6 +15,8 @@ import { CALL_KEY } from './world-car-call';
 import { footArea, overlaps } from './world-car-return';
 import { VillageActionsView } from './world-actions-view';
 import { PC_LIFT, pcAt, readPcs, type WorldPc } from './world-pcs';
+import { SignPlates } from './world-sign-plates';
+import { readSigns } from './world-signs';
 import { FISHING_FRAME, FISHING_KEY, FishingView } from './world-fishing-view';
 import { VEHICLE_FRAME, spriteBase } from './world-vehicle-size';
 import { buildSolids, findFootPath, footBlocked, resolveTarget, type Solids } from './world-collision';
@@ -152,6 +154,7 @@ class WorldSceneV2 extends Phaser.Scene {
   private actions: VillageActionsView | null = null;
   private actionPrompt: Prompt | null = null;
   private computers: WorldPc[] = [];
+  private plates: SignPlates | null = null;
   private fishing: FishingView | null = null;
   private carPrompt: Prompt | null = null;
   private simTime = 0;
@@ -459,6 +462,7 @@ class WorldSceneV2 extends Phaser.Scene {
     };
     this.actionPrompt = this.makePrompt('E · Sentar');
     this.computers = readPcs(this.raw);
+    this.plates = new SignPlates(this, readSigns(this.raw), FONT, this.depths.labels - 0.5);
     const use = this.opts.onUsePc;
     this.actions = new VillageActionsView({ computers: use && { list: this.computers, use }, scene: this, map: this.raw, layout: this.layout, avatar: this.avatar, prompt: this.actionPrompt, font: FONT, depth: this.depths.labels + 1, taken, free });
   }
@@ -488,6 +492,7 @@ class WorldSceneV2 extends Phaser.Scene {
   }
 
   private drawPrompts(): void {
+    this.plates?.draw(this.cameras.main.zoom, this.labelScale, this.actions?.reading ?? null);
     const on = this.mode === 'avatar' && !this.recording;
     this.cars?.showPrompt(on && (!this.actions?.busy || this.cars.callFailed));
     this.actions?.draw(on && !this.cars?.driving, this.labelScale);
