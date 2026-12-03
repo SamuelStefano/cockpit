@@ -1,6 +1,6 @@
 import { chromium } from 'playwright';
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -36,7 +36,7 @@ try {
   await burst(1500);
   await browser.close();
   execFileSync('ffmpeg', ['-y', '-framerate', '8', '-i', `${out}/f%04d.png`, '-vf', 'scale=480:-1:flags=neighbor,split[a][b];[a]palettegen=max_colors=64[p];[b][p]paletteuse=dither=none', `${out}/out.gif`], { stdio: 'ignore' });
-  console.log(`GIFSTART\n${readFileSync(`${out}/out.gif`).toString('base64').replace(/.{1,200}/g, '$&\n')}GIFEND`);
+  copyFileSync(`${out}/out.gif`, process.argv[2] ?? 'car-call.gif');
 } finally {
   process.kill(-srv.pid);
 }
