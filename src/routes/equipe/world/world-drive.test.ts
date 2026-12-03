@@ -74,3 +74,28 @@ describe('npc cars', () => {
     expect(drive(inside, { vx: -1, vy: 0 }, 800, [npc]).x).toBeLessThan(inside.x - 20);
   });
 });
+
+describe('people on foot', () => {
+  const drive = (from: CarState, input: DriveInput, ms: number, people: Box[]): CarState => {
+    let s = from;
+    for (let t = 0; t < ms; t += 16) s = stepCar('hatch', s, input, 16, avoidCars('hatch', s, [], crossing, people));
+    return s;
+  };
+  const person = (x: number): Box => ({ x: x - 6, y: 45, w: 12, h: 6 });
+
+  it('stops short of a person and can still reverse', () => {
+    const hit = drive(start, { vx: 1, vy: 0 }, 3000, [person(300)]);
+    expect(hit.x + 32).toBeLessThanOrEqual(294);
+    expect(hit.x + 32).toBeGreaterThan(291);
+    expect(drive(hit, { vx: -1, vy: 0 }, 800, [person(300)]).x).toBeLessThan(hit.x - 20);
+  });
+
+  it('backs away from a person already under the car', () => {
+    expect(drive(start, { vx: 1, vy: 0 }, 500, [person(120)]).x).toBe(start.x);
+    expect(drive(start, { vx: -1, vy: 0 }, 800, [person(120)]).x).toBeLessThan(start.x - 20);
+  });
+
+  it('is never pinned by people under both ends', () => {
+    expect(drive(start, { vx: -1, vy: 0 }, 800, [person(80), person(120)]).x).toBeLessThan(start.x - 20);
+  });
+});

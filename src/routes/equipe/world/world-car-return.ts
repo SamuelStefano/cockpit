@@ -6,7 +6,7 @@ import { VEHICLE_FRAME, footBox } from './world-vehicle-size';
 
 export const ABANDON_MS = 4000;
 
-const overlaps = (a: Box, b: Box): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+export const overlaps = (a: Box, b: Box): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 export const footArea = (p: Pt): Box => ({ x: p.x - FOOT_HALF_W, y: p.y - FOOT_H, w: FOOT_HALF_W * 2, h: FOOT_H });
 

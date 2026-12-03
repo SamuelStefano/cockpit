@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import raw from '../../../../public/world/v2/world.tmj?raw';
-import { addSolid, distanceToBox, exitSpot, nearestBox, removeSolid } from './world-car-door';
+import { NO_ROOM_MS, addSolid, carPrompt, distanceToBox, exitSpot, nearestBox, removeSolid } from './world-car-door';
 import { buildSolids, footBlocked } from './world-collision';
 import { objects, propsOf, type V2Map } from './world-v2-check';
 import { buildLayout, tileAt } from './world-v2-layout';
@@ -13,6 +13,12 @@ describe('car doors', () => {
     expect(distanceToBox({ x: 110, y: 110 }, car)).toBe(0);
     expect(nearestBox({ x: 90, y: 120 }, [{ x: 300, y: 0, w: 10, h: 10 }, car])).toBe(1);
     expect(nearestBox({ x: 0, y: 0 }, [car])).toBe(-1);
+  });
+
+  it('says there is no room for a moment after a failed exit', () => {
+    expect(carPrompt(false, 0, NO_ROOM_MS)).toBe('E · Dirigir');
+    expect(carPrompt(true, 10, NO_ROOM_MS)).toBe('sem espaço para sair');
+    expect(carPrompt(true, NO_ROOM_MS, NO_ROOM_MS)).toBe('E · Sair do carro');
   });
 
   it('exits on the driver side and falls back to another free side', () => {

@@ -1,5 +1,5 @@
 import type { Pt, V2Map } from './world-v2-check';
-import { seatPoint, tileAt, type Face4, type V2Layout } from './world-v2-layout';
+import { seatPoint, standPoint, tileAt, type Face4, type V2Layout } from './world-v2-layout';
 
 export interface PlayerSeat { tile: Pt; x: number; y: number; face: Face4 }
 
@@ -26,3 +26,22 @@ export function nearestSeat(m: V2Map, from: Pt, seats: readonly PlayerSeat[], ta
 }
 
 export const onSeat = (p: Pt, s: PlayerSeat): boolean => Math.hypot(p.x - s.x, p.y - (s.y - 10)) <= TAP_RADIUS;
+
+export function standSpot(m: V2Map, reach: ReadonlySet<number>, back: Pt, free: (p: Pt) => boolean): Pt {
+  if (free(back)) return back;
+  const at = tileAt(m, back.x, back.y - 1);
+  const far = (p: Pt): number => Math.hypot(p.x - back.x, p.y - back.y);
+  for (const r of [1, 2]) {
+    const ring: Pt[] = [];
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        const t = { x: at.x + dx, y: at.y + dy };
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r || t.x < 0 || t.x >= m.width || !reach.has(t.y * m.width + t.x)) continue;
+        ring.push(standPoint(m, t));
+      }
+    }
+    const spot = ring.sort((a, b) => far(a) - far(b)).find(free);
+    if (spot) return spot;
+  }
+  return back;
+}

@@ -26,6 +26,14 @@ describe('village actions', () => {
     expect({ x: avatar.x, y: avatar.y }).toEqual(start);
   });
 
+  it('stands on the landing spot chosen for the return point', () => {
+    const { avatar } = setup();
+    const actions = new VillageActions(map, [sign], playerSeats(layout), avatar, () => [], (back) => ({ x: back.x + 32, y: back.y }));
+    actions.interact();
+    actions.interact();
+    expect({ x: avatar.x, y: avatar.y }).toEqual({ x: start.x + 32, y: start.y });
+  });
+
   it('gives the seat up when a bot takes it', () => {
     const { avatar, taken, actions } = setup();
     actions.interact();
