@@ -14,6 +14,7 @@ import { PlayerCars, type Prompt } from './world-player-cars';
 import { CALL_KEY } from './world-car-call';
 import { footArea, overlaps } from './world-car-return';
 import { VillageActionsView } from './world-actions-view';
+import { PC_LIFT, pcAt, readPcs, type WorldPc } from './world-pcs';
 import { FISHING_FRAME, FISHING_KEY, FishingView } from './world-fishing-view';
 import { VEHICLE_FRAME, spriteBase } from './world-vehicle-size';
 import { buildSolids, findFootPath, footBlocked, resolveTarget, type Solids } from './world-collision';
@@ -48,7 +49,6 @@ const PILL = 0x14110f;
 const PILL_LINE = 0x39342e;
 
 const BOT_SPEED = 90;
-const PC_LIFT = 21;
 const LIGHTS_ALPHA = 0.5;
 const JUMP_MS = 760;
 const JUMP_PX = 10;
@@ -151,6 +151,7 @@ class WorldSceneV2 extends Phaser.Scene {
   private cars: PlayerCars | null = null;
   private actions: VillageActionsView | null = null;
   private actionPrompt: Prompt | null = null;
+  private computers: WorldPc[] = [];
   private fishing: FishingView | null = null;
   private carPrompt: Prompt | null = null;
   private simTime = 0;
@@ -457,7 +458,9 @@ class WorldSceneV2 extends Phaser.Scene {
       return !footBlocked(this.raw, this.solids, p.x, p.y) && !others.some((o) => overlaps(o, area));
     };
     this.actionPrompt = this.makePrompt('E · Sentar');
-    this.actions = new VillageActionsView({ scene: this, map: this.raw, layout: this.layout, avatar: this.avatar, prompt: this.actionPrompt, font: FONT, depth: this.depths.labels + 1, taken, free });
+    this.computers = readPcs(this.raw);
+    const use = this.opts.onUsePc;
+    this.actions = new VillageActionsView({ computers: use && { list: this.computers, use }, scene: this, map: this.raw, layout: this.layout, avatar: this.avatar, prompt: this.actionPrompt, font: FONT, depth: this.depths.labels + 1, taken, free });
   }
 
   private buildFishing(): void {
@@ -789,6 +792,7 @@ class WorldSceneV2 extends Phaser.Scene {
       const bot = this.botAt(p.worldX, p.worldY);
       const hit = this.monitorAt(p.worldX, p.worldY, bot) ?? bot;
       if (hit) { if (this.selecting) this.opts.onToggleBot(hit); else this.opts.onOpenBot(hit); return; }
+      if (!this.selecting && !this.recording && !this.cars?.driving && pcAt({ x: p.worldX, y: p.worldY }, this.computers)) { this.opts.onUsePc?.(); return; }
       if (this.mode === 'god') {
         const dept = this.houseDepartmentAt(p.worldX, p.worldY);
         if (dept) { this.opts.onOpenHouse?.(dept); return; }

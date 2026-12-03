@@ -77,6 +77,7 @@ export interface WorldOptions {
   onOpenBot: (id: string) => void;
   onToggleBot: (id: string) => void;
   onOpenHouse?: (department: DepartmentId) => void;
+  onUsePc?: () => void;
   onReady?: () => void;
   onSpeedChange?: (speed: number) => void;
   onWallVisible?: (visible: boolean) => void;
