@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ABANDON_MS, reclaimCar } from './world-car-return';
+import { ABANDON_MS, footArea, reclaimCar } from './world-car-return';
 import type { CarState } from './world-drive';
 import { footBox } from './world-vehicle-size';
 
@@ -24,6 +24,10 @@ describe('abandoned car', () => {
 
   it('takes the next spot when the first is taken', () => {
     expect(reclaimCar(car(ABANDON_MS), true, 16, away, [home, spare], [footBox('van', 'up', home)]).spot).toEqual(spare);
+  });
+
+  it('never returns on top of someone standing in the spot', () => {
+    expect(reclaimCar(car(ABANDON_MS), true, 16, away, [home, spare], [footArea(home)]).spot).toEqual(spare);
   });
 
   it('forgets the wait once it stops holding traffic', () => {

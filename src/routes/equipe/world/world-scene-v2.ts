@@ -11,6 +11,7 @@ import { engineMix } from './sound-logic';
 import { createVillageAudio, type VillageAudio } from './village-audio';
 import { buildRoadGraph, createTraffic, stepTraffic, trafficBoxes, VEHICLE_MODELS, type Traffic } from './world-traffic';
 import { PlayerCars, type Prompt } from './world-player-cars';
+import { footArea } from './world-car-return';
 import { VillageActionsView } from './world-actions-view';
 import { FISHING_FRAME, FISHING_KEY, FishingView } from './world-fishing-view';
 import { VEHICLE_FRAME, spriteBase } from './world-vehicle-size';
@@ -490,7 +491,7 @@ class WorldSceneV2 extends Phaser.Scene {
     const walkers: Pt[] = [...(this.cars?.driving ? [] : [{ x: this.avatar.x, y: this.avatar.y }]), ...[...this.bots.values()].map((b) => ({ x: b.sprite.x, y: b.sprite.y }))];
     const cars = stepTraffic(this.traffic, dt, this.speed, walkers, this.cars?.footprints());
     const view = this.cameras.main.worldView;
-    this.cars?.reclaim(dt, this.traffic.blockers, { x: view.x, y: view.y, w: view.width, h: view.height });
+    this.cars?.reclaim(dt, this.traffic.blockers, { x: view.x, y: view.y, w: view.width, h: view.height }, [...trafficBoxes(this.traffic), ...walkers.map(footArea)]);
     const own = this.cars?.engineSource();
     this.audio?.engine(engineMix(this.mode === 'avatar' ? this.avatar : { x: view.centerX, y: view.centerY }, own ? [...cars, own] : cars));
     for (const v of cars) {
