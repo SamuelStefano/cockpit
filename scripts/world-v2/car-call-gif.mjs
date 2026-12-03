@@ -5,13 +5,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const out = mkdtempSync(join(tmpdir(), 'car-call-'));
-const srv = spawn('npx', ['vite', '--port', '5188', '--strictPort', '--host', '127.0.0.1'], { stdio: 'ignore', detached: true });
+const srv = spawn('npm', ['run', 'dev'], { stdio: 'ignore', detached: true });
 try {
   await new Promise((r) => setTimeout(r, 12000));
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 640, height: 420 } });
-  await page.goto('http://127.0.0.1:5188/equipe/mundo?demo=1&mode=avatar&v2=1', { waitUntil: 'networkidle', timeout: 60000 });
-  await page.waitForSelector('[data-world-ready="1"]', { timeout: 60000 });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto('http://127.0.0.1:5173/equipe/mundo?demo=1&mode=avatar&v2=1', { waitUntil: 'networkidle', timeout: 60000 });
+  await page.waitForSelector('[data-world-ready="1"]', { timeout: 60000 }).catch(async (e) => { console.log(page.url(), errors.slice(0, 8), (await page.locator('body').innerText()).slice(0, 300)); throw e; });
   await page.waitForTimeout(2000);
   let n = 0;
   const burst = async (ms) => { const end = Date.now() + ms; while (Date.now() < end) { await page.screenshot({ path: `${out}/f${String(n++).padStart(4, '0')}.png` }); await page.waitForTimeout(60); } };
