@@ -123,12 +123,12 @@ export class PlayerCars {
     return Math.abs(dx) > Math.abs(dy) ? { vx: Math.sign(dx), vy: 0 } : { vx: 0, vy: Math.sign(dy) };
   }
 
-  reclaim(dtMs: number, blockers: ReadonlySet<Box>, view: Box): void {
+  reclaim(dtMs: number, blockers: ReadonlySet<Box>, view: Box, occupied: readonly Box[]): void {
     const { map, solids } = this.host;
     const homes = this.cars.map((c) => c.home);
     for (const car of this.cars) {
       const blocking = car !== this.current && blockers.has(car.box);
-      const others = this.cars.filter((c) => c !== car).map((c) => c.box);
+      const others = [...occupied, ...this.cars.filter((c) => c !== car).map((c) => c.box)];
       const { blockedMs, spot } = reclaimCar(car, blocking, dtMs, view, homes, others);
       car.blockedMs = blockedMs;
       if (!spot) continue;

@@ -1,11 +1,14 @@
-import type { Box } from './world-collision';
+import { FOOT_H, FOOT_HALF_W, type Box } from './world-collision';
 import type { CarState } from './world-drive';
 import type { VehicleModel } from './world-traffic';
+import type { Pt } from './world-v2-check';
 import { VEHICLE_FRAME, footBox } from './world-vehicle-size';
 
 export const ABANDON_MS = 4000;
 
 const overlaps = (a: Box, b: Box): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+export const footArea = (p: Pt): Box => ({ x: p.x - FOOT_HALF_W, y: p.y - FOOT_H, w: FOOT_HALF_W * 2, h: FOOT_H });
 
 const offCamera = (b: Box, view: Box): boolean =>
   !overlaps(b, { x: view.x - VEHICLE_FRAME, y: view.y - VEHICLE_FRAME, w: view.w + VEHICLE_FRAME * 2, h: view.h + VEHICLE_FRAME * 2 });
