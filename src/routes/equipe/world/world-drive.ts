@@ -33,12 +33,18 @@ const centre = (b: Box) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
 const apart = (a: Box, b: Box): number => Math.hypot(centre(a).x - centre(b).x, centre(a).y - centre(b).y);
 
 // A car already overlapping another may still move away from it, so it never gets stuck.
-export function avoidCars(model: VehicleModel, car: CarState, others: readonly Box[], fits: Fits): Fits {
+// With people under both ends, leaving any one of them is enough.
+export function avoidCars(model: VehicleModel, car: CarState, others: readonly Box[], fits: Fits, people: readonly Box[] = []): Fits {
   const now = footBox(model, car.face, car);
+  const under = people.filter((p) => overlaps(now, p));
+  const clear = people.filter((p) => !overlaps(now, p));
   return (b) => {
     if (!fits(b)) return false;
     const next = footBox(model, b.w > b.h ? 'right' : 'up', centre(b));
-    return others.every((o) => !overlaps(next, o) || (overlaps(now, o) && apart(next, o) >= apart(now, o)));
+    const leaves = (o: Box): boolean => !overlaps(next, o) || apart(next, o) >= apart(now, o);
+    return others.every((o) => !overlaps(next, o) || (overlaps(now, o) && leaves(o)))
+      && clear.every((p) => !overlaps(next, p))
+      && (under.length === 0 || under.some(leaves));
   };
 }
 

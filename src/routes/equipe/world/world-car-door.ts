@@ -4,6 +4,10 @@ import type { Pt, V2Map } from './world-v2-check';
 
 export const ENTER_REACH = 26;
 const EXIT_GAPS = [8, 16, 28, 40];
+export const NO_ROOM_MS = 1500;
+
+export const carPrompt = (driving: boolean, now: number, noRoomUntil: number): string =>
+  !driving ? 'E · Dirigir' : now < noRoomUntil ? 'sem espaço para sair' : 'E · Sair do carro';
 
 export const distanceToBox = (p: Pt, b: Box): number => Math.hypot(Math.max(b.x - p.x, 0, p.x - b.x - b.w), Math.max(b.y - p.y, 0, p.y - b.y - b.h));
 

@@ -17,6 +17,7 @@ export class VillageActions {
     private readonly seats: readonly PlayerSeat[],
     private readonly avatar: Movable,
     private readonly taken: () => Pt[],
+    private readonly landing: (back: Pt) => Pt = (back) => back,
   ) {}
 
   get busy(): boolean {
@@ -50,7 +51,8 @@ export class VillageActions {
 
   stand(): void {
     if (!this.seat || !this.back) return;
-    this.avatar.setPosition(this.back.x, this.back.y);
+    const to = this.landing(this.back);
+    this.avatar.setPosition(to.x, to.y);
     this.seat = null;
     this.back = null;
   }

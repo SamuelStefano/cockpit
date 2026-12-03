@@ -11,7 +11,7 @@ import { engineMix } from './sound-logic';
 import { createVillageAudio, type VillageAudio } from './village-audio';
 import { buildRoadGraph, createTraffic, stepTraffic, trafficBoxes, VEHICLE_MODELS, type Traffic } from './world-traffic';
 import { PlayerCars, type Prompt } from './world-player-cars';
-import { footArea } from './world-car-return';
+import { footArea, overlaps } from './world-car-return';
 import { VillageActionsView } from './world-actions-view';
 import { FISHING_FRAME, FISHING_KEY, FishingView } from './world-fishing-view';
 import { VEHICLE_FRAME, spriteBase } from './world-vehicle-size';
@@ -444,10 +444,19 @@ class WorldSceneV2 extends Phaser.Scene {
     return { c: pill.c.setVisible(false), get w() { return pill.w; }, get h() { return pill.h; }, say: (text) => { if (pill.text.text !== text) this.drawPill(pill, text, null, null); } };
   }
 
+  private botFeet(): Pt[] {
+    return [...this.bots.values()].map((b) => ({ x: b.sprite.x, y: b.sprite.y }));
+  }
+
   private buildActions(): void {
     const taken = (): Pt[] => [...this.bots.values()].map((b) => b.seat.tile);
+    const free = (p: Pt): boolean => {
+      const area = footArea(p);
+      const others = [...this.botFeet().map(footArea), ...(this.traffic ? trafficBoxes(this.traffic) : [])];
+      return !footBlocked(this.raw, this.solids, p.x, p.y) && !others.some((o) => overlaps(o, area));
+    };
     this.actionPrompt = this.makePrompt('E · Sentar');
-    this.actions = new VillageActionsView({ scene: this, map: this.raw, layout: this.layout, avatar: this.avatar, prompt: this.actionPrompt, font: FONT, depth: this.depths.labels + 1, taken });
+    this.actions = new VillageActionsView({ scene: this, map: this.raw, layout: this.layout, avatar: this.avatar, prompt: this.actionPrompt, font: FONT, depth: this.depths.labels + 1, taken, free });
   }
 
   private buildFishing(): void {
@@ -488,7 +497,7 @@ class WorldSceneV2 extends Phaser.Scene {
 
   private stepTraffic(dt: number): void {
     if (!this.traffic) return;
-    const walkers: Pt[] = [...(this.cars?.driving ? [] : [{ x: this.avatar.x, y: this.avatar.y }]), ...[...this.bots.values()].map((b) => ({ x: b.sprite.x, y: b.sprite.y }))];
+    const walkers: Pt[] = [...(this.cars?.driving ? [] : [{ x: this.avatar.x, y: this.avatar.y }]), ...this.botFeet()];
     const cars = stepTraffic(this.traffic, dt, this.speed, walkers, this.cars?.footprints());
     const view = this.cameras.main.worldView;
     this.cars?.reclaim(dt, this.traffic.blockers, { x: view.x, y: view.y, w: view.width, h: view.height }, [...trafficBoxes(this.traffic), ...walkers.map(footArea)]);
@@ -886,7 +895,7 @@ class WorldSceneV2 extends Phaser.Scene {
       this.route = [];
       this.marker.setVisible(false);
       this.lookDir = { x: 0, y: 0 };
-      this.cars.drive(dt, { vx, vy }, this.mode === 'avatar', this.traffic ? trafficBoxes(this.traffic) : []);
+      this.cars.drive(dt, { vx, vy }, this.mode === 'avatar', this.traffic ? trafficBoxes(this.traffic) : [], this.botFeet());
       return;
     }
     if (this.actions?.seat) {

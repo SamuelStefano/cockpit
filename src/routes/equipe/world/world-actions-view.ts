@@ -4,7 +4,7 @@ import type { V2Layout } from './world-v2-layout';
 import type { Prompt } from './world-player-cars';
 import { VillageActions } from './world-actions';
 import { readSigns, type ReadSign } from './world-signs';
-import { playerSeats } from './world-sit';
+import { playerSeats, standSpot } from './world-sit';
 
 const TAP_MS = 350;
 const PAD = 10;
@@ -18,6 +18,7 @@ export interface ActionsHost {
   font: string;
   depth: number;
   taken: () => Pt[];
+  free: (p: Pt) => boolean;
 }
 
 export class VillageActionsView extends VillageActions {
@@ -25,7 +26,7 @@ export class VillageActionsView extends VillageActions {
   private shown: ReadSign | null = null;
 
   constructor(private readonly host: ActionsHost) {
-    super(host.map, readSigns(host.map), playerSeats(host.layout), host.avatar, host.taken);
+    super(host.map, readSigns(host.map), playerSeats(host.layout), host.avatar, host.taken, (back) => standSpot(host.map, host.layout.reach, back, host.free));
   }
 
   private onPrompt(p: Pt): boolean {

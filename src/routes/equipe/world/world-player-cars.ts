@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { footBlocked, type Box, type Solids } from './world-collision';
-import { addSolid, exitSpot, nearestBox, removeSolid } from './world-car-door';
-import { reclaimCar } from './world-car-return';
+import { NO_ROOM_MS, addSolid, carPrompt, exitSpot, nearestBox, removeSolid } from './world-car-door';
+import { footArea, reclaimCar } from './world-car-return';
 import { avoidCars, stepCar, type CarState, type DriveInput } from './world-drive';
 import { boxOnRoad, roadTiles } from './world-road-mask';
 import { footBox, spriteBase } from './world-vehicle-size';
@@ -48,6 +48,7 @@ export class PlayerCars {
   private readonly cars: Car[];
   private readonly road: Set<number>;
   private current: Car | null = null;
+  private noRoomUntil = 0;
 
   constructor(private readonly host: PlayerCarsHost) {
     const { map } = host;
@@ -86,6 +87,7 @@ export class PlayerCars {
     if (!car) return false;
     removeSolid(this.host.map, this.host.solids, car.box);
     this.current = car;
+    this.noRoomUntil = 0;
     this.host.avatar.setVisible(false).setPosition(car.state.x, car.state.y);
     this.host.avatarLabel.setVisible(false);
     return true;
@@ -101,7 +103,11 @@ export class PlayerCars {
       const t = tileAt(map, p.x, p.y - 1);
       return reach.has(t.y * map.width + t.x) && !footBlocked(map, solids, p.x, p.y);
     });
-    if (!spot) { removeSolid(map, solids, car.box); return; }
+    if (!spot) {
+      removeSolid(map, solids, car.box);
+      this.noRoomUntil = this.host.scene.time.now + NO_ROOM_MS;
+      return;
+    }
     car.state.speed = 0;
     this.current = null;
     this.draw(car);
@@ -140,12 +146,12 @@ export class PlayerCars {
     }
   }
 
-  drive(dtMs: number, keys: DriveInput, active: boolean, traffic: readonly Box[]): void {
+  drive(dtMs: number, keys: DriveInput, active: boolean, traffic: readonly Box[], walkers: readonly Pt[]): void {
     const car = this.current;
     if (!car) return;
     const input = !active ? { vx: 0, vy: 0 } : keys.vx !== 0 || keys.vy !== 0 ? keys : this.pointerInput();
     const before = car.state;
-    const fits = avoidCars(car.model, before, traffic, (b) => boxOnRoad(this.host.map, this.road, b));
+    const fits = avoidCars(car.model, before, traffic, (b) => boxOnRoad(this.host.map, this.road, b), walkers.map(footArea));
     car.state = stepCar(car.model, before, input, dtMs, fits);
     car.odo += Math.hypot(car.state.x - before.x, car.state.y - before.y);
     car.box = footBox(car.model, car.state.face, car.state);
@@ -165,7 +171,7 @@ export class PlayerCars {
     const { prompt } = this.host;
     prompt.c.setVisible(visible && !!car);
     if (!car) return;
-    prompt.say(this.current ? 'E · Sair do carro' : 'E · Dirigir');
+    prompt.say(carPrompt(!!this.current, this.host.scene.time.now, this.noRoomUntil));
     const b = footBox(car.model, car.state.face, car.state);
     prompt.c.setPosition(Math.round(car.state.x), Math.round(b.y + b.h - car.sprite.displayHeight / 2 - 24));
   }
