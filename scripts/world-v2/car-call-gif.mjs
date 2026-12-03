@@ -4,12 +4,13 @@ import { copyFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+const [width, height] = (process.argv[3] ?? '800x700').split('x').map(Number);
 const out = mkdtempSync(join(tmpdir(), 'car-call-'));
 const srv = spawn('npm', ['run', 'dev'], { stdio: 'ignore', detached: true });
 try {
   await new Promise((r) => setTimeout(r, 12000));
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 800, height: 700 } });
+  const page = await browser.newPage({ viewport: { width, height }, hasTouch: width < 640 });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -22,7 +23,10 @@ try {
   await burst(600);
   const call = page.getByRole('button', { name: 'Chamar carro' });
   console.log('button', JSON.stringify(await call.boundingBox()));
-  await call.click();
+  await (width < 640 ? call.tap() : call.click());
+  await page.waitForTimeout(150);
+  console.log('after call', await page.evaluate(() => `${window.scrollY} ${document.activeElement?.textContent?.slice(0, 40)}`));
+  await page.screenshot({ path: `${out}/called.png` });
   await burst(1200);
   await page.keyboard.press('e');
   await burst(600);
@@ -39,6 +43,7 @@ try {
   await browser.close();
   execFileSync('ffmpeg', ['-y', '-framerate', '8', '-i', `${out}/f%04d.png`, '-vf', 'scale=480:-1:flags=neighbor,split[a][b];[a]palettegen=max_colors=64[p];[b][p]paletteuse=dither=none', `${out}/out.gif`], { stdio: 'ignore' });
   copyFileSync(`${out}/out.gif`, process.argv[2] ?? 'car-call.gif');
+  copyFileSync(`${out}/called.png`, `${process.argv[2] ?? 'car-call.gif'}.png`);
 } finally {
   process.kill(-srv.pid);
 }
