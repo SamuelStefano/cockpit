@@ -387,6 +387,9 @@ def facade(w, b, by, F, door_x):
         for r in range(roof_rows):
             row = "eave" if r == roof_rows - 1 else "top"
             w.put("ext", "roof_%s_%s_%s" % (roof, row, p), x + i, by + r, "furniture_high")
+            # the side walls go on under the roof: walk behind it indoors, never out through its ends
+            if p != "m":
+                w.put("int", "cap_left" if p == "l" else "cap_right", x + i, by + r, "walls")
         X = x + i
         if X == door_x:
             w.put("ext", "wall_%s_%s" % (wall, p), X, wy, "ground2", route=False)

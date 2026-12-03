@@ -53,6 +53,52 @@ describe('prop hitboxes', () => {
   });
 });
 
+describe('house wall caps', () => {
+  const houses = objects(map).filter((o) => ['house', 'meeting'].includes(String(propsOf(o).kind)));
+
+  // Flood the avatar footprint from the middle of the room with the door sealed: it must stay in the house.
+  it('lets the avatar reach the wall art and never slip through it, in every house', () => {
+    expect(houses.length).toBeGreaterThanOrEqual(13);
+    for (const h of houses) {
+      const p = propsOf(h);
+      const sealed = solids.slice();
+      // A facade door is a passage as deep as the facade, which starts at the door tile.
+      const step = p.door === 'top' ? 1 : p.door === 'bottom' ? -1 : 0;
+      for (let k = 0; k < (step ? 4 : 1); k++) {
+        const [dx, dy] = [Number(p.doorX), Number(p.doorY) + k * step];
+        sealed[dy * map.width + dx] = [{ x: dx * T, y: dy * T, w: T, h: T }];
+      }
+      const queue: [number, number][] = [];
+      for (let y = h.y + T; y < h.y + h.height && !queue.length; y += 4) {
+        const x = h.x + h.width / 2;
+        if (y > h.y + h.height / 2 && !footBlocked(map, sealed, x, y)) queue.push([x, y]);
+      }
+      expect(queue.length, h.name).toBe(1);
+      const seen = new Set([queue[0]!.join()]);
+      let minX = Infinity;
+      let maxX = -Infinity;
+      while (queue.length) {
+        const [x, y] = queue.pop()!;
+        expect(x > h.x && x < h.x + h.width && y > h.y && y < h.y + h.height + 1, `${h.name} leaks at ${x},${y}`).toBe(true);
+        minX = Math.min(minX, x);
+        maxX = Math.max(maxX, x);
+        for (const [nx, ny] of [[x + 4, y], [x - 4, y], [x, y + 4], [x, y - 4]] as const) {
+          if (!seen.has(`${nx},${ny}`) && !footBlocked(map, sealed, nx, ny)) { seen.add(`${nx},${ny}`); queue.push([nx, ny]); }
+        }
+      }
+      expect(maxX - minX, h.name).toBeGreaterThan(h.width - 4 * T);
+    }
+  });
+
+  it('frees the see-through part of each side cap from outside', () => {
+    for (const h of houses) {
+      const y = h.y + h.height / 2;
+      expect(footBlocked(map, solids, h.x + 8, y), `${h.name} west`).toBe(false);
+      expect(footBlocked(map, solids, h.x + h.width - 8, y), `${h.name} east`).toBe(false);
+    }
+  });
+});
+
 describe('footBlocked', () => {
   it('never frees a walkable tile center nor opens the map border', () => {
     const blocked = blockedTiles(map);

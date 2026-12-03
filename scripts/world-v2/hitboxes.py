@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Pixel hitboxes for every blocking prop tile, read from the tileset art (alpha).
 Writes src/routes/equipe/world/hitboxes.json: {tileset: {local id: [x, y, w, h]}} in tile pixels.
+The "<tileset>:walls" entries are the thin caps around the house interiors, read only on the walls layer.
 Tiles not listed keep the full 32x32 square (walls, water, buildings)."""
 import json
 import os
@@ -12,6 +13,8 @@ OUT = os.path.join(ROOT, "src", "routes", "equipe", "world", "hitboxes.json")
 T = 32
 SOLID = 200
 
+# top, side and bottom caps of a house: a strip of wall, the rest of the tile is see-through
+WALL_CAP = "cap_"
 # only the foot touches the ground: trunk, pole, pot
 THIN = ("_trunk", "lamp_day", "lamp_floor", "signpost", "plant_", "flower_pot", "easel", "dock_bollard", "bush_")
 # stay full squares: they stand on water or are building-sized
@@ -71,6 +74,15 @@ def main():
                     for b in base:
                         b[1], b[3] = top, bottom - top
         out[name] = boxes
+        caps = {}
+        for item, info in meta["items"].items():
+            i = info.get("id", info.get("ids", [[None]])[0][0])
+            if item.startswith(WALL_CAP) and i in blocking:
+                x, y = (i % cols) * T, (i // cols) * T
+                x0, y0, x1, y1 = opaque_box(sheet.crop((x, y, x + T, y + T)))
+                caps[str(i)] = [x0, y0, x1 - x0, y1 - y0]
+        if caps:
+            out[name + ":walls"] = caps
     with open(OUT, "w") as f:
         json.dump(out, f, separators=(",", ":"), sort_keys=True)
         f.write("\n")
