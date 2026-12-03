@@ -1,6 +1,7 @@
 import type { WebSocket } from 'ws';
 import type { ClientMsg } from '../../shared/protocol';
 import { isTeamPaused, queryTeamLog, readTeamLog, setTeamPaused } from '../team-log';
+import type { PanelPauser } from '../../shared/village-panel';
 import { broadcast, send } from './broadcast';
 
 const ID_RE = /^[a-z0-9]{4,24}$/;
@@ -18,8 +19,8 @@ export function sendTeamPaused(ws: WebSocket): void {
   send(ws, { t: 'team-paused', paused: isTeamPaused() });
 }
 
-export async function setTeamPause(ws: WebSocket, paused: unknown): Promise<void> {
+export async function setTeamPause(ws: WebSocket, paused: unknown, by?: PanelPauser): Promise<void> {
   if (typeof paused !== 'boolean') { send(ws, { t: 'error', message: 'pausa inválida' }); return; }
-  await setTeamPaused(paused);
+  await setTeamPaused(paused, by);
   broadcast({ t: 'team-paused', paused });
 }
