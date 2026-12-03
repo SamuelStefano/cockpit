@@ -15,7 +15,7 @@ const v = (id: string, over: Partial<BotView['bot']> = {}, state: BotView['state
 });
 const base = () => ({
   views: [v('lia', { primary: true }, 'waiting'), v('growth', { parentId: 'lia' }, 'working')],
-  connected: true, isAdmin: true, bots: [] as TeamBot[], onOpenChat: vi.fn(),
+  connected: true, isAdmin: true, bots: [] as TeamBot[], onOpenChat: vi.fn(), onNewChat: vi.fn(),
   cron: { crons: [] as Cron[], loaded: true, onCronsGet: vi.fn(), onCronSave: vi.fn(), onCronDelete: vi.fn(), onCronRun: vi.fn() },
   memory: { memories: [], loaded: true, onList: vi.fn(), onSave: vi.fn(), onDelete: vi.fn() },
   onGo: vi.fn(),

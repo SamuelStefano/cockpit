@@ -48,4 +48,13 @@ describe('NpcDialog', () => {
     expect(actions.className).toContain('shrink-0');
     expect(root.style.maxHeight).toContain('min(70%');
   });
+  it('opens a new chat from the computer, and offers nothing while recording', () => {
+    const onUseComputer = vi.fn();
+    const props = { bot, talk: { ...initialTalk, botId: 'a', snapshot: snap }, following: false, side: 'bottom' as const, onSend: noop, onOpenPc: noop, onUseComputer, onFollow: noop, onClose: noop };
+    const { rerender } = render(<NpcDialog {...props} recording={false} />);
+    fireEvent.click(screen.getByText('Usar o computador'));
+    expect(onUseComputer).toHaveBeenCalledOnce();
+    rerender(<NpcDialog {...props} recording />);
+    expect(screen.queryByText('Usar o computador')).toBeNull();
+  });
 });
