@@ -1,7 +1,8 @@
 import type Phaser from 'phaser';
 import { footBlocked, type Box, type Solids } from './world-collision';
 import { addSolid, exitSpot, nearestBox, removeSolid } from './world-car-door';
-import { stepCar, type CarState, type DriveInput } from './world-drive';
+import { reclaimCar } from './world-car-return';
+import { avoidCars, stepCar, type CarState, type DriveInput } from './world-drive';
 import { boxOnRoad, roadTiles } from './world-road-mask';
 import { footBox, spriteBase } from './world-vehicle-size';
 import { VEHICLE_MODELS, type VehicleModel } from './world-traffic';
@@ -39,6 +40,8 @@ interface Car {
   box: Box;
   sprite: Phaser.GameObjects.Sprite;
   odo: number;
+  home: CarState;
+  blockedMs: number;
 }
 
 export class PlayerCars {
@@ -53,7 +56,7 @@ export class PlayerCars {
       const p = propsOf(o);
       const model = VEHICLE_MODELS.find((m) => m === p.model) ?? 'hatch';
       const state: CarState = { x: o.x, y: o.y, face: p.face === 'down' ? 'down' : 'up', speed: 0 };
-      const car: Car = { model, state, box: footBox(model, state.face, state), sprite: host.scene.add.sprite(0, 0, host.texture, 0).setOrigin(0.5, 1), odo: 0 };
+      const car: Car = { model, state, box: footBox(model, state.face, state), sprite: host.scene.add.sprite(0, 0, host.texture, 0).setOrigin(0.5, 1), odo: 0, home: state, blockedMs: 0 };
       addSolid(map, host.solids, car.box);
       this.draw(car);
       return car;
@@ -120,12 +123,30 @@ export class PlayerCars {
     return Math.abs(dx) > Math.abs(dy) ? { vx: Math.sign(dx), vy: 0 } : { vx: 0, vy: Math.sign(dy) };
   }
 
-  drive(dtMs: number, keys: DriveInput, active: boolean): void {
+  reclaim(dtMs: number, blockers: ReadonlySet<Box>, view: Box): void {
+    const { map, solids } = this.host;
+    const homes = this.cars.map((c) => c.home);
+    for (const car of this.cars) {
+      const blocking = car !== this.current && blockers.has(car.box);
+      const others = this.cars.filter((c) => c !== car).map((c) => c.box);
+      const { blockedMs, spot } = reclaimCar(car, blocking, dtMs, view, homes, others);
+      car.blockedMs = blockedMs;
+      if (!spot) continue;
+      removeSolid(map, solids, car.box);
+      car.state = { ...spot };
+      car.box = footBox(car.model, spot.face, spot);
+      addSolid(map, solids, car.box);
+      this.draw(car);
+    }
+  }
+
+  drive(dtMs: number, keys: DriveInput, active: boolean, traffic: readonly Box[]): void {
     const car = this.current;
     if (!car) return;
     const input = !active ? { vx: 0, vy: 0 } : keys.vx !== 0 || keys.vy !== 0 ? keys : this.pointerInput();
     const before = car.state;
-    car.state = stepCar(car.model, before, input, dtMs, (b) => boxOnRoad(this.host.map, this.road, b));
+    const fits = avoidCars(car.model, before, traffic, (b) => boxOnRoad(this.host.map, this.road, b));
+    car.state = stepCar(car.model, before, input, dtMs, fits);
     car.odo += Math.hypot(car.state.x - before.x, car.state.y - before.y);
     car.box = footBox(car.model, car.state.face, car.state);
     this.host.avatar.setPosition(car.state.x, car.state.y);
