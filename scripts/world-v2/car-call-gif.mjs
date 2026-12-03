@@ -35,7 +35,7 @@ try {
   await page.keyboard.press('c');
   await burst(1500);
   await browser.close();
-  execFileSync('python3', ['-c', "import glob,sys\nfrom PIL import Image\nd=sys.argv[1]\nf=[Image.open(p).convert('RGB').resize((480,315),0).quantize(64) for p in sorted(glob.glob(d+'/f*.png'))]\nf[0].save(d+'/out.gif',save_all=True,append_images=f[1:],duration=130,loop=0,optimize=True)", out]);
+  execFileSync('ffmpeg', ['-y', '-framerate', '8', '-i', `${out}/f%04d.png`, '-vf', 'scale=480:-1:flags=neighbor,split[a][b];[a]palettegen=max_colors=64[p];[b][p]paletteuse=dither=none', `${out}/out.gif`], { stdio: 'ignore' });
   console.log(`GIFSTART\n${readFileSync(`${out}/out.gif`).toString('base64').replace(/.{1,200}/g, '$&\n')}GIFEND`);
 } finally {
   process.kill(-srv.pid);
