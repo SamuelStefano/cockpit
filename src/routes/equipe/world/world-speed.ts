@@ -4,6 +4,14 @@ export const AVATAR_SPEED = 130;
 
 export const avatarStep = (dtMs: number, running: boolean): number => (runSpeed(AVATAR_SPEED, running) * dtMs) / 1000;
 
+const ANIM_MAX = 2.5;
+
+// The speed buttons move only the player. Above 1x the player runs the same frame step several
+// times, so collisions and car physics behave exactly as at 1x.
+export const playerTicks = (dtMs: number, speed: number): number[] => (speed < 1 ? [dtMs * speed] : Array<number>(Math.round(speed)).fill(dtMs));
+
+export const gaitScale = (speed: number): number => Math.min(ANIM_MAX, speed);
+
 export const WORLD_SPEED_STORAGE_KEY = 'deck.world.speed';
 export const WORLD_SPEEDS = [0.5, 1, 2, 4] as const;
 export const DEFAULT_WORLD_SPEED = 1;
