@@ -26,7 +26,8 @@ try {
   await page.mouse.click(mini.x + (t.x / W) * mini.width, mini.y + (t.y / H) * mini.height);
   await page.waitForTimeout(1500);
   const host = await page.locator('[data-world-ready] > div').first().boundingBox();
-  const cx = host.x + host.width / 2, cy = host.y + host.height / 2;
+  // the minimap click is coarse: this is the monitor seen in aim.png at this viewport
+  const cx = host.x + host.width / 2 - 25, cy = host.y + host.height / 2 - 31;
   await page.screenshot({ path: out + '/aim.png' });
   await page.mouse.move(cx, cy, { steps: 20 });
   await page.evaluate(([x, y]) => { const d = document.createElement('div'); d.style.cssText = `position:fixed;left:${x - 14}px;top:${y - 14}px;width:28px;height:28px;border:3px solid #ff4fd8;border-radius:50%;pointer-events:none;z-index:999`; document.body.append(d); setTimeout(() => d.remove(), 1200); }, [cx, cy]);
