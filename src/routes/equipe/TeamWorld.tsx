@@ -4,6 +4,8 @@ import type { TeamState } from '../../../shared/team-state';
 import type { TeamMessage } from '../../../shared/team-messages';
 import type { TeamWall } from '../../../shared/team-wall';
 import { isRunning, MEETING_LIMITS, type MeetingInput, type TeamMeeting } from '../../../shared/team-meeting';
+import type { VillagePanel } from '../../../shared/village-panel';
+import { BlockedHopsCard } from './BlockedHopsCard';
 import { MeetingPanel } from './MeetingPanel';
 import { NpcDialog } from './NpcDialog';
 import { WorldMinimap } from './WorldMinimap';
@@ -16,10 +18,12 @@ import { initialTalk, talkReducer, type TalkState } from './world/talk-state';
 import { navigateTo } from '../../lib/route-nav';
 import { agentPath } from '../../useRoute';
 import { demoMeeting, initialWorldUi, isDemo, parseInitialMode, worldUiReducer, type CameraMode } from './world/camera-mode';
-import { DEMO_BOTS, DEMO_ROLES, DEMO_COUNTS, DEMO_MEETING, DEMO_PROJECTS, demoMergedCounts, demoTeamState, demoWall } from './world/demo-data';
+import { DEMO_BOTS, DEMO_ROLES, DEMO_COUNTS, DEMO_MEETING, DEMO_PROJECTS, demoMergedCounts, demoPanel, demoPanelMode, demoTeamState, demoWall } from './world/demo-data';
 import { deriveWorld } from './world/world-state';
 import { useCelebrate } from './world/useCelebrate';
 import { useWallFeed } from './world/useWallFeed';
+import { useVillagePanelFeed } from './world/useVillagePanelFeed';
+import { botNamer, panelModel, type ClockHold, type PanelFeed } from './world/world-panel';
 import { useWallCues } from './world/useWallCues';
 import { useWorldMute } from './world/useWorldMute';
 import type { MergedCounts } from './world/world-celebrate';
@@ -51,6 +55,8 @@ interface TeamWorldProps {
   onWatchClose?: () => void;
   teamWall?: TeamWall | null;
   onTeamWallGet?: () => void;
+  villagePanel?: VillagePanel | null;
+  onVillagePanelGet?: () => void;
 }
 
 const DEMO_TEAM: TeamBot[] = DEMO_BOTS.map((b) => ({ id: b.id, name: b.name, label: DEMO_ROLES[b.id] ?? '', instructions: '', mascot: { shape: 'blob', color: '#3fd17f' }, profile: 'full', createdAt: 0, updatedAt: 0 }));
@@ -69,7 +75,7 @@ const chipOn = 'border-emerald-400/40 bg-emerald-500/20 text-emerald-200';
 
 // 2D team world: bots as NPCs on a plaza, projects as houses on a street. The
 // canvas only ever receives names, states and counts (see world-state.ts).
-export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeetingsGet, onMeetingStart, mergedCounts, teamMessages, paused = false, onPauseSet, talk, onTalkOpen, onTalkSend, onTalkClose, watch, onWatchOpen, onWatchClose, onNewChat, teamWall, onTeamWallGet }: TeamWorldProps) {
+export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeetingsGet, onMeetingStart, mergedCounts, teamMessages, paused = false, onPauseSet, talk, onTalkOpen, onTalkSend, onTalkClose, watch, onWatchOpen, onWatchClose, onNewChat, teamWall, onTeamWallGet, villagePanel = null, onVillagePanelGet }: TeamWorldProps) {
   const demo = useMemo(() => isDemo(location.search), []);
   const v2 = useMemo(() => isWorldV2(location.search, storedV2()), []);
   const mapError = v2 ? null : WORLD_ERROR;
@@ -125,6 +131,25 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
   const wallLive = useWallFeed(wallVisible && connected && !demo, onTeamWallGet);
   useWallCues(wallLive, teamWall);
   const wallItems = useMemo(() => (demo ? demoWall(tick) : teamWall?.items ?? []), [demo, tick, teamWall]);
+  const polled = useVillagePanelFeed(connected && !demo, villagePanel, onVillagePanelGet);
+  const demoFeed = useMemo((): PanelFeed | null => {
+    if (!demo) return null;
+    const mode = demoPanelMode(location.search);
+    if (mode === 'loading' || mode === 'offline') return { status: mode };
+    const now = Date.now();
+    return { status: 'live', panel: demoPanel(now, mode), receivedAt: now, now };
+  }, [demo, tick]);
+  const feed = demoFeed ?? polled;
+  const openTasks = demo ? true : state ? state.bots.some((b) => !!b.task) : null;
+  const hold = useRef<ClockHold | null>(null);
+  const village = useMemo(() => {
+    const next = panelModel(feed, openTasks, botNamer(demo ? DEMO_TEAM : bots), hold.current);
+    hold.current = next.hold;
+    return next.model;
+  }, [feed, openTasks, demo, bots]);
+  const [carrierOpen, setCarrierOpen] = useState(false);
+  useEffect(() => { world.current?.setPanel?.(village); }, [village, ready]);
+  useEffect(() => { if (!village.carrier) setCarrierOpen(false); }, [village.carrier]);
   const onTalkOpenRef = useRef(onTalkOpen);
   onTalkOpenRef.current = onTalkOpen;
   const viewRef = useRef(view);
@@ -157,6 +182,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
         onToggleBot: (id) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= MEETING_LIMITS.maxParticipants ? p : [...p, id])),
         onSpeedChange: setSpeed,
         onWallVisible: setWallVisible,
+        onOpenCarrier: () => setCarrierOpen(true),
         onReady: () => { setReady(true); h.update(viewRef.current); },
         onError: () => { if (!dead) setFailed(true); },
       } as Parameters<typeof create>[0]);
@@ -273,6 +299,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
           onClose={closeTalk}
         />
       )}
+      {carrierOpen && village.carrier && !ui.recording && <BlockedHopsCard carrier={village.carrier} onClose={() => setCarrierOpen(false)} />}
       {watchId && watch && watchBot && !ui.recording && <AgentModal bot={watchBot} watch={watch} onClose={closeWatch} />}
       {ui.recording && (
         <button type="button" aria-label="Sair da gravação" className="absolute right-2 top-2 h-7 w-7 rounded-full border border-white/10 bg-white/5 text-[11px] text-white/40 opacity-30 hover:opacity-100" onClick={() => dispatch({ t: 'exit-recording' })}>×</button>

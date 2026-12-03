@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import type { PanelModel } from './world-panel';
 import type { DepartmentId } from '../../../../shared/departments';
 import type { TeamWallItem } from '../../../../shared/team-wall';
 import type { MinimapSnapshot } from './world-minimap';
@@ -80,6 +81,7 @@ export interface WorldOptions {
   onReady?: () => void;
   onSpeedChange?: (speed: number) => void;
   onWallVisible?: (visible: boolean) => void;
+  onOpenCarrier?: () => void;
 }
 
 export interface WorldHandle {
@@ -99,6 +101,7 @@ export interface WorldHandle {
   scrollTo?: (x: number, y: number) => void;
   minimap?: () => MinimapSnapshot;
   setWall?: (items: readonly TeamWallItem[]) => void;
+  setPanel?: (model: PanelModel) => void;
   refresh: () => void;
   destroy: () => void;
 }
