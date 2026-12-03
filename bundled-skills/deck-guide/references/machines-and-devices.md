@@ -53,6 +53,47 @@ service's environment. Without it, the same flags exist on `npx tsx server/agent
 
 These commands only touch the local trust list; the relay cannot add a device.
 
+## Turning a Windows or WSL machine off
+
+Off means off: it stays that way after a reboot, and nothing is uninstalled.
+
+- In the app: Configurações, Máquina, **Desligar o Deck nesta máquina** (owner only). The box
+  goes offline; turning it back on can only be done on the machine.
+- On the machine: `deckctl machine off|on|status` (`--dry-run` prints the plan).
+- WSL, without deckctl: `bash ~/.deck-src/scripts/deck-power.sh off`, then in Windows
+  `wsl --shutdown` (the script never runs it). Back on, from PowerShell:
+  `wsl -- bash ~/.deck-src/scripts/deck-power.sh on`.
+- Native Windows: `powershell -NoProfile -ExecutionPolicy Bypass -File "$HOME\.deck-src\scripts\deck-power.ps1" off` (or `on`, `status`).
+
+`off` disables the `DeckWslKeepAlive*` and `deck-agent` tasks, the systemd units or the nohup
+loop and the optional vps-guard schedule, and writes the markers `~/.deck-agent/off` and
+`%UserProfile%\.deck-off`. A step that needs sudo or administrator is listed as `FALTOU` with
+the exact command. Running the install line again also turns the machine back on.
+
+Optional, to limit WSL memory, the person edits `%UserProfile%\.wslconfig` themselves (the Deck
+never writes it), with 4GB or a quarter of the PC's RAM:
+
+```
+[wsl2]
+memory=4GB
+
+[experimental]
+autoMemoryReclaim=gradual
+```
+
+### A heavy executor on that PC
+
+If `~/.cockpit/executor.json` on the Deck machine reaches the PC by ssh and calls `wsl`, every
+job would boot WSL again. Guard BOTH `probe` and `run`: the remote Windows command (cmd) must
+check the marker before any `wsl` call:
+
+```
+if exist "%USERPROFILE%\.deck-off" (exit /b 75) else wsl -d Ubuntu -- <command>
+```
+
+Exit code 75 means "turned off by the owner": the waiting jobs fail with that message and
+are not retried. Send them again after turning the PC on.
+
 ## Updates
 
 The agent updates itself: about 1 minute after boot and every ~10 minutes it fetches

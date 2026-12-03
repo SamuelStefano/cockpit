@@ -13,7 +13,7 @@ export const ROOT_ONLY: ReadonlySet<ClientMsg['t']> = new Set<ClientMsg['t']>([
   'points-dfl-get', 'points-dfl-sync', 'points-dfl-change', 'points-dfl-invoice',
   'pontos-agent-tasks', 'drafts-get', 'drafts-op',
   'admin-env-set', 'admin-env-unset', 'admin-mcp-add', 'admin-mcp-remove',
-  'admin-cli-install', 'admin-cli-update', 'admin-deck-restart',
+  'admin-cli-install', 'admin-cli-update', 'admin-deck-restart', 'admin-deck-off',
   'agent-add-custom', 'agent-probe-draft', 'provider-probe',
   'claude-import-scan', 'claude-import-apply', 'claude-account-get', 'claude-logout',
   'versions-restore',

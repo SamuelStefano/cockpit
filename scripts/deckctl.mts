@@ -25,6 +25,8 @@ import {
 import { MEETING_LIMITS, type TeamMeeting } from '../shared/team-meeting';
 import { DEPARTMENTS, isDepartmentId, type DepartmentId } from '../shared/departments';
 import { isActive, jobExitCode, type ExecutorState, type HeavyJob } from '../shared/heavy-job';
+import { runPowerScript, type PowerAction } from '../server/deck-power';
+import { inFlight } from '../server/deck-ops';
 import { buildTaskPrompt, buildContinuePrompt } from '../shared/canvas-prompt';
 import { ctxWindow } from '../src/routes/canvas/term-stats-view';
 import { mergeBoard } from '../src/routes/canvas/canvas-board';
@@ -1976,6 +1978,22 @@ async function cmdHeavy(args: string[], json: boolean): Promise<void> {
 
 // --- main --------------------------------------------------------------
 
+export function parseMachineAction(sub: string | undefined): PowerAction {
+  if (sub === 'off' || sub === 'on' || sub === 'status') return sub;
+  throw new Error('use: deckctl machine off|on|status');
+}
+
+// Local on purpose, no WebSocket: `on` has to work while the Deck is down.
+async function cmdMachine(positional: string[], flags: Record<string, unknown>): Promise<void> {
+  const action = parseMachineAction(positional[0]);
+  const dryRun = flags['dry-run'] === true;
+  if (action === 'off' && !dryRun && flags.force !== true) {
+    const flying = await inFlight();
+    if (flying > 0) fail(`${flying} turn(s) in flight: use --force to turn off anyway`);
+  }
+  process.exitCode = runPowerScript(action, dryRun);
+}
+
 const HELP = `deckctl — orchestrate the Deck canvas from a terminal
 
 Usage: deckctl <command> [args] [--json]
@@ -2013,6 +2031,7 @@ Usage: deckctl <command> [args] [--json]
   meeting list | meeting show <id>          meetings, newest first / one meeting (round 1 stays sealed until it closes)
   heavy run <repo> <branch> [--dir d] [--as BOT] [--wait] -- <command...>   queue heavy work (tests, build, e2e, render) on the executor; --wait blocks and exits with the job's code
   heavy list | heavy show <id> | heavy cancel <id>   executor jobs, newest first / status + log tail / cancel a queued or running job
+  machine off|on|status [--dry-run] [--force]   switch the Deck of THIS machine off (stays off across reboots) or on; off refuses with turns in flight without --force
   status                                    one-screen overview + alerts (pending questions, hot-context sessions)
   triage [--apply] [--limit N]              score every session KEEP/PURGE/REVIEW (dry-run by default; --apply acts)
 
@@ -2100,6 +2119,7 @@ async function main(): Promise<void> {
     case 'meeting': return cmdMeeting(positional, flags, json);
     case 'village': return cmdVillage(positional, flags, json);
     case 'heavy': return cmdHeavy(rest, json);
+    case 'machine': return cmdMachine(positional, flags);
     case 'status': return cmdStatus();
     case 'triage': return cmdTriage(flags, json);
     default:

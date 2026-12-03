@@ -1,3 +1,4 @@
+import { EXECUTOR_OFF_ERROR } from '../shared/heavy-job';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -21,7 +22,7 @@ interface Timer { fn: () => void; ms: number; live: boolean }
 
 let dir: string;
 let clock: number;
-let online: boolean;
+let online: boolean | 'off';
 let config: ExecutorConfig | null;
 let runs: Run[];
 let timers: Timer[];
@@ -153,6 +154,27 @@ describe('running', () => {
     await r.done;
     expect(runs[0].killed).toBe(true);
     expect((await getJobs())[0]).toMatchObject({ status: 'failed', error: 'tempo esgotado' });
+  });
+});
+
+describe('executor turned off by its owner', () => {
+  it('exit 75 fails the running and queued jobs without another run or retry', async () => {
+    const a = await start();
+    await vi.waitFor(() => expect(runs).toHaveLength(1));
+    await start({ command: 'npm run build' });
+    runs[0].h.onExit(75);
+    await a.done;
+    await vi.waitFor(async () => expect((await getJobs()).map((j) => j.status)).toEqual(['failed', 'failed']));
+    expect((await getJobs()).every((j) => j.error === EXECUTOR_OFF_ERROR)).toBe(true);
+    expect(runs).toHaveLength(1);
+    expect(liveTimer(RETRY_MS)).toBeUndefined();
+  });
+  it('a probe answering "off" never runs the job nor schedules a retry', async () => {
+    online = 'off';
+    await (await start()).done;
+    expect((await getJobs())[0]).toMatchObject({ status: 'failed', exitCode: 75, error: EXECUTOR_OFF_ERROR });
+    expect(runs).toHaveLength(0);
+    expect(liveTimer(RETRY_MS)).toBeUndefined();
   });
 });
 

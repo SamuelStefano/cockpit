@@ -12,7 +12,7 @@ AGENT_DIR="${DECK_AGENT_DIR:-$HOME/.deck-agent}"
 mkdir -p "$AGENT_DIR"
 exec 9>"$AGENT_DIR/agent.lock"
 if ! flock -n 9; then echo "[$(date -Is)] outro agente já roda — saindo"; exit 0; fi
-while true; do
+while [ ! -e "$AGENT_DIR/off" ]; do
   # Overrides locais por-box (NÃO versionado). O agente é quem spawna o run e avalia
   # o gate de bypass, então a flag COCKPIT_ALLOW_BYPASS precisa estar AQUI (não só no
   # backend). Sem o arquivo, nada muda (default seguro).

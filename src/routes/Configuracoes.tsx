@@ -76,7 +76,7 @@ export function Configuracoes({ route, role, nav, isMobile, connected, cockpit: 
             <Maquina
               stats={c.stats} health={c.health} onHealthList={c.onHealthList} isRoot={isRoot} adminOp={c.adminOp}
               onEnvSet={c.onEnvSet} onEnvUnset={c.onEnvUnset} onMcpAdd={c.onMcpAdd} onMcpRemove={c.onMcpRemove}
-              onCliInstall={c.onCliInstall} onCliUpdate={c.onCliUpdate} onDeckRestart={c.onDeckRestart}
+              onCliInstall={c.onCliInstall} onCliUpdate={c.onCliUpdate} onDeckRestart={c.onDeckRestart} onDeckOff={c.onDeckOff}
               claudeAccount={c.claudeAccount} claudeLogin={c.claudeLogin} onClaudeAccountGet={c.onClaudeAccountGet} onClaudeLogout={c.onClaudeLogout}
               onClaudeLoginStart={c.onClaudeLoginStart} onClaudeLoginCode={c.onClaudeLoginCode} onClaudeLoginCancel={c.onClaudeLoginCancel}
             />

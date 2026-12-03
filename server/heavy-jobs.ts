@@ -3,12 +3,12 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { TeamBot } from '../shared/protocol';
 import {
-  HEAVY_LIMITS, HUMAN, appendTail, buildArgv, coerceJob, finishJob, isActive, newJob, nextJob, stalledSince, startJob, validateJobInput,
+  EXECUTOR_OFF_ERROR, EXECUTOR_OFF_EXIT, HEAVY_LIMITS, HUMAN, appendTail, buildArgv, coerceJob, finishJob, isActive, newJob, nextJob, stalledSince, startJob, validateJobInput,
   type ExecutorState, type HeavyJob,
 } from '../shared/heavy-job';
 import { withFileLockAsync } from './ws/file-lock';
 import { teamFile } from './team-log';
-import type { ExecutorConfig, RunHandle, RunHandlers } from './heavy-executor';
+import type { ExecutorConfig, ProbeResult, RunHandle, RunHandlers } from './heavy-executor';
 
 export const RETRY_MS = 60_000;
 export const FLUSH_MS = 1_000;
@@ -90,9 +90,18 @@ export function failInterruptedJobs(now = Date.now()): Promise<boolean> {
   });
 }
 
+// An executor switched off by its owner gets no retries: every further attempt
+// would reach into that machine again.
+export function failQueuedAsOff(now: number): Promise<void> {
+  return serialize(async () => {
+    const all = await getJobs();
+    await writeJobs(trim(all.map((j) => (j.status === 'queued' ? finishJob(j, 'failed', now, { exitCode: EXECUTOR_OFF_EXIT, error: EXECUTOR_OFF_ERROR }) : j))));
+  });
+}
+
 export interface HeavyDeps {
   config: () => ExecutorConfig | null;
-  probe: (argv: string[]) => Promise<boolean>;
+  probe: (argv: string[]) => Promise<ProbeResult>;
   spawn: (argv: string[], h: RunHandlers) => RunHandle;
   getTeam: () => Promise<TeamBot[]>;
   publish: (executor: ExecutorState, jobs: HeavyJob[]) => void;
@@ -139,11 +148,11 @@ function schedulePump(deps: HeavyDeps): void {
   cancelRetry = deps.setTimer(() => { cancelRetry = null; void pump(deps); }, RETRY_MS);
 }
 
-async function probeNow(cfg: ExecutorConfig, deps: HeavyDeps): Promise<boolean> {
-  const online = await deps.probe(cfg.probe).catch(() => false);
-  view.online = online;
+async function probeNow(cfg: ExecutorConfig, deps: HeavyDeps): Promise<ProbeResult> {
+  const result = await deps.probe(cfg.probe).catch(() => false);
+  view.online = result === true;
   view.checkedAt = deps.now();
-  return online;
+  return result;
 }
 
 function runJob(job: HeavyJob, cfg: ExecutorConfig, deps: HeavyDeps): Promise<void> {
@@ -173,8 +182,11 @@ function runJob(job: HeavyJob, cfg: ExecutorConfig, deps: HeavyDeps): Promise<vo
       else if (cur.reason === 'timeout') done = finishJob(base, 'failed', now, { error: 'tempo esgotado' });
       else if (code === 0) done = finishJob(base, 'done', now, { exitCode: 0 });
       else if (code === null) done = finishJob(base, 'failed', now, { error: spawnError ?? 'processo encerrado sem código de saída' });
+      else if (code === EXECUTOR_OFF_EXIT) done = finishJob(base, 'failed', now, { exitCode: code, error: EXECUTOR_OFF_ERROR });
       else done = finishJob(base, 'failed', now, { exitCode: code });
-      void saveJob(done).catch(() => {}).then(() => { current = null; return publish(deps); }).catch(() => {}).then(() => resolve());
+      const switchedOff = done.error === EXECUTOR_OFF_ERROR;
+      if (switchedOff) view.online = false;
+      void saveJob(done).catch(() => {}).then(() => (switchedOff ? failQueuedAsOff(now) : undefined)).catch(() => {}).then(() => { current = null; return publish(deps); }).catch(() => {}).then(() => resolve());
     };
     try {
       cur.handle = deps.spawn(buildArgv(cfg.run, job), {
@@ -203,7 +215,9 @@ async function pumpOnce(deps: HeavyDeps): Promise<void> {
     if (jobs.some((j) => j.status === 'running')) return;
     const cfg = deps.config();
     if (!cfg) { view.online = null; await publish(deps); schedulePump(deps); return; }
-    const online = await probeNow(cfg, deps);
+    const probed = await probeNow(cfg, deps);
+    if (probed === 'off') { await failQueuedAsOff(deps.now()); continue; }
+    const online = probed;
     const stall = stalledSince(jobs, online, cfg.stallMin * 60_000, deps.now(), view.stalledSince);
     if (stall === undefined) delete view.stalledSince; else view.stalledSince = stall;
     await publish(deps);

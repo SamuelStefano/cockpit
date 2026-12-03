@@ -25,6 +25,7 @@ const parked = vi.hoisted(() => ({
 const awaiting = vi.hoisted(() => ({ clearAwaiting: vi.fn() }));
 const reg = vi.hoisted(() => {
   const threads = new Map<string, { handle: { kill: () => void }; sessionId?: string }>();
+  const busyFrame = vi.fn(() => ({ t: 'busy', keys: [...threads.keys()], startedAt: {} }));
   const onStop = vi.fn();
   // Espelha o real resolveThreadKey (server/ws/threads.ts): chave direta, senão
   // procura por sessionId — usado tanto pelo stopSession quanto pelo 'send'.
@@ -33,7 +34,7 @@ const reg = vi.hoisted(() => {
     for (const [k, t] of threads) if (t.sessionId === key) return k;
     return undefined;
   });
-  return {
+  return { busyFrame,
     threads,
     onStop,
     resolveThreadKey,
@@ -86,8 +87,14 @@ vi.mock('../admin-ops', () => admin);
 const deck = vi.hoisted(() => ({
   updateClaudeCli: vi.fn(async () => ({ ok: true, message: 'CLI 1 → 2' })),
   restartDeck: vi.fn(async () => ({ ok: true, message: 'agendado' })),
+  inFlight: vi.fn(async () => 0),
 }));
 vi.mock('../deck-ops', () => deck);
+const power = vi.hoisted(() => ({
+  checkDeckOff: vi.fn((_flying: number, _force: boolean) => ({ ok: true, message: 'desligando' })),
+  turnDeckOff: vi.fn(),
+}));
+vi.mock('../deck-power', () => power);
 vi.mock('../sessions/parse', () => parse);
 vi.mock('../sessions/index', () => ({ listSessions: vi.fn(async () => []), listArchived: vi.fn(async () => []) }));
 vi.mock('../sessions/search', () => ({ searchSessions: vi.fn(async () => []) }));
@@ -544,6 +551,30 @@ describe('admin-cli-update / admin-deck-restart', () => {
       expect(deck.restartDeck).not.toHaveBeenCalled();
       await vi.advanceTimersByTimeAsync(300);
       expect(deck.restartDeck).toHaveBeenCalledWith('now');
+    } finally { vi.useRealTimers(); }
+  });
+});
+
+describe('admin-deck-off', () => {
+  it('refuses outside the loopback box', async () => {
+    cfg.CONFIG.localOnly = false;
+    await handle(ws, { t: 'admin-deck-off' } as ClientMsg);
+    expect(power.checkDeckOff).not.toHaveBeenCalled();
+    expect(bc.send).toHaveBeenCalledWith(ws, { t: 'admin-op', ok: false, message: 'desligar o Deck só no loopback' });
+  });
+
+  it('answers first, then launches; a refusal launches nothing', async () => {
+    vi.useFakeTimers();
+    try {
+      power.checkDeckOff.mockReturnValueOnce({ ok: false, message: 'em voo' });
+      await handle(ws, { t: 'admin-deck-off' } as ClientMsg);
+      await vi.advanceTimersByTimeAsync(500);
+      expect(power.turnDeckOff).not.toHaveBeenCalled();
+      await handle(ws, { t: 'admin-deck-off', force: true } as ClientMsg);
+      expect(power.checkDeckOff).toHaveBeenLastCalledWith(0, true);
+      expect(power.turnDeckOff).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(500);
+      expect(power.turnDeckOff).toHaveBeenCalledOnce();
     } finally { vi.useRealTimers(); }
   });
 });

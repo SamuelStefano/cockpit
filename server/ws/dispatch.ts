@@ -57,7 +57,8 @@ import { hideSession, unhideSession, purgeSession, setTitle, setNote } from '../
 import { parseSession, parseFullSession } from '../sessions/parse';
 import { collectHealth } from '../health';
 import { setEnv, unsetEnv, addMcp, removeMcp, installCli, envNameAllowedRemotely, claudeReady } from '../admin-ops';
-import { updateClaudeCli, restartDeck } from '../deck-ops';
+import { updateClaudeCli, restartDeck, inFlight } from '../deck-ops';
+import { checkDeckOff, turnDeckOff } from '../deck-power';
 import { CONFIG } from '../config';
 import { send, broadcast } from './broadcast';
 import { claudeLogin } from '../claude-login';
@@ -70,7 +71,7 @@ import { copyHintCommand, IMPORT_KINDS } from '../../shared/claude-import';
 import { detach } from './detach';
 import { rotateBot } from '../team-rotate';
 import { botLiveKey, botLiveCount, startRun, routeSend, drainParked, runParkedInBackground, runParkedNow, acceptResumeOffer, refreshBusyElsewhere, orchestratorPaneTarget, type BgRunReject, type NowRunReject } from './runs';
-import { threads, stopSession, resolveThreadKey, runningSessionIds } from './threads';
+import { busyFrame, threads, stopSession, resolveThreadKey, runningSessionIds } from './threads';
 import { clearAwaiting } from './awaiting';
 import { addParked, removeParked, editParked, moveParked, clearParked, retryParked, retargetParked, parkedView, isQueuePaused, setQueuePaused, REJECT_MESSAGE } from './parked';
 import { refreshModels, withAgents, getLastModels } from './models';
@@ -1468,6 +1469,19 @@ export async function handle(ws: WebSocket, msg: ClientMsg, role?: Role, ctx: Ha
       const r = await restartDeck('idle');
       send(ws, { t: 'admin-op', ok: r.ok, message: r.message });
       send(ws, { t: 'health', health: await collectHealth() });
+      return;
+    }
+    case 'admin-deck-off': {
+      if (!CONFIG.localOnly) {
+        send(ws, { t: 'admin-op', ok: false, message: 'desligar o Deck só no loopback' });
+        return;
+      }
+      // pgrep does not exist on Windows: this process's own turns count too.
+      const flying = Math.max(await inFlight(), busyFrame().keys.length);
+      const r = checkDeckOff(flying, msg.force === true);
+      send(ws, { t: 'admin-op', ok: r.ok, message: r.message });
+      // The script kills this process: let the answer leave first.
+      if (r.ok) setTimeout(() => turnDeckOff(), 500);
       return;
     }
     // Único caminho de upload: o browser fatia o base64 em chunks (cada frame sob o
