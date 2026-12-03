@@ -58,4 +58,10 @@ export function parseFocus(search: string): { house: string; zoom: number } | nu
 
 export const isDemo = (search: string): boolean => new URLSearchParams(search).get('demo') === '1';
 
+// QA only: ?demo=1&at=tx,ty drops the avatar on a tile.
+export function parseSpawn(search: string): { x: number; y: number } | null {
+  const m = /^(\d{1,3}),(\d{1,3})$/.exec(new URLSearchParams(search).get('at') ?? '');
+  return m && isDemo(search) ? { x: Number(m[1]), y: Number(m[2]) } : null;
+}
+
 export const demoMeeting = (search: string): boolean => new URLSearchParams(search).get('meeting') === '1';
