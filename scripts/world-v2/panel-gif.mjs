@@ -38,7 +38,7 @@ try {
   console.log('canvas', JSON.stringify(canvas));
   await phone.screenshot({ path: `${out}/phone.png` });
   await phone.close();
-  for (const [name, query] of [['tap', 'mode=avatar&panel=paused&at=50,32'], ['god', 'mode=god&panel=live'], ['house', 'mode=god&panel=live&focus=prefeitura&zoom=1'], ['offline', 'mode=avatar&panel=offline&at=50,32']]) {
+  for (const [name, query] of [['tap', 'mode=avatar&panel=paused&at=50,32'], ['god', 'mode=god&panel=live'], ['house', 'mode=god&panel=live&focus=deck&zoom=1'], ['offline', 'mode=avatar&panel=offline&at=50,32']]) {
     const page = await open(390, 780, query);
     if (name === 'tap') {
       const box = await page.locator('canvas').first().boundingBox();
