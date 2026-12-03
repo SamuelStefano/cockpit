@@ -4,6 +4,7 @@ import type { TeamBot } from '../shared/protocol';
 import { judgeTeamMessage, MAX_TEAM_TEXT_BYTES, TEAM_MSG_ID_RE, VILLAGE_SENDER, type TeamMessage, type TeamMessageStatus } from '../shared/team-messages';
 import { appendTeamLog, hasLogged, isTeamPaused, readTeamLog, readTeamLogSince, sentSince, teamLogFile, teamLogSize, teamOutboxDir } from './team-log';
 import { withFileLockAsync } from './ws/file-lock';
+import { recordWallEvent } from './wall-events';
 
 // What team-mcp.mjs drops in the outbox, one file per message.
 export interface SpoolHandoff { taskId: string; done: string; pending: string; reason: string; switchPoint: string }
@@ -148,6 +149,7 @@ export async function processClaimed(path: string, deps: OutboxDeps): Promise<Te
     const m: TeamMessage = { id: spool.id, from: spool.from, to: spool.to, text: out.text.slice(0, MAX_TEAM_TEXT_BYTES * 2), ts: now(), status: out.status, hop: spool.hop };
     if (out.reason) m.reason = out.reason;
     await appendTeamLog(m);
+    if (m.status === 'delivered' || m.status === 'queued') recordWallEvent(m.from, 'spoke', m.ts);
     return m;
   });
   await unlink(path).catch(() => {});
