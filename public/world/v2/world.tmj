@@ -106,7 +106,7 @@
       {
        "name": "surface",
        "type": "string",
-       "value": "dirt"
+       "value": "paved"
       }
      ]
     },
@@ -117,7 +117,7 @@
       {
        "name": "surface",
        "type": "string",
-       "value": "dirt"
+       "value": "paved"
       }
      ]
     },
@@ -128,7 +128,7 @@
       {
        "name": "surface",
        "type": "string",
-       "value": "dirt"
+       "value": "paved"
       }
      ]
     },
@@ -10695,7 +10695,7 @@
       {
        "name": "surface",
        "type": "string",
-       "value": "dirt"
+       "value": "paved"
       }
      ]
     },
@@ -10706,7 +10706,7 @@
       {
        "name": "surface",
        "type": "string",
-       "value": "dirt"
+       "value": "paved"
       }
      ]
     },
@@ -10717,7 +10717,7 @@
       {
        "name": "surface",
        "type": "string",
-       "value": "dirt"
+       "value": "paved"
       }
      ]
     },
@@ -10728,13 +10728,20 @@
       {
        "name": "surface",
        "type": "string",
-       "value": "dirt"
+       "value": "paved"
       }
      ]
     },
     {
      "id": 724,
-     "type": "parking_line"
+     "type": "parking_line",
+     "properties": [
+      {
+       "name": "surface",
+       "type": "string",
+       "value": "paved"
+      }
+     ]
     }
    ]
   },

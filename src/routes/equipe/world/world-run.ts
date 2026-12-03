@@ -36,7 +36,7 @@ const SURFACE_RULES: ReadonlyArray<readonly [RegExp, Surface]> = [
   [/^dirt/, 'dirt'],
   [/^(sand|auto_sand_water)/, 'sand'],
   [/^dock_/, 'wood'],
-  [/^(road|plaza|auto_grass_plaza|street|crosswalk|sidewalk|rock_ground|cliff)/, 'paved'],
+  [/^(road|parking|plaza|auto_grass_plaza|street|crosswalk|sidewalk|rock_ground|cliff)/, 'paved'],
   [/^(floor|carpet)/, 'floor'],
   [/^water/, 'water'],
 ];

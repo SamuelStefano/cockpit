@@ -33,17 +33,17 @@
  </tile>
  <tile id="6" type="road">
   <properties>
-   <property name="surface" value="dirt"/>
+   <property name="surface" value="paved"/>
   </properties>
  </tile>
  <tile id="7" type="road_lane_h">
   <properties>
-   <property name="surface" value="dirt"/>
+   <property name="surface" value="paved"/>
   </properties>
  </tile>
  <tile id="8" type="road_lane_v">
   <properties>
-   <property name="surface" value="dirt"/>
+   <property name="surface" value="paved"/>
   </properties>
  </tile>
  <tile id="9" type="crosswalk_h">
@@ -3818,25 +3818,28 @@
  </tile>
  <tile id="720" type="road_line_n">
   <properties>
-   <property name="surface" value="dirt"/>
+   <property name="surface" value="paved"/>
   </properties>
  </tile>
  <tile id="721" type="road_line_s">
   <properties>
-   <property name="surface" value="dirt"/>
+   <property name="surface" value="paved"/>
   </properties>
  </tile>
  <tile id="722" type="road_line_e">
   <properties>
-   <property name="surface" value="dirt"/>
+   <property name="surface" value="paved"/>
   </properties>
  </tile>
  <tile id="723" type="road_line_w">
   <properties>
-   <property name="surface" value="dirt"/>
+   <property name="surface" value="paved"/>
   </properties>
  </tile>
  <tile id="724" type="parking_line">
+  <properties>
+   <property name="surface" value="paved"/>
+  </properties>
  </tile>
  <wangsets>
   <wangset name="grass-path" type="corner" tile="99">
