@@ -17,6 +17,7 @@ import { demoMeeting, initialWorldUi, isDemo, parseInitialMode, worldUiReducer, 
 import { DEMO_BOTS, DEMO_ROLES, DEMO_COUNTS, DEMO_MEETING, DEMO_PROJECTS, demoMergedCounts, demoTeamState } from './world/demo-data';
 import { deriveWorld } from './world/world-state';
 import { useCelebrate } from './world/useCelebrate';
+import { useWorldMute } from './world/useWorldMute';
 import type { MergedCounts } from './world/world-celebrate';
 import { WORLD_ERROR } from './world/world-map';
 import type { WorldHandle } from './world/world-scene';
@@ -68,6 +69,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
   const [ui, dispatch] = useReducer(worldUiReducer, location.search, (s) => initialWorldUi(parseInitialMode(s)));
   const [ready, setReady] = useState(false);
   const [speed, setSpeed] = useState(storedSpeed);
+  const sound = useWorldMute(v2);
   const [failed, setFailed] = useState(false);
   const [tick, setTick] = useState(0);
   // Re-derives the world so the plaza breaks of long-idle bots start and end on time.
@@ -219,6 +221,9 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
                   <button key={s} type="button" className={`${chip} ${speed === s ? chipOn : chipOff}`} aria-pressed={speed === s} onClick={() => setSpeed(s)}>{speedLabel(s)}</button>
                 ))}
               </div>
+            )}
+            {v2 && (
+              <button type="button" className={`${chip} ${sound.muted ? chipOn : chipOff}`} aria-pressed={sound.muted} title="Tecla M" onClick={sound.toggle}>{sound.muted ? 'Som desligado' : 'Som ligado'}</button>
             )}
             <button type="button" className={`${chip} ${panel ? chipOn : chipOff}`} aria-pressed={panel} onClick={() => setPanel((v) => !v)}>Reunião</button>
             <button type="button" className={`${chip} ${chipOff}`} aria-pressed={false} onClick={() => dispatch({ t: 'toggle-recording' })}>Gravação</button>
