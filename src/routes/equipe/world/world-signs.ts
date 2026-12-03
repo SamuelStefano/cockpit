@@ -2,7 +2,7 @@ import { objects, propsOf, type Pt, type V2Map } from './world-v2-check';
 
 export interface ReadSign { x: number; y: number; title: string; lines: string[] }
 
-export const SIGN_REACH = 44;
+export const SIGN_REACH = 48;
 
 export function readSigns(m: V2Map): ReadSign[] {
   return objects(m).flatMap((o) => {
