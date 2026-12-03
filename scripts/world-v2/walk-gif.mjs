@@ -9,9 +9,9 @@ const dir = `${homedir()}/vila-gif`;
 const frames = `${dir}/${name}-frames`;
 rmSync(frames, { recursive: true, force: true });
 mkdirSync(frames, { recursive: true });
-const srv = spawn('npm', ['run', 'dev'], { stdio: 'ignore', detached: true });
+const srv = spawn('npm', ['run', 'dev'], { stdio: ['ignore', 'inherit', 'inherit'], detached: true });
 try {
-  await new Promise((r) => setTimeout(r, 7000));
+  for (let i = 0; i < 90; i++) { if (await fetch('http://127.0.0.1:5173/').then(() => true, () => false)) break; await new Promise((r) => setTimeout(r, 1000)); }
   const browser = await chromium.launch({ args: ['--ignore-gpu-blocklist', '--enable-webgl'] });
   const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
   await page.goto(`http://127.0.0.1:5173/equipe/mundo?demo=1&at=${at.replace(/~/g, String.fromCharCode(38))}`, { waitUntil: 'networkidle' });
