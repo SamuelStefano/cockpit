@@ -9,7 +9,7 @@ const srv = spawn('npm', ['run', 'dev'], { stdio: 'ignore', detached: true });
 try {
   await new Promise((r) => setTimeout(r, 12000));
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 640, height: 420 } });
+  const page = await browser.newPage({ viewport: { width: 800, height: 700 } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -20,7 +20,9 @@ try {
   const burst = async (ms) => { const end = Date.now() + ms; while (Date.now() < end) { await page.screenshot({ path: `${out}/f${String(n++).padStart(4, '0')}.png` }); await page.waitForTimeout(60); } };
   const hold = async (key, ms) => { await page.keyboard.down(key); await burst(ms); await page.keyboard.up(key); };
   await burst(600);
-  await page.getByRole('button', { name: 'Chamar carro' }).click();
+  const call = page.getByRole('button', { name: 'Chamar carro' });
+  console.log('button', JSON.stringify(await call.boundingBox()));
+  await call.click();
   await burst(1200);
   await page.keyboard.press('e');
   await burst(600);
