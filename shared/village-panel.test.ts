@@ -4,7 +4,7 @@ import { blockCause, buildVillagePanel, PANEL_BLOCKED_CAP, type VillagePanelInpu
 
 const msg = (over: Partial<TeamMessage> = {}): TeamMessage => ({ id: 'm', from: 'a', to: 'b', text: 'TEXT-SECRET', ts: 100, status: 'blocked', hop: 6, reason: 'REASON-SECRET', ...over });
 const build = (over: Partial<VillagePanelInput> = {}) => buildVillagePanel({
-  agentIds: ['a', 'b'], pause: { paused: false, since: null, by: null }, log: [], asking: new Map(), working: () => false, now: 200, ...over,
+  agentIds: ['a', 'b'], pause: { paused: false, since: null, by: null }, log: [], asking: new Map(), working: () => false, tasks: [], alerts: [], now: 200, ...over,
 });
 
 describe('village panel', () => {
@@ -31,7 +31,7 @@ describe('village panel', () => {
   });
 
   it('picks one balloon per house: asking, then blocked, then working', () => {
-    expect(build({ log: [msg()], asking: new Map([['a', 50]]) }).houses[0]).toEqual({ agentId: 'a', balloon: 'asking', since: 50 });
+    expect(build({ log: [msg()], asking: new Map([['a', 50]]) }).houses[0]).toEqual({ agentId: 'a', running: false, balloon: 'asking', since: 50 });
     expect(build({ log: [msg()], working: () => true }).houses.map((h) => h.balloon)).toEqual(['blocked', 'working']);
     expect(build({ log: [msg(), msg({ ts: 150, status: 'delivered' })] }).houses[0].balloon).toBeNull();
   });

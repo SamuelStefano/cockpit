@@ -18,7 +18,7 @@ import type { TeamMeeting } from './team-meeting';
 import type { ExecutorState, HeavyJob } from './heavy-job';
 import type { TeamState } from './team-state';
 import type { TeamWall } from './team-wall';
-import type { VillagePanel } from './village-panel';
+import type { PanelAlert, VillagePanel } from './village-panel';
 import type { TalkChunkPayload, TalkPayload } from './team-talk';
 import type { WatchChunk, WatchItem, WatchState } from './team-watch';
 import type { PrDetail, PrDiff, PrsSnapshot, SessionPrs } from './prs';
@@ -1148,6 +1148,7 @@ export type ServerMsg =
   | { t: 'team-state'; state: TeamState }
   | { t: 'team-wall'; wall: TeamWall }
   | { t: 'village-panel'; panel: VillagePanel }
+  | { t: 'village-alert'; alert: PanelAlert }
   | { t: 'team-talk'; talk: TalkPayload }
   | { t: 'team-talk-chunk'; botId: string; msgId?: string; chunk: TalkChunkPayload }
   | { t: 'team-watch'; botId: string; state: WatchState; items: WatchItem[]; message?: string }

@@ -1,5 +1,6 @@
 // The village company panel, readable by every role. Ids, numbers and closed enums
 // only: no message text, block reason or question ever enters this payload.
+import type { PlannerTask } from './planner';
 import { VILLAGE_SENDER, type TeamMessage } from './team-messages';
 
 export const PANEL_TIME_ZONE = 'America/Sao_Paulo';
@@ -14,7 +15,14 @@ export type PanelPauser = 'admin' | 'student';
 
 export interface PanelPause { paused: boolean; since: number | null; by: PanelPauser | null }
 export interface PanelBlockedHop { from: string; to: string; hop: number; cause: PanelBlockCause; at: number }
-export interface PanelHouse { agentId: string; balloon: PanelBalloon | null; since: number | null }
+// `running` is the live fact; the balloon is only what the house shows on top.
+export interface PanelHouse { agentId: string; running: boolean; balloon: PanelBalloon | null; since: number | null }
+// Neither done nor backlog; `unowned` (no bot and no sector) is part of `total`.
+export interface PanelOpenTasks { total: number; unowned: number }
+
+export type PanelAlertKind = 'clock-stopped' | 'paused' | 'hop-held';
+export type PanelAlertOwner = 'iris' | 'ada';
+export interface PanelAlert { kind: PanelAlertKind; owner: PanelAlertOwner; since: number }
 
 export interface VillagePanel {
   clock: { now: number; timeZone: string };
@@ -22,6 +30,9 @@ export interface VillagePanel {
   // `total` counts the whole window; `items` keeps the newest ones, oldest first.
   blocked: { total: number; items: PanelBlockedHop[] };
   houses: PanelHouse[];
+  openTasks: PanelOpenTasks;
+  // The red states open right now, as the server's watcher recorded them.
+  alerts: PanelAlert[];
 }
 
 export function blockCause(reason: string | undefined): PanelBlockCause {
@@ -38,6 +49,8 @@ export interface VillagePanelInput {
   // Agent id -> when its open question was asked.
   asking: ReadonlyMap<string, number>;
   working: (agentId: string) => boolean;
+  tasks: readonly Pick<PlannerTask, 'column' | 'ownerBotId' | 'ownerSector'>[];
+  alerts: readonly PanelAlert[];
   now: number;
 }
 
@@ -48,13 +61,16 @@ export function buildVillagePanel(i: VillagePanelInput): VillagePanel {
     .filter((m) => m.status === 'blocked' && i.now - m.ts <= PANEL_BLOCKED_WINDOW_MS && known(m.from) && known(m.to))
     .sort((a, b) => a.ts - b.ts);
   const houses = i.agentIds.map((agentId): PanelHouse => {
+    const running = i.working(agentId);
+    const house = (balloon: PanelBalloon | null, since: number | null): PanelHouse => ({ agentId, running, balloon, since });
     const askedAt = i.asking.get(agentId);
-    if (askedAt !== undefined) return { agentId, balloon: 'asking', since: askedAt };
+    if (askedAt !== undefined) return house('asking', askedAt);
     // Only the latest send counts: one that went out afterwards clears the balloon.
     const last = i.log.reduce<TeamMessage | undefined>((acc, m) => (m.from === agentId && (!acc || m.ts >= acc.ts) ? m : acc), undefined);
-    if (last?.status === 'blocked' && i.now - last.ts <= PANEL_BALLOON_WINDOW_MS) return { agentId, balloon: 'blocked', since: last.ts };
-    return { agentId, balloon: i.working(agentId) ? 'working' : null, since: null };
+    if (last?.status === 'blocked' && i.now - last.ts <= PANEL_BALLOON_WINDOW_MS) return house('blocked', last.ts);
+    return house(running ? 'working' : null, null);
   });
+  const open = i.tasks.filter((t) => t.column !== 'done' && t.column !== 'backlog');
   return {
     clock: { now: i.now, timeZone: PANEL_TIME_ZONE },
     pause: i.pause,
@@ -63,5 +79,7 @@ export function buildVillagePanel(i: VillagePanelInput): VillagePanel {
       items: blocked.slice(-PANEL_BLOCKED_CAP).map((m) => ({ from: m.from, to: m.to, hop: m.hop, cause: blockCause(m.reason), at: m.ts })),
     },
     houses,
+    openTasks: { total: open.length, unowned: open.filter((t) => !t.ownerBotId && !t.ownerSector).length },
+    alerts: [...i.alerts],
   };
 }
