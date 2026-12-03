@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<tileset version="1.10" tiledversion="1.11.2" name="tiles-extra" tilewidth="32" tileheight="32" tilecount="240" columns="16">
- <image source="tiles-extra.png" width="512" height="480"/>
+<tileset version="1.10" tiledversion="1.11.2" name="tiles-extra" tilewidth="32" tileheight="32" tilecount="272" columns="16">
+ <image source="tiles-extra.png" width="512" height="544"/>
  <tile id="0" type="sign_itera">
   <properties>
    <property name="layer" value="above"/>
@@ -497,6 +497,16 @@
   </properties>
  </tile>
  <tile id="232" type="wall_wing_right">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="240" type="signpost_street">
+  <properties>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="256" type="signpost_street">
   <properties>
    <property name="block" type="bool" value="true"/>
   </properties>

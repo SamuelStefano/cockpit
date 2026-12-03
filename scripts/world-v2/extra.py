@@ -304,6 +304,20 @@ def wall_wing(n):
     return im
 
 
+def street_plate():
+    W, H = T, 2 * T
+    im = blank(W, H)
+    draw_parts(im, [
+        Part("post", m_rect(W, H, 14, 18, 17, 61), R["metal"], 1, band=0),
+        Part("plate", m_rrect(W, H, 2, 6, 29, 22, 2), R["wood"], 2, band=1),
+        Part("cap", m_rrect(W, H, 13, 3, 18, 6, 1), R["metal"], 3, band=0)])
+    rect(im, 4, 8, 27, 20, "m0")
+    hline(im, 7, 24, 11, "w3")
+    hline(im, 7, 20, 14, "w3")
+    hline(im, 7, 22, 17, "w3")
+    return im
+
+
 # ---------------------------------------------------------------- atlas
 
 def build():
@@ -331,6 +345,8 @@ def build():
     for name, n in WALL_WINGS.items():
         A.add(name, wall_wing(n), tile_props=wing_props,
               info={"screen": [BAY_X, BAY_Y, n * T - 2 * BAY_X, BAY_H]})
+    A.section("street plates")
+    A.add("signpost_street", street_plate(), tile_props=lambda i, j: {"block": True} if j == 1 else {"layer": "above"})
     return A
 
 

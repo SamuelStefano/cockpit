@@ -11,6 +11,7 @@ import { engineMix } from './sound-logic';
 import { createVillageAudio, type VillageAudio } from './village-audio';
 import { buildRoadGraph, createTraffic, stepTraffic, VEHICLE_MODELS, type Traffic } from './world-traffic';
 import { PlayerCars, type Prompt } from './world-player-cars';
+import { VillageActionsView } from './world-actions-view';
 import { VEHICLE_FRAME, spriteBase } from './world-vehicle-size';
 import { buildSolids, findFootPath, footBlocked, resolveTarget, type Solids } from './world-collision';
 import { V2_TILE_LAYERS, objects, propsOf, rectOf, tileOf, type Pt, type V2Map } from './world-v2-check';
@@ -145,6 +146,9 @@ class WorldSceneV2 extends Phaser.Scene {
   private vehicleSprites: Phaser.GameObjects.Sprite[] = [];
   private vehicleRows: Record<string, Record<string, number>> = {};
   private cars: PlayerCars | null = null;
+  private actions: VillageActionsView | null = null;
+  private actionPrompt: Prompt | null = null;
+  private carPrompt: Prompt | null = null;
   private simTime = 0;
   private fpsEl: HTMLDivElement | null = null;
   private fpsFrames = 0;
@@ -234,6 +238,7 @@ class WorldSceneV2 extends Phaser.Scene {
     this.buildTraffic();
     this.buildAvatar();
     this.buildCars();
+    this.buildActions();
     this.bindInput();
     this.buildFps();
     this.audio = createVillageAudio();
@@ -429,10 +434,36 @@ class WorldSceneV2 extends Phaser.Scene {
     this.vehicleSprites = this.traffic.vehicles.map(() => this.add.sprite(0, 0, VEH_KEY, 0).setOrigin(0.5, 1));
   }
 
+  private makePrompt(label: string): Prompt {
+    const pill = this.makePill(label, null, null);
+    return { c: pill.c.setVisible(false), get w() { return pill.w; }, get h() { return pill.h; }, say: (text) => { if (pill.text.text !== text) this.drawPill(pill, text, null, null); } };
+  }
+
+  private buildActions(): void {
+    const taken = (): Pt[] => [...this.bots.values()].map((b) => b.seat.tile);
+    this.actionPrompt = this.makePrompt('E · Sentar');
+    this.actions = new VillageActionsView({ scene: this, map: this.raw, layout: this.layout, avatar: this.avatar, prompt: this.actionPrompt, font: FONT, depth: this.depths.labels + 1, taken });
+  }
+
+  private pressInteract(): void {
+    if (this.cars?.driving) { this.cars.interact(); return; }
+    const id = this.botNearAvatar();
+    if (id) { this.opts.onOpenBot(id); return; }
+    if (this.actions?.busy || !this.cars?.interact()) this.actions?.interact();
+  }
+
+  private drawPrompts(): void {
+    const on = this.mode === 'avatar' && !this.recording;
+    this.cars?.showPrompt(on && !this.actions?.busy);
+    this.actions?.draw(on && !this.cars?.driving, this.labelScale);
+    if (!this.cars?.driving && !this.carPrompt?.c.visible && (this.actions?.busy || !this.botNearAvatar())) return;
+    this.actionPrompt?.c.setVisible(false);
+  }
+
   private buildCars(): void {
     if (!this.traffic) return;
-    const pill = this.makePill('E · Dirigir', null, null);
-    const prompt: Prompt = { c: pill.c.setVisible(false), get w() { return pill.w; }, get h() { return pill.h; }, say: (text) => { if (pill.text.text !== text) this.drawPill(pill, text, null, null); } };
+    const prompt = this.makePrompt('E · Dirigir');
+    this.carPrompt = prompt;
     this.cars = new PlayerCars({ scene: this, map: this.raw, solids: this.solids, reach: this.layout.reach, depths: this.depths, avatar: this.avatar, avatarLabel: this.avatarPill.c, prompt, texture: VEH_KEY, rows: this.vehicleRows });
   }
 
@@ -689,7 +720,7 @@ class WorldSceneV2 extends Phaser.Scene {
     const kb = this.input.keyboard;
     if (kb) {
       const k = (c: string): Phaser.Input.Keyboard.Key => kb.addKey(c, false);
-      kb.addKey('E', false).on('down', () => { if (!isTypingTarget(document.activeElement as HTMLElement | null) && this.mode === 'avatar') { const id = this.cars?.driving ? null : this.botNearAvatar(); if (id) this.opts.onOpenBot(id); else this.cars?.interact(); } });
+      kb.addKey('E', false).on('down', () => { if (!isTypingTarget(document.activeElement as HTMLElement | null) && this.mode === 'avatar') this.pressInteract(); });
       const shift = (dir: 1 | -1): void => { if (!isTypingTarget(document.activeElement as HTMLElement | null)) this.setSpeedAndNotify(stepSpeed(this.speed, dir)); };
       kb.addKey('OPEN_BRACKET', false).on('down', () => shift(-1));
       kb.addKey('CLOSED_BRACKET', false).on('down', () => shift(1));
@@ -715,7 +746,8 @@ class WorldSceneV2 extends Phaser.Scene {
       if (!d || this.pinching || p.rightButtonReleased()) return;
       if (Math.hypot(p.x - d.x, p.y - d.y) > 8) return;
       p.updateWorldPoint(this.cameras.main);
-      if (this.mode === 'avatar' && this.cars?.tap({ x: p.worldX, y: p.worldY }, p.getDuration())) return;
+      if (this.mode === 'avatar' && !this.cars?.driving && this.actions?.pointer({ x: p.worldX, y: p.worldY }, p.getDuration())) return;
+      if (this.mode === 'avatar' && !this.actions?.seat && this.cars?.tap({ x: p.worldX, y: p.worldY }, p.getDuration())) return;
       const bot = this.botAt(p.worldX, p.worldY);
       const hit = this.monitorAt(p.worldX, p.worldY, bot) ?? bot;
       if (hit) { if (this.selecting) this.opts.onToggleBot(hit); else this.opts.onOpenBot(hit); return; }
@@ -792,6 +824,7 @@ class WorldSceneV2 extends Phaser.Scene {
 
   private moveTo(wx: number, wy: number): void {
     if (this.cars?.driving) return;
+    this.actions?.stand();
     const to = resolveTarget(this.raw, this.solids, this.layout.reach, { x: wx, y: wy });
     const path = to ? findFootPath(this.raw, this.solids, { x: this.avatar.x, y: this.avatar.y }, to) : [];
     if (path.length === 0) return;
@@ -833,6 +866,16 @@ class WorldSceneV2 extends Phaser.Scene {
       this.lookDir = { x: 0, y: 0 };
       this.cars.drive(dt, { vx, vy }, this.mode === 'avatar');
       return;
+    }
+    if (this.actions?.seat) {
+      if (vx === 0 && vy === 0) {
+        this.audio?.walk(0, false);
+        this.lookDir = { x: 0, y: 0 };
+        this.play(a, sheet, 'sit', this.actions.seat.face);
+        a.setDepth(charDepth(this.depths, a.y));
+        return;
+      }
+      this.actions.stand();
     }
     const keyed = vx !== 0 || vy !== 0;
         const running = keyed && ((!!this.keys?.SHIFT.isDown && !isTypingTarget(document.activeElement as HTMLElement | null)) || (this.stickDriven && stickRuns(Math.hypot(this.stick.x, this.stick.y))));
@@ -964,7 +1007,7 @@ class WorldSceneV2 extends Phaser.Scene {
     this.stepAvatar(dt);
     this.stepBots(dt);
     this.stepTraffic(dt);
-    this.cars?.showPrompt(this.mode === 'avatar' && !this.recording);
+    this.drawPrompts();
     this.tickWorld(this.simTime);
     this.stepWall(time);
     this.applyLabelScale();
