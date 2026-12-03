@@ -52,6 +52,7 @@ export interface Traffic {
   graph: RoadGraph;
   vehicles: Vehicle[];
   holders: Map<number, number>;
+  blockers: Set<Box>;
 }
 
 export const mulberry32 = (seed: number): (() => number) => {
@@ -167,7 +168,7 @@ export function findCycle(g: RoadGraph, start: number, rng: () => number): numbe
 export function createTraffic(graph: RoadGraph, seed: number, count: number = 11): Traffic {
   const rng = mulberry32(seed);
   const want = Math.max(MIN_VEHICLES, Math.min(MAX_VEHICLES, Math.round(count)));
-  const t: Traffic = { graph, vehicles: [], holders: new Map() };
+  const t: Traffic = { graph, vehicles: [], holders: new Map(), blockers: new Set() };
   const ring = graph.nodes.map((_, i) => i).filter((i) => graph.adj[i]!.length >= 2);
   let tries = 0;
   while (t.vehicles.length < want && ring.length > 0 && tries++ < want * 40) {
@@ -227,6 +228,14 @@ function extents(g: RoadGraph, v: Vehicle, b: Box): { along: number; across: num
   return { along: side ? b.w : b.h, across: side ? b.h : b.w };
 }
 
+export const trafficBoxes = (tr: Traffic): Box[] => tr.vehicles.map((v) => boxOf(tr.graph, v));
+
+const sameWay = (g: RoadGraph, a: Vehicle, b: Vehicle): boolean => {
+  const p = heading(g, a);
+  const q = heading(g, b);
+  return p.x * q.x + p.y * q.y > 0.5;
+};
+
 function pedestrianAhead(g: RoadGraph, v: Vehicle, walkers: readonly Pt[]): boolean {
   const half = extents(g, v, boxOf(g, v)).along / 2;
   return walkers.some((w) => {
@@ -242,12 +251,13 @@ function boxAhead(g: RoadGraph, v: Vehicle, b: Box): boolean {
   return r.fwd > 0 && r.fwd <= (mine.along + other.along) / 2 + CAR_GAP && r.lat < (mine.across + other.across) / 2 - 2;
 }
 
-// Cars queue behind each other; a knot between cars dissolves after YIELD_MS, a queue behind the player never does.
+// Cars queue behind each other and behind the player; knots and crossing traffic dissolve after YIELD_MS.
 function carAhead(tr: Traffic, v: Vehicle, obstacles: readonly Box[], dtMs: number): boolean {
   const g = tr.graph;
-  if (obstacles.some((b) => boxAhead(g, v, b))) { v.held = true; return true; }
+  const blocker = obstacles.find((b) => boxAhead(g, v, b));
+  if (blocker) { tr.blockers.add(blocker); v.held = true; return true; }
   const lead = v.ghost > 0 ? undefined : tr.vehicles.find((o) => o !== v && boxAhead(g, v, boxOf(g, o)));
-  v.held = !!lead?.held;
+  v.held = !!lead?.held && sameWay(g, v, lead);
   if (!lead) { v.jam = 0; return false; }
   v.jam = v.held ? 0 : v.jam + dtMs;
   if (v.jam <= YIELD_MS) return true;
@@ -280,6 +290,7 @@ function tryDepart(tr: Traffic, v: Vehicle, dtMs: number): boolean {
 
 export function stepTraffic(tr: Traffic, dtMs: number, speed: number, walkers: readonly Pt[], obstacles: readonly Box[] = []): VehicleState[] {
   const g = tr.graph;
+  tr.blockers.clear();
   for (const v of tr.vehicles) {
     let left = (VEHICLE_SPEED * dtMs * speed) / 1000;
     v.stopped = false;

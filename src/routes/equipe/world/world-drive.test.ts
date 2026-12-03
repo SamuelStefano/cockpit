@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { Box } from './world-collision';
-import { DRIVE_MAX, driveBox, stepCar, type CarState, type DriveInput, type Fits } from './world-drive';
+import { footBox } from './world-vehicle-size';
+import { DRIVE_MAX, avoidCars, driveBox, stepCar, type CarState, type DriveInput, type Fits } from './world-drive';
 
 const inside = (r: Box) => (b: Box): boolean => b.x >= r.x && b.y >= r.y && b.x + b.w <= r.x + r.w && b.y + b.h <= r.y + r.h;
 const across = inside({ x: 0, y: 0, w: 2000, h: 96 });
@@ -49,5 +50,27 @@ describe('driving', () => {
 
   it('does not start moving on a turn it cannot make', () => {
     expect(run(start, { vx: 0, vy: 1 }, 500, inside({ x: 0, y: 30, w: 400, h: 36 }))).toEqual(start);
+  });
+});
+
+describe('npc cars', () => {
+  const drive = (from: CarState, input: DriveInput, ms: number, others: Box[]): CarState => {
+    let s = from;
+    for (let t = 0; t < ms; t += 16) s = stepCar('hatch', s, input, 16, avoidCars('hatch', s, others, crossing));
+    return s;
+  };
+  const npc = footBox('van', 'left', { x: 300, y: 48 });
+
+  it('stops short of a car ahead and can still reverse', () => {
+    const hit = drive(start, { vx: 1, vy: 0 }, 3000, [npc]);
+    expect(hit.x + 32).toBeLessThanOrEqual(npc.x);
+    expect(hit.x + 32).toBeGreaterThan(npc.x - 3);
+    expect(drive(hit, { vx: -1, vy: 0 }, 800, [npc]).x).toBeLessThan(hit.x - 20);
+  });
+
+  it('can back out of an overlap but not push deeper', () => {
+    const inside: CarState = { ...start, x: 260 };
+    expect(drive(inside, { vx: 1, vy: 0 }, 500, [npc]).x).toBe(inside.x);
+    expect(drive(inside, { vx: -1, vy: 0 }, 800, [npc]).x).toBeLessThan(inside.x - 20);
   });
 });

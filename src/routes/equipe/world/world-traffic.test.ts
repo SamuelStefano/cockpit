@@ -137,6 +137,30 @@ describe('behaviour', () => {
     expect(t.vehicles.filter((v, i) => v.odo > before[i]!).length).toBeGreaterThan(t.vehicles.length / 2);
   });
 
+  it('reports the obstacle holding traffic', () => {
+    const t = createTraffic(graph, 6, 8);
+    const first = stepTraffic(t, 0, 1, [])[0]!;
+    const ahead = { left: [-70, 0], right: [70, 0], up: [0, -70], down: [0, 70] }[first.face];
+    const car = footBox('hatch', first.face, { x: first.x + ahead[0]!, y: first.y + ahead[1]! });
+    stepTraffic(t, 50, 1, [], [car]);
+    expect(t.blockers.has(car)).toBe(true);
+    stepTraffic(t, 50, 1, []);
+    expect(t.blockers.size).toBe(0);
+  });
+
+  it('lets crossing traffic through a queue stuck behind an obstacle', () => {
+    const cross = { nodes: [{ x: 0, y: 100 }, { x: 400, y: 100 }, { x: 216, y: 0 }, { x: 216, y: 400 }], adj: [[1], [0], [3], [2]] };
+    const t = createTraffic(graph, 6, 8);
+    const base = { ...t.vehicles[0]!, model: 'hatch' as const };
+    t.graph = cross;
+    t.vehicles = [{ ...base, id: 0, cycle: [0, 1], i: 0, t: 200 }, { ...base, id: 1, cycle: [2, 3], i: 0, t: 70 }];
+    t.holders = new Map([[1, 0], [3, 1]]);
+    const car = footBox('hatch', 'right', { x: 270, y: 116 });
+    for (let k = 0; k < 140; k++) stepTraffic(t, 50, 1, [], [car]);
+    expect(t.vehicles[0]!.t).toBe(200);
+    expect(t.vehicles[1]!.t).toBeGreaterThan(150);
+  });
+
   it('queues behind the car of the player and never drives through it', () => {
     const t = createTraffic(graph, 6, 8);
     t.vehicles.splice(1);

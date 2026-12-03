@@ -1,5 +1,5 @@
 import type { Box } from './world-collision';
-import { VEHICLE_FOOT, isSideways } from './world-vehicle-size';
+import { VEHICLE_FOOT, footBox, isSideways } from './world-vehicle-size';
 import type { VehicleFace, VehicleModel } from './world-traffic';
 
 export const DRIVE_MAX = 220;
@@ -26,6 +26,20 @@ export function driveBox(model: VehicleModel, face: VehicleFace, x: number, y: n
   const w = side ? length : 20;
   const h = side ? 14 : length;
   return { x: x - w / 2, y: y - h / 2, w, h };
+}
+
+const overlaps = (a: Box, b: Box): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+const centre = (b: Box) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
+const apart = (a: Box, b: Box): number => Math.hypot(centre(a).x - centre(b).x, centre(a).y - centre(b).y);
+
+// A car already overlapping another may still move away from it, so it never gets stuck.
+export function avoidCars(model: VehicleModel, car: CarState, others: readonly Box[], fits: Fits): Fits {
+  const now = footBox(model, car.face, car);
+  return (b) => {
+    if (!fits(b)) return false;
+    const next = footBox(model, b.w > b.h ? 'right' : 'up', centre(b));
+    return others.every((o) => !overlaps(next, o) || (overlaps(now, o) && apart(next, o) >= apart(now, o)));
+  };
 }
 
 const wanted = (i: DriveInput): VehicleFace[] => {
