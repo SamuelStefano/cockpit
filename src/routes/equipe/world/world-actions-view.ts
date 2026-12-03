@@ -14,7 +14,7 @@ const LABEL: Record<Offer['kind'], string> = { sign: 'E · Ler placa', seat: 'E 
 function anchor(o: Offer): Pt {
   if (o.kind === 'seat') return { x: o.seat.x, y: o.seat.y - 58 };
   if (o.kind === 'pc') return { x: o.pc.x + o.pc.w / 2, y: o.pc.y - 6 };
-  return { x: o.sign.x, y: o.sign.y - 52 };
+  return { x: o.sign.x, y: o.sign.y + 34 };
 }
 
 export interface ActionsHost {
