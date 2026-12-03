@@ -245,7 +245,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
               <button type="button" className={`${chip} ${paused ? chipOn : chipOff}`} aria-pressed={paused} onClick={() => onPauseSet(!paused)}>{paused ? 'Retomar vila' : 'Pausar vila'}</button>
             )}
             {v2 && (
-              <div role="group" aria-label="Velocidade da vila" className="flex gap-1">
+              <div role="group" aria-label="Velocidade do personagem" title="Velocidade do personagem ([ e ])" className="flex gap-1">
                 {WORLD_SPEEDS.map((s) => (
                   <button key={s} type="button" className={`${chip} ${speed === s ? chipOn : chipOff}`} aria-pressed={speed === s} onClick={() => setSpeed(s)}>{speedLabel(s)}</button>
                 ))}

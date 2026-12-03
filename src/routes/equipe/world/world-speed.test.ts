@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { avatarStep, DEFAULT_WORLD_SPEED, WORLD_SPEEDS, clampSpeed, parseStoredSpeed, speedLabel, stepSpeed } from './world-speed';
+import { avatarStep, gaitScale, playerTicks, DEFAULT_WORLD_SPEED, WORLD_SPEEDS, clampSpeed, parseStoredSpeed, speedLabel, stepSpeed } from './world-speed';
 
 describe('world speed', () => {
   it('offers four levels with 1x default', () => {
@@ -34,12 +34,25 @@ describe('world speed', () => {
   });
 });
 
+describe('player speed', () => {
+  it('repeats the 1x step instead of making it longer', () => {
+    expect(playerTicks(16, 1)).toEqual([16]);
+    expect(playerTicks(16, 4)).toEqual([16, 16, 16, 16]);
+    expect(playerTicks(16, 0.5)).toEqual([8]);
+  });
+
+  it('caps the leg animation', () => {
+    expect(gaitScale(0.5)).toBe(0.5);
+    expect(gaitScale(4)).toBe(2.5);
+  });
+});
+
 describe('avatarStep', () => {
   it('never moves more than half a 32 px tile per frame, even running with a 50 ms spike', () => {
     expect(avatarStep(50, true)).toBeLessThanOrEqual(16);
     expect(avatarStep(33, true)).toBeLessThanOrEqual(16);
   });
-  it('does not depend on the world speed', () => {
+  it('walks at the base speed in a single tick', () => {
     expect(avatarStep(16, false)).toBeCloseTo((130 * 16) / 1000);
   });
 });

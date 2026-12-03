@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { stepSpeed, clampSpeed, avatarStep } from './world-speed';
+import { stepSpeed, clampSpeed, avatarStep, gaitScale, playerTicks } from './world-speed';
 import { DUST_ANCHOR, DUST_FPS, DUST_FRAME, DUST_FRAMES, DUST_POOL, dustAllowed, dustTick, lookahead, surfaceOfProps, stickRuns } from './world-run';
 import type { WorldHandle, WorldOptions } from './world-scene';
 import type { NpcView, WorldView } from './world-state';
@@ -508,7 +508,7 @@ class WorldSceneV2 extends Phaser.Scene {
   private stepTraffic(dt: number): void {
     if (!this.traffic) return;
     const walkers: Pt[] = [...(this.cars?.driving ? [] : [{ x: this.avatar.x, y: this.avatar.y }]), ...this.botFeet()];
-    const cars = stepTraffic(this.traffic, dt, this.speed, walkers, this.cars?.footprints());
+    const cars = stepTraffic(this.traffic, dt, 1, walkers, this.cars?.footprints());
     const view = this.cameras.main.worldView;
     this.cars?.reclaim(dt, this.traffic.blockers, { x: view.x, y: view.y, w: view.width, h: view.height }, [...trafficBoxes(this.traffic), ...walkers.map(footArea)]);
     const own = this.cars?.engineSource();
@@ -701,7 +701,7 @@ class WorldSceneV2 extends Phaser.Scene {
         const dx = t.x - sp.x;
         const dy = t.y - sp.y;
         const dist = Math.hypot(dx, dy);
-        const step = Math.min(dist, (BOT_SPEED * dt * this.speed) / 1000);
+        const step = Math.min(dist, (BOT_SPEED * dt) / 1000);
         if (dist <= step + 0.001) { sp.setPosition(t.x, t.y); b.route.shift(); } else { sp.x += (dx / dist) * step; sp.y += (dy / dist) * step; b.face = faceFrom(dx, dy); }
         anim = 'walk';
       } else {
@@ -714,7 +714,7 @@ class WorldSceneV2 extends Phaser.Scene {
       b.lift = jumping ? Math.sin(jk * Math.PI) * JUMP_PX : 0;
       if (jumping) this.play(sp, b.sheet, 'celebrate', 'down');
       else this.play(sp, b.sheet, anim, b.face);
-      sp.anims.timeScale = this.speed;
+      sp.anims.timeScale = 1;
       const o = this.origin();
       sp.setOrigin(o.x, o.y + b.lift / this.meta.frame.h);
       sp.setDepth(charDepth(this.depths, sp.y));
@@ -954,7 +954,7 @@ class WorldSceneV2 extends Phaser.Scene {
       this.audio?.walk(Math.hypot(a.x - px, a.y - py), running);
       const gait = gaitAnim(this.meta, running);
       this.play(a, sheet, moved ? gait.anim : 'idle', this.avatarFace);
-      a.anims.timeScale = moved ? gait.scale : 1;
+      a.anims.timeScale = moved ? gait.scale * gaitScale(this.speed) : 1;
       const dusty = dustAllowed(surfaceOfProps(groundProps(this.raw, a.x, a.y - 1)));
       const t = dustTick(this.dustAcc, dt, running && moved && dusty);
       this.dustAcc = t.acc;
@@ -1046,8 +1046,8 @@ class WorldSceneV2 extends Phaser.Scene {
   update(time: number, dt: number): void {
     this.stepLook(dt);
     if (!this.ready) return;
-    this.simTime += dt * this.speed;
-    this.stepAvatar(dt);
+    this.simTime += dt;
+    for (const tick of playerTicks(dt, this.speed)) this.stepAvatar(tick);
     this.stepFishing(dt);
     this.stepBots(dt);
     this.stepTraffic(dt);
