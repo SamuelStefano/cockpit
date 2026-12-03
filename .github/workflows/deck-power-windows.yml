@@ -1,0 +1,27 @@
+name: deck-power (Windows)
+
+on:
+  pull_request:
+    paths:
+      - scripts/deck-power.ps1
+      - .github/workflows/deck-power-windows.yml
+
+permissions:
+  contents: read
+
+jobs:
+  dry-run:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: status
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/deck-power.ps1 status
+      - name: off (dry run)
+        shell: powershell
+        env:
+          DRY_RUN: '1'
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/deck-power.ps1 off

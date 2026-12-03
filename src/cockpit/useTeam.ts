@@ -37,6 +37,7 @@ export interface Team {
   onHeavyGet: () => void;
   onHeavyRun: (input: JobInput) => void;
   onHeavyCancel: (id: string) => void;
+  onHeavySwitch: (paused: boolean) => void;
   onTeamGet: () => void;
   onTeamSave: (bot: TeamBotInput) => void;
   onTeamDelete: (id: string) => void;
@@ -134,6 +135,7 @@ export function useTeam(send: (m: ClientMsg) => boolean): Team {
     onHeavyGet: useCallback(() => { send({ t: 'heavy-get' }); }, [send]),
     onHeavyRun: useCallback((input: JobInput) => { send({ t: 'heavy-run', ...input }); }, [send]),
     onHeavyCancel: useCallback((id: string) => { send({ t: 'heavy-cancel', id }); }, [send]),
+    onHeavySwitch: useCallback((paused: boolean) => { send({ t: 'heavy-switch', paused }); }, [send]),
     onMeetingsGet: useCallback(() => { send({ t: 'team-meetings-get' }); }, [send]),
     onMeetingStart: useCallback((input: MeetingInput) => { send({ t: 'team-meeting-start', ...input }); }, [send]),
     agentBuild,

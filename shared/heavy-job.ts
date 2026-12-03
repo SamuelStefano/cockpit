@@ -16,7 +16,10 @@ export interface HeavyJob {
   endedAt?: number;
 }
 
+export type ExecutorPause = 'owner' | 'machine';
+
 export interface ExecutorState {
+  paused?: ExecutorPause;
   configured: boolean;
   label: string;
   online: boolean | null;
@@ -29,7 +32,7 @@ export interface JobInput { repo: string; branch: string; dir?: string; command:
 export const HEAVY_LIMITS = { repo: 100, branch: 200, dir: 200, command: 2000, tail: 4000, keep: 100 } as const;
 export const HUMAN = 'human';
 export const EXECUTOR_OFF_EXIT = 75;
-export const EXECUTOR_OFF_ERROR = 'executor desligado pelo dono: ligue a máquina dele e reenvie o job';
+export const PAUSED_LABEL = 'PC pausado pelo dono';
 
 const REPO_RE = /^[A-Za-z0-9._-]+(\/[A-Za-z0-9._-]+)?$/;
 const PATH_RE = /^[A-Za-z0-9._/-]+$/;
@@ -86,6 +89,11 @@ export function nextJob(jobs: HeavyJob[]): HeavyJob | undefined {
 
 export function newJob(id: string, input: JobInput, requestedBy: string, now: number): HeavyJob {
   return { id, ...input, requestedBy, status: 'queued', tail: '', createdAt: now };
+}
+
+export function requeueJob(j: HeavyJob, tail: string): HeavyJob {
+  const { startedAt: _started, ...rest } = j;
+  return { ...rest, status: 'queued', tail };
 }
 
 export function startJob(j: HeavyJob, now: number): HeavyJob {

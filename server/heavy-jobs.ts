@@ -3,11 +3,12 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { TeamBot } from '../shared/protocol';
 import {
-  EXECUTOR_OFF_ERROR, EXECUTOR_OFF_EXIT, HEAVY_LIMITS, HUMAN, appendTail, buildArgv, coerceJob, finishJob, isActive, newJob, nextJob, stalledSince, startJob, validateJobInput,
-  type ExecutorState, type HeavyJob,
+  EXECUTOR_OFF_EXIT, HEAVY_LIMITS, HUMAN, appendTail, buildArgv, coerceJob, finishJob, isActive, newJob, nextJob, requeueJob, stalledSince, startJob, validateJobInput,
+  type ExecutorPause, type ExecutorState, type HeavyJob,
 } from '../shared/heavy-job';
 import { withFileLockAsync } from './ws/file-lock';
 import { teamFile } from './team-log';
+import { readHeavyPause, writeHeavyPause } from './heavy-switch';
 import type { ExecutorConfig, ProbeResult, RunHandle, RunHandlers } from './heavy-executor';
 
 export const RETRY_MS = 60_000;
@@ -61,7 +62,7 @@ export function saveJob(j: HeavyJob): Promise<void> {
 export function claimNext(now: number): Promise<HeavyJob | null> {
   return serialize(async () => {
     const all = await getJobs();
-    if (all.some((j) => j.status === 'running')) return null;
+    if (readHeavyPause() || all.some((j) => j.status === 'running')) return null;
     const next = nextJob(all);
     if (!next) return null;
     const claimed = startJob(next, now);
@@ -90,12 +91,11 @@ export function failInterruptedJobs(now = Date.now()): Promise<boolean> {
   });
 }
 
-// An executor switched off by its owner gets no retries: every further attempt
-// would reach into that machine again.
-export function failQueuedAsOff(now: number): Promise<void> {
+// Under the jobs lock, so no claim slips between the owner pausing and the write.
+// The machine turning itself off never overrides the owner's own pause.
+function storePause(by: ExecutorPause | null): Promise<void> {
   return serialize(async () => {
-    const all = await getJobs();
-    await writeJobs(trim(all.map((j) => (j.status === 'queued' ? finishJob(j, 'failed', now, { exitCode: EXECUTOR_OFF_EXIT, error: EXECUTOR_OFF_ERROR }) : j))));
+    if (by !== 'machine' || !readHeavyPause()) writeHeavyPause(by);
   });
 }
 
@@ -132,8 +132,9 @@ export function resetHeavyRuntime(): void {
 export async function heavySnapshot(deps: HeavyDeps): Promise<{ executor: ExecutorState; jobs: HeavyJob[] }> {
   const cfg = deps.config();
   const jobs = (await getJobs()).sort((a, b) => b.createdAt - a.createdAt);
+  const paused = readHeavyPause();
   const executor: ExecutorState = cfg
-    ? { configured: true, label: cfg.label, online: view.online, ...(view.checkedAt !== undefined ? { checkedAt: view.checkedAt } : {}), ...(view.stalledSince !== undefined ? { stalledSince: view.stalledSince } : {}) }
+    ? { ...(paused ? { paused } : {}), configured: true, label: cfg.label, online: view.online, ...(view.checkedAt !== undefined ? { checkedAt: view.checkedAt } : {}), ...(view.stalledSince !== undefined ? { stalledSince: view.stalledSince } : {}) }
     : { configured: false, label: '', online: null };
   return { executor, jobs };
 }
@@ -177,16 +178,20 @@ function runJob(job: HeavyJob, cfg: ExecutorConfig, deps: HeavyDeps): Promise<vo
       cancelFlush?.();
       const now = deps.now();
       const base = { ...job, tail };
-      let done: HeavyJob;
-      if (cur.reason === 'cancel') done = finishJob(base, 'cancelled', now);
-      else if (cur.reason === 'timeout') done = finishJob(base, 'failed', now, { error: 'tempo esgotado' });
-      else if (code === 0) done = finishJob(base, 'done', now, { exitCode: 0 });
-      else if (code === null) done = finishJob(base, 'failed', now, { error: spawnError ?? 'processo encerrado sem código de saída' });
-      else if (code === EXECUTOR_OFF_EXIT) done = finishJob(base, 'failed', now, { exitCode: code, error: EXECUTOR_OFF_ERROR });
-      else done = finishJob(base, 'failed', now, { exitCode: code });
-      const switchedOff = done.error === EXECUTOR_OFF_ERROR;
-      if (switchedOff) view.online = false;
-      void saveJob(done).catch(() => {}).then(() => (switchedOff ? failQueuedAsOff(now) : undefined)).catch(() => {}).then(() => { current = null; return publish(deps); }).catch(() => {}).then(() => resolve());
+      const conclude = async () => {
+        // Many tools exit 75 on their own: only the probe can say the PC was turned off.
+        const askProbe = code === EXECUTOR_OFF_EXIT && !cur.reason && !readHeavyPause();
+        const switchedOff = askProbe && (await probeNow(cfg, deps).catch(() => false)) === 'off';
+        let done: HeavyJob;
+        if (cur.reason === 'cancel') done = finishJob(base, 'cancelled', now);
+        else if (cur.reason === 'timeout') done = finishJob(base, 'failed', now, { error: 'tempo esgotado' });
+        else if (switchedOff) { await storePause('machine'); done = requeueJob(job, tail); }
+        else if (code === 0) done = finishJob(base, 'done', now, { exitCode: 0 });
+        else if (code === null) done = finishJob(base, 'failed', now, { error: spawnError ?? 'processo encerrado sem código de saída' });
+        else done = finishJob(base, 'failed', now, { exitCode: code });
+        await saveJob(done);
+      };
+      void conclude().catch(() => {}).then(() => { current = null; return publish(deps); }).catch(() => {}).then(() => resolve());
     };
     try {
       cur.handle = deps.spawn(buildArgv(cfg.run, job), {
@@ -213,10 +218,18 @@ async function pumpOnce(deps: HeavyDeps): Promise<void> {
       return;
     }
     if (jobs.some((j) => j.status === 'running')) return;
+    // Paused: nothing reaches the PC. The timer only re-reads the switch, which the
+    // other Deck process may have flipped.
+    if (readHeavyPause()) {
+      delete view.stalledSince;
+      await publish(deps);
+      schedulePump(deps);
+      return;
+    }
     const cfg = deps.config();
     if (!cfg) { view.online = null; await publish(deps); schedulePump(deps); return; }
     const probed = await probeNow(cfg, deps);
-    if (probed === 'off') { await failQueuedAsOff(deps.now()); continue; }
+    if (probed === 'off') { await storePause('machine'); continue; }
     const online = probed;
     const stall = stalledSince(jobs, online, cfg.stallMin * 60_000, deps.now(), view.stalledSince);
     if (stall === undefined) delete view.stalledSince; else view.stalledSince = stall;
@@ -290,9 +303,20 @@ export async function recoverHeavyJobs(deps: HeavyDeps): Promise<void> {
 // A cheap probe when someone looks at the page and nothing else has checked for a minute.
 export async function refreshExecutorState(deps: HeavyDeps): Promise<void> {
   const cfg = deps.config();
-  if (!cfg || pumping || current) return;
+  if (!cfg || pumping || current || readHeavyPause()) return;
   if (view.checkedAt === undefined || deps.now() - view.checkedAt >= RETRY_MS) {
     await probeNow(cfg, deps);
     if (view.online) delete view.stalledSince;
   }
+}
+
+// A running job is left to finish; pausing only stops new ones from starting.
+export async function setHeavyPaused(paused: boolean, deps: HeavyDeps): Promise<{ done: Promise<void> }> {
+  await storePause(paused ? 'owner' : null);
+  if (!paused) {
+    view.online = null;
+    delete view.checkedAt;
+  }
+  await publish(deps);
+  return { done: pump(deps) };
 }

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import type { WebSocket } from 'ws';
 import type { ServerMsg } from '../../shared/protocol';
 import { getJobs, resetHeavyRuntime, type HeavyDeps } from '../heavy-jobs';
-import { cancelHeavyFrame, runHeavyFrame, sendHeavy } from './heavy-frames';
+import { cancelHeavyFrame, runHeavyFrame, sendHeavy, switchHeavyFrame } from './heavy-frames';
 
 let dir: string;
 let sent: ServerMsg[];
@@ -35,6 +35,14 @@ beforeEach(() => {
 afterEach(() => { delete process.env.COCKPIT_HEAVY_JOBS; rmSync(dir, { recursive: true, force: true }); });
 
 describe('heavy frames', () => {
+  it('switches the PC off and refuses anything that is not a boolean', async () => {
+    await switchHeavyFrame(ws, 'yes', deps());
+    expect(sent.at(-1)).toMatchObject({ t: 'error' });
+    await switchHeavyFrame(ws, true, deps());
+    await sendHeavy(ws, deps());
+    expect(sent.at(-1)).toMatchObject({ t: 'heavy', executor: { paused: 'owner' } });
+  });
+
   it('sends the executor state and the jobs, never the argv templates', async () => {
     await sendHeavy(ws, deps());
     const msg = sent[0] as Extract<ServerMsg, { t: 'heavy' }>;

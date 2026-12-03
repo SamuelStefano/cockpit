@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ExecutorState, HeavyJob } from '../shared/heavy-job';
-import { formatHeavyJob, formatHeavyList, heavyWaitNote, parseHeavyRun } from './deckctl.mts';
+import { formatHeavyJob, formatHeavyList, heavySwitchStatus, heavyWaitNote, parseHeavyRun } from './deckctl.mts';
 
 const team = [{ id: 'a1', name: 'Ana' }, { id: 'b2', name: 'Beto' }];
 const nameOf = (id: string) => team.find((b) => b.id === id)?.name ?? id;
@@ -55,5 +55,14 @@ describe('heavyWaitNote', () => {
     expect(heavyWaitNote(ex({ online: true }), job({ status: 'queued' }))).toBeNull();
     expect(heavyWaitNote(ex(), job({ status: 'running' }))).toBeNull();
     expect(heavyWaitNote(ex(), job({ status: 'done' }))).toBeNull();
+  });
+});
+
+describe('heavy switch status', () => {
+  it('says the owner paused the PC and keeps waiting jobs as not failed', () => {
+    const paused: ExecutorState = { configured: true, label: 'PC', online: null, paused: 'owner' };
+    expect(heavySwitchStatus(paused, [job({ status: 'queued' })])).toBe('PC pausado pelo dono · 1 queued');
+    expect(heavyWaitNote(paused, job({ status: 'queued' }))).toContain('PC pausado pelo dono');
+    expect(heavySwitchStatus({ ...paused, paused: undefined }, [])).toContain('disponível');
   });
 });

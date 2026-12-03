@@ -904,6 +904,7 @@ export type ClientMsg =
   | { t: 'heavy-run'; repo: string; branch: string; dir?: string; command: string; requestedBy?: string }
   | { t: 'heavy-cancel'; id: string }
   | { t: 'heavy-get' }
+  | { t: 'heavy-switch'; paused: boolean }
   | { t: 'team-state-get'; followUpHours?: number }
   | { t: 'team-talk-get'; botId: string; recording?: boolean }
   | { t: 'team-watch-get'; botId: string }

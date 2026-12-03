@@ -6,7 +6,7 @@ import { bots, executor, job } from './executor.fixtures';
 
 afterEach(cleanup);
 
-const props = { executor: executor(), jobs: [], bots, canEdit: true, onRun: vi.fn(), onCancel: vi.fn() };
+const props = { executor: executor(), jobs: [], bots, canEdit: true, canSwitch: false, onRun: vi.fn(), onCancel: vi.fn(), onSwitch: vi.fn() };
 
 describe('ExecutorTab status card', () => {
   it('shows label and online state', () => {
@@ -25,6 +25,20 @@ describe('ExecutorTab status card', () => {
     expect(screen.getByText('não configurado')).toBeTruthy();
     expect(screen.getByText(/~\/\.cockpit\/executor\.json/)).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('ExecutorTab owner switch', () => {
+  it('is hidden from non-owners', () => {
+    render(<ExecutorTab {...props} />);
+    expect(screen.queryByText('PC disponível para trabalho pesado')).toBeNull();
+  });
+  it('shows the pause and lets only the owner flip it', () => {
+    const onSwitch = vi.fn();
+    render(<ExecutorTab {...props} canSwitch onSwitch={onSwitch} executor={executor({ paused: 'owner' })} />);
+    expect(screen.getByText('PC pausado pelo dono')).toBeTruthy();
+    fireEvent.click(screen.getByRole('switch', { name: 'PC disponível para trabalho pesado' }));
+    expect(onSwitch).toHaveBeenCalledWith(false);
   });
 });
 

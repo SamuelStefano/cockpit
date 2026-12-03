@@ -157,7 +157,7 @@ export function RouteContent({ route, agentRoute, skillRoute, isMobile, isAdmin,
               ? <AgentsHome tab={agentRoute.id === AGENT_MEETINGS ? 'reunioes' : agentRoute.id === AGENT_EXECUTOR ? 'executor' : agentRoute.id ? 'loja' : 'escritorio'}
                   onTab={(t) => agentRoute.open(t === 'loja' ? AGENT_STORE : t === 'reunioes' ? AGENT_MEETINGS : t === 'executor' ? AGENT_EXECUTOR : '')}
                   meetings={c.meetings} onMeetingsGet={c.onMeetingsGet} onMeetingStart={c.onMeetingStart}
-                  executor={c.executor} heavyJobs={c.heavyJobs} onHeavyGet={c.onHeavyGet} onHeavyRun={c.onHeavyRun} onHeavyCancel={c.onHeavyCancel}
+                  executor={c.executor} heavyJobs={c.heavyJobs} onHeavyGet={c.onHeavyGet} onHeavyRun={c.onHeavyRun} onHeavyCancel={c.onHeavyCancel} isOwner={isRoot} onHeavySwitch={c.onHeavySwitch}
                   views={agent.views} bots={c.bots} skills={c.skills} connected={connected} canEdit={isAdmin} onSkillList={c.onSkillList}
                   onSave={c.onTeamSave} onDelete={c.onTeamDelete} onOpen={agent.open} onProfile={(id, tab) => agentRoute.open(id, tab)} onNew={agent.openNew} />
               : <SkeletonCards />}

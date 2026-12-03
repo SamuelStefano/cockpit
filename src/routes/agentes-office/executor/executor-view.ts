@@ -1,4 +1,4 @@
-import { HEAVY_LIMITS, HUMAN, isActive, type ExecutorState, type HeavyJob, type HeavyStatus, type JobInput } from '../../../../shared/heavy-job';
+import { HEAVY_LIMITS, HUMAN, PAUSED_LABEL, isActive, type ExecutorState, type HeavyJob, type HeavyStatus, type JobInput } from '../../../../shared/heavy-job';
 
 export const EXECUTOR_ACCENT = '#38bdf8';
 
@@ -50,6 +50,7 @@ export function queuedCount(jobs: HeavyJob[]): number {
 
 export function stateLabel(state: ExecutorState): string {
   if (!state.configured) return 'não configurado';
+  if (state.paused) return PAUSED_LABEL;
   return state.online === null ? 'sem verificação' : state.online ? 'online' : 'offline';
 }
 
@@ -57,8 +58,15 @@ export function stateLabel(state: ExecutorState): string {
 export function executorChip(state: ExecutorState | undefined, jobs: HeavyJob[] = []): string | null {
   if (!state?.configured) return null;
   const n = queuedCount(jobs);
+  if (state.paused) return n > 0 ? `${PAUSED_LABEL} · ${n} na fila` : PAUSED_LABEL;
   const base = state.online === null ? state.label : `${state.label} ${state.online ? 'online' : 'offline'}`;
   return n > 0 ? `${base} · ${n} na fila` : base;
+}
+
+export function switchHint(state: ExecutorState): string {
+  if (!state.paused) return 'Desligue para nenhum job novo chegar no PC. O que já está rodando termina.';
+  const why = state.paused === 'machine' ? 'O Deck foi desligado no próprio PC.' : PAUSED_LABEL + '.';
+  return `${why} Os jobs ficam na fila até você ligar de novo.`;
 }
 
 export function formBlock(canEdit: boolean, configured: boolean): string | null {
