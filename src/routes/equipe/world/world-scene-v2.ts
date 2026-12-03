@@ -11,6 +11,7 @@ import { engineMix } from './sound-logic';
 import { createVillageAudio, type VillageAudio } from './village-audio';
 import { buildRoadGraph, createTraffic, stepTraffic, trafficBoxes, VEHICLE_MODELS, type Traffic } from './world-traffic';
 import { PlayerCars, type Prompt } from './world-player-cars';
+import { CALL_KEY } from './world-car-call';
 import { footArea, overlaps } from './world-car-return';
 import { VillageActionsView } from './world-actions-view';
 import { FISHING_FRAME, FISHING_KEY, FishingView } from './world-fishing-view';
@@ -477,9 +478,15 @@ class WorldSceneV2 extends Phaser.Scene {
     if (!this.actions?.interact()) this.fishing?.press();
   }
 
+  callCar(): void {
+    if (!this.ready || this.mode !== 'avatar' || !this.cars || this.cars.driving) return;
+    this.fishing?.cancel();
+    this.cars.call(this.botFeet(), this.traffic ? trafficBoxes(this.traffic) : []);
+  }
+
   private drawPrompts(): void {
     const on = this.mode === 'avatar' && !this.recording;
-    this.cars?.showPrompt(on && !this.actions?.busy);
+    this.cars?.showPrompt(on && (!this.actions?.busy || this.cars.callFailed));
     this.actions?.draw(on && !this.cars?.driving, this.labelScale);
     const bot = !!this.botNearAvatar();
     const taken = !!this.cars?.driving || !!this.carPrompt?.c.visible || !!this.actions?.busy || !!this.actions?.offer() || bot;
@@ -750,6 +757,7 @@ class WorldSceneV2 extends Phaser.Scene {
     if (kb) {
       const k = (c: string): Phaser.Input.Keyboard.Key => kb.addKey(c, false);
       kb.addKey('E', false).on('down', () => { if (!isTypingTarget(document.activeElement as HTMLElement | null) && this.mode === 'avatar') this.pressInteract(); });
+      kb.addKey(CALL_KEY, false).on('down', (_key: unknown, e: KeyboardEvent) => { if (!isTypingTarget(document.activeElement as HTMLElement | null) && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) this.callCar(); });
       const shift = (dir: 1 | -1): void => { if (!isTypingTarget(document.activeElement as HTMLElement | null)) this.setSpeedAndNotify(stepSpeed(this.speed, dir)); };
       kb.addKey('OPEN_BRACKET', false).on('down', () => shift(-1));
       kb.addKey('CLOSED_BRACKET', false).on('down', () => shift(1));
@@ -1094,6 +1102,7 @@ export function createWorldV2(opts: WorldOptions & { onError?: () => void }): Wo
     screenPos: (id) => scene.screenPos(id),
     celebrate: (id) => scene.celebrate(id),
     setStick: (x, y) => scene.setStick(x, y),
+    callCar: () => scene.callCar(),
     flyTo: (id) => scene.flyTo(id),
     scrollTo: (x, y) => scene.scrollTo(x, y),
     minimap: () => scene.minimap(),
