@@ -34,6 +34,11 @@ describe('village audio', () => {
     setVillageMuted(true);
     playAgentCue('spoke');
     expect(f.oscillators.mock.calls.length).toBe(base + 2);
+    audio.fishing('bite');
+    expect(f.oscillators.mock.calls.length).toBe(base + 2);
+    setVillageMuted(false);
+    audio.fishing('bite');
+    expect(f.oscillators.mock.calls.length).toBe(base + 5);
     audio.destroy();
     expect(f.ctx.close).toHaveBeenCalledTimes(1);
     expect(vi.getTimerCount()).toBe(0);
