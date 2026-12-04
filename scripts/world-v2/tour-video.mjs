@@ -24,6 +24,12 @@ async function segment(browser, id, query, text, act) {
   const dir = mkdtempSync(`${out}/${id}-`);
   const ctx = await browser.newContext({ viewport: size, recordVideo: { dir, size } });
   const page = await ctx.newPage();
+  await page.addInitScript(() => setInterval(() => {
+    for (const el of document.querySelectorAll('body *')) {
+      const t = el.textContent ?? '';
+      if (t.startsWith('Máquina com problema') && t.length < 160) { el.style.visibility = 'hidden'; if ((el.parentElement?.textContent?.length ?? 999) < 160) el.parentElement.style.visibility = 'hidden'; }
+    }
+  }, 100));
   page.on('pageerror', (e) => errors.push(`${id}: ${e.message}`));
   const t0 = Date.now();
   let skip = 0, ok = true;
