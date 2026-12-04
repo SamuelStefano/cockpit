@@ -1,3 +1,4 @@
+import { basename } from 'node:path';
 import type { WebSocket } from 'ws';
 import type { ClientMsg, ServerMsg } from '../../shared/protocol';
 import { addBlocker, closeBlocker, readBlockers } from '../blockers/store';
@@ -60,8 +61,8 @@ export function handleBlockerFrame(ws: WebSocket, msg: BlockerMsg, push: () => P
   const reqId = String(msg.reqId).slice(0, 64);
   try {
     if (msg.t === 'blocker-add') {
-      const { blocker, created } = addBlocker(msg);
-      send(ws, { t: 'blocker-result', reqId, ok: true, id: blocker.id, created });
+      const { blocker, created, backup } = addBlocker(msg);
+      send(ws, { t: 'blocker-result', reqId, ok: true, id: blocker.id, created, ...(backup ? { recovered: basename(backup) } : {}) });
       if (created) void push().catch(() => {});
     } else {
       closeBlocker(msg.id);

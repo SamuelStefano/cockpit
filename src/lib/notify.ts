@@ -2,6 +2,7 @@
 // dispara um prompt longo e troca de aba). Notification API + flash no título.
 // Tudo best-effort: sem permissão / API ausente, vira no-op silencioso.
 
+import { requestBlockersOpen } from './blocker-open';
 import { loadPref } from './persist';
 import { NOTIFY_SOUND_KEY, NOTIFY_SOUND_DEFAULT } from './prefs';
 import { flashDesktopWindow, focusDesktopWindow, inDesktopApp, setDesktopBadge } from './desktop';
@@ -204,7 +205,7 @@ export function notifyBlocker(owner: string, text: string, id: string): void {
   if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
     try {
       const n = new Notification(title, { body: text, tag, icon: ICON, badge: BADGE });
-      n.onclick = () => { activate(); n.close(); };
+      n.onclick = () => { activate(); requestBlockersOpen(); n.close(); };
     } catch {
       return;
     }

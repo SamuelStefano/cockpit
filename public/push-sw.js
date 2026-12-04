@@ -8,10 +8,15 @@ self.addEventListener('push', (event) => {
   }));
 });
 
+function openIn(client) {
+  client.postMessage({ type: 'deck-open-blockers' });
+  return client.focus();
+}
+
 self.addEventListener('notificationclick', (event) => {
   if (event.notification.tag !== 'deck-blocker') return;
   event.notification.close();
   event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => (
-    windows.length ? windows[0].focus() : self.clients.openWindow('/')
+    windows.length ? openIn(windows[0]) : self.clients.openWindow('/?blockers=1')
   )));
 });

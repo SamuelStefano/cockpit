@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Blocker } from '../../../shared/blockers';
+import { onBlockersOpen } from '../../lib/blocker-open';
 import { relAge } from '../../lib/time';
 
 export function useBlockerStrip(items: Blocker[]) {
   const [expanded, setExpanded] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  useEffect(() => onBlockersOpen(() => setExpanded(true)), []);
   useEffect(() => {
     setNow(Date.now());
     if (!items.length) return;

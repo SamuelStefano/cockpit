@@ -2000,6 +2000,7 @@ async function cmdBlocker(args: string[], json: boolean): Promise<void> {
     }
     const result = await mutationAck(client, (m: ServerMsg): m is Extract<ServerMsg, { t: 'blocker-result' }> => m.t === 'blocker-result' && m.reqId === reqId, `blocker ${sub}`);
     if (!result.ok) fail(result.error ?? `blocker ${sub} failed`);
+    if (result.recovered) console.error(`warning: the blocker list was corrupted; it was kept as ${result.recovered} and a new list was started`);
     console.log(sub === 'done' ? `blocker ${result.id} done` : `blocker ${result.id} ${result.created ? 'added' : 'was already open'}`);
   } finally {
     client.close();
