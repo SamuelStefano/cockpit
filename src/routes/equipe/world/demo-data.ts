@@ -86,6 +86,7 @@ export function demoPanelMode(search: string): DemoPanelMode {
 
 export function demoPanel(now: number, mode: DemoPanelMode): VillagePanel {
   const paused = mode === 'paused';
+  const stalled = mode === 'stalled';
   const hop = (from: string, to: string, cause: 'hops' | 'budget' | 'paused', ago: number) => ({ from, to, hop: 3, cause, at: now - ago * 60_000 });
   return {
     clock: { now, timeZone: PANEL_TIME_ZONE },
@@ -93,8 +94,11 @@ export function demoPanel(now: number, mode: DemoPanelMode): VillagePanel {
     blocked: { total: 3, items: [hop('luffy', 'raquel', 'hops', 50), hop('arthur', 'mari', 'budget', 30), hop('iris', 'ada', 'paused', 10)] },
     houses: DEMO_BOTS.map((b) => {
       const balloon = DEMO_BALLOONS[b.id] ?? null;
-      return { agentId: b.id, balloon: balloon === 'working' && (paused || mode === 'stalled') ? null : balloon, since: null };
+      const running = !paused && !stalled && b.status === 'working';
+      return { agentId: b.id, running, balloon: balloon === 'working' && !running ? null : balloon, since: null };
     }),
+    openTasks: { total: 12, unowned: 2 },
+    alerts: paused ? [{ kind: 'paused', owner: 'iris', since: now - 25 * 60_000 }] : stalled ? [{ kind: 'clock-stopped', owner: 'ada', since: now - 5 * 60_000 }] : [],
   };
 }
 

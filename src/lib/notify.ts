@@ -165,6 +165,29 @@ export function notifyTurnError(sessionTitle: string, message: string, onActivat
   }
 }
 
+export function notifyVillageAlert(body: string, tag: string): void {
+  if (typeof document === 'undefined') return;
+  if (userIsLooking()) return;
+  if (inShell()) {
+    postToShell({ type: 'haptic', style: 'error' });
+    // The shell only knows the two turn kinds (apps/ios/src/bridge.ts).
+    postToShell({ type: 'notify', kind: 'turn-error', title: 'Deck — alerta da vila', body, tag });
+    return;
+  }
+  flashTitle();
+  vibrate([60, 40, 60]);
+  beep(220);
+  if (flashDesktopWindow()) return;
+  if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+    try {
+      const n = new Notification('Deck — alerta da vila', { body, tag, icon: ICON, badge: BADGE });
+      n.onclick = () => { activate(); n.close(); };
+    } catch {
+      /* best-effort */
+    }
+  }
+}
+
 function flashTitle(): void {
   if (flashing) return;
   flashing = true;

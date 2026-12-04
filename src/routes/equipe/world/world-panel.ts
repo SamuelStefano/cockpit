@@ -46,7 +46,6 @@ function face(at: number, timeZone: string): { minutes: number; label: string } 
 
 export function panelModel(
   feed: PanelFeed,
-  openTasks: boolean | null,
   nameOf: (id: string) => string,
   hold: ClockHold | null,
 ): { model: PanelModel; hold: ClockHold | null } {
@@ -61,12 +60,13 @@ export function panelModel(
   const { timeZone } = panel.clock;
   const now = panel.clock.now + Math.max(0, feed.now - feed.receivedAt);
   const paused = panel.pause.paused;
-  const stalled = !paused && openTasks === true && !panel.houses.some((h) => h.balloon === 'working');
-  const next = paused ? { at: panel.pause.since ?? hold?.at ?? now } : stalled ? { at: hold?.at ?? panel.clock.now } : null;
-  const unsure = !paused && openTasks === null;
-  const clock: ClockModel = next
-    ? { tone: 'stopped', ...face(next.at, timeZone), note: paused ? 'parado: pausa' : 'parado: ninguém trabalha' }
-    : { tone: unsure ? 'unknown' : 'running', ...face(now, timeZone), note: unsure ? 'sem dados das tarefas' : null };
+  const idle = !paused && panel.openTasks.total > 0 && !panel.houses.some((h) => h.running);
+  const stalled = idle ? panel.alerts.find((a) => a.kind === 'clock-stopped') : undefined;
+  const next = paused ? { at: panel.pause.since ?? hold?.at ?? now } : null;
+  const stoppedAt = next?.at ?? stalled?.since;
+  const clock: ClockModel = stoppedAt === undefined
+    ? { tone: 'running', ...face(now, timeZone), note: null }
+    : { tone: 'stopped', ...face(stoppedAt, timeZone), note: paused ? 'parado: pausa' : 'parado: ninguém trabalha' };
   const gate: GateModel = paused
     ? {
       state: 'closed',

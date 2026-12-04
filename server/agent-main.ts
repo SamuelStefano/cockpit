@@ -19,6 +19,7 @@ import { refreshClaudeAiConnectors } from './mcp/claudeai-connectors';
 import { getSlashCommands } from './ws/slash';
 import { startParkedDrainer, resumeOrphanRuns } from './ws/runs';
 import { startVillageRound } from './village/timer';
+import { startVillageAlerts } from './village/alerts';
 import { startTeamMessaging } from './ws/team-deliver';
 import { takeOrphanRuns } from './ws/recover';
 import { readMemInfo } from './ws/mem-guard';
@@ -423,6 +424,7 @@ export function runAgent(relayUrl: string): void {
   // acordar com tudo drenado quando a quota voltou.
   startParkedDrainer();
   startVillageRound();
+  startVillageAlerts();
   startTeamMessaging();
   // Reaper no agente também: um item drenado que trava mudo ("garimpando" eterno)
   // deixaria a sessão ocupada pra sempre e travaria o resto da fila overnight. No

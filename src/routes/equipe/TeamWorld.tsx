@@ -140,13 +140,12 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
     return { status: 'live', panel: demoPanel(now, mode), receivedAt: now, now };
   }, [demo, tick]);
   const feed = demoFeed ?? polled;
-  const openTasks = demo ? true : state ? state.bots.some((b) => !!b.task) : null;
   const hold = useRef<ClockHold | null>(null);
   const village = useMemo(() => {
-    const next = panelModel(feed, openTasks, botNamer(demo ? DEMO_TEAM : bots), hold.current);
+    const next = panelModel(feed, botNamer(demo ? DEMO_TEAM : bots), hold.current);
     hold.current = next.hold;
     return next.model;
-  }, [feed, openTasks, demo, bots]);
+  }, [feed, demo, bots]);
   const [carrierOpen, setCarrierOpen] = useState(false);
   useEffect(() => { world.current?.setPanel?.(village); }, [village, ready]);
   useEffect(() => { if (!village.carrier) setCarrierOpen(false); }, [village.carrier]);
