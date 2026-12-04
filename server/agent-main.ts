@@ -49,6 +49,8 @@ import { startNodeUpgrade } from './node-upgrade';
 import { ensureBundledSkills } from './bundled-skills';
 import { agentDir, bootConfirmer, CONFIRM_UPTIME_MS, realFs } from './self-update-boot';
 import { captureErrors, diagFrame, noteCleanExit, takePending, writePending } from './agent-diag';
+import { reportPower, setPowerReporter } from './box-power';
+import { currentPowerReport } from './ws/box-power-frames';
 import { execFileSync } from 'node:child_process';
 
 // Entrypoint do AGENTE T3 (DR-023): em vez de escutar (attachWs), DISCA pro relay
@@ -188,6 +190,8 @@ function warnPlaintextOnce(s: string): void {
   console.error('[agent] e2e: plaintext frame from the relay dropped (only sealed channels are served)');
 }
 
+const POWER_REPORT_MS = 30_000;
+
 export const ANOTHER_AGENT_CLOSE = 4409;
 // Past the relay's heartbeat window (~60 s), so a half-open socket of a re-paired
 // box is gone by the next try, without hammering while another box holds the slot.
@@ -262,6 +266,9 @@ function connect(relayUrl: string, id: Identity, onOpen: () => void, onClose: (c
       // com o papel do browser — o bypass continua aplicado SÓ aqui (bypassAllowed).
       ws.send(JSON.stringify({ t: 'agent-caps', canBypass: capsFor(AGENT_ROLE, CONFIG).canBypass, terminal: OWN_TERMINAL, sealed: hub !== null && activeWs === ws }));
       sendPendingDiag(ws);
+      // Plaintext to the relay on purpose: it is the relay that shows the box as off once this socket drops.
+      setPowerReporter((r) => { try { ws.send(JSON.stringify(r)); } catch { /* link going away */ } });
+      reportPower(currentPowerReport());
       // Listener adicional (coexiste com o do serveConnection): os frames de presença
       // do relay alternam os loops periódicos. São control-only — o dispatch os ignora
       // como tipo desconhecido, então não há conflito em receberem nos dois listeners.
@@ -291,7 +298,7 @@ function connect(relayUrl: string, id: Identity, onOpen: () => void, onClose: (c
 
   ws.on('open', () => { relayLog('relay_open'); onOpen(); ws.send(JSON.stringify({ t: 'agent-hello', agentId: id.agentId })); });
   ws.on('message', onHandshake);
-  ws.on('close', (code, reason) => { relayLog('relay_close', { code, reason: reason.toString().slice(0, 40), ms: Date.now() - openedAt }); if (activeWs === ws) { setClientSource(null); activeWs = null; browsersPresent = true; } onClose(code, reason.toString()); });
+  ws.on('close', (code, reason) => { relayLog('relay_close', { code, reason: reason.toString().slice(0, 40), ms: Date.now() - openedAt }); if (activeWs === ws) { setClientSource(null); setPowerReporter(null); activeWs = null; browsersPresent = true; } onClose(code, reason.toString()); });
   ws.on('error', () => { /* o 'close' cuida do reconnect */ });
 
   // Health check do link: ping a cada 30s E checa o pong. Sem checar o pong um
@@ -453,6 +460,8 @@ export function runAgent(relayUrl: string): void {
     if (slash.length) broadcast({ t: 'slash-commands', items: slash });
   }, 60_000);
   bootstrapTimer.unref();
+  // A pause from the CLI (pc-heavy, the heavy switch file) reaches the relay too.
+  setInterval(() => { try { reportPower(currentPowerReport(), true); } catch { /* next tick */ } }, POWER_REPORT_MS).unref();
   const boot = bootConfirmer(realFs, agentDir(), Date.now(), Date.now);
   setTimeout(boot.check, CONFIRM_UPTIME_MS + 1000).unref();
   let attempt = 0;

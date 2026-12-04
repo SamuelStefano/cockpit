@@ -31,6 +31,7 @@ import { refreshAgentSource, removeAgentSource } from '../agent-source';
 import { agentBuilderTurn } from '../engine/triage';
 import { sendMeetings, startMeetingFrame } from './team-meeting-frames';
 import { cancelHeavyFrame, switchHeavyFrame, runHeavyFrame, sendHeavy } from './heavy-frames';
+import { boxPowerFrame } from './box-power-frames';
 import { cleanBuildRequest } from './agent-build';
 import { parseTtsText, synthesize, mintSttToken } from '../tts';
 import { sendTeamMessages, sendTeamPaused, setTeamPause } from './team-frames';
@@ -1140,6 +1141,10 @@ export async function handle(ws: WebSocket, msg: ClientMsg, role?: Role, ctx: Ha
     }
     case 'heavy-switch': {
       await switchHeavyFrame(ws, msg.paused);
+      return;
+    }
+    case 'box-power-set': {
+      await boxPowerFrame(ws, msg);
       return;
     }
     case 'heavy-cancel': {

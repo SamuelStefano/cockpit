@@ -2,6 +2,7 @@
 // REGRA (squad L3): types-only — zero import de node:*/fs. O bundle do browser
 // importa este arquivo.
 
+import type { BoxPowerAction, BoxPowerResult } from './box-power';
 import type { AreaBudget, AreaId, CanvasBoard, CanvasCard, CanvasFlow, CanvasFlowRun, CanvasGraph, CanvasPos, CardPlain, CardStatus, OrchestratorActivity, OrchestratorInfo, SessionPeek, TermStats } from './canvas';
 import type { DepartmentId } from './departments';
 import type { AreaUsage } from './canvas-budget';
@@ -963,6 +964,8 @@ export type ClientMsg =
   | { t: 'admin-cli-update' }
   | { t: 'admin-deck-restart'; mode: 'idle' | 'now' }
   | { t: 'admin-deck-off'; force?: boolean }
+  // Owner-only, sent over a connection that targets the box itself (shared/box-power.ts).
+  | { t: 'box-power-set'; action: BoxPowerAction; confirm?: true; force?: true }
   // External ACP agents (shared/agents.ts). Admin-only by authorize's default-deny;
   // a custom command is a subprocess the box will spawn: root-only (relay) on the
   // owner's own box (engine), validated in server/agents/custom-agent.ts.
@@ -1256,6 +1259,7 @@ export type ServerMsg =
   | { t: 'usage-stats'; stats: UsageStats }
   | { t: 'health'; health: AdminHealth }
   | { t: 'admin-op'; ok: boolean; message: string }
+  | BoxPowerResult
   | { t: 'mcps'; state: McpsState }
   | { t: 'connections'; items: Connection[] }
   | { t: 'provider-probe'; result: ProbeResult }
