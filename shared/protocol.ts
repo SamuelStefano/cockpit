@@ -2,6 +2,7 @@
 // REGRA (squad L3): types-only — zero import de node:*/fs. O bundle do browser
 // importa este arquivo.
 
+import type { Blocker } from './blockers';
 import type { BoxPowerAction, BoxPowerResult } from './box-power';
 import type { AreaBudget, AreaId, CanvasBoard, CanvasCard, CanvasFlow, CanvasFlowRun, CanvasGraph, CanvasPos, CardPlain, CardStatus, OrchestratorActivity, OrchestratorInfo, SessionPeek, TermStats } from './canvas';
 import type { DepartmentId } from './departments';
@@ -887,6 +888,10 @@ export type ClientMsg =
   | { t: 'cron-save'; cron: Cron }
   | { t: 'cron-delete'; id: string }
   | { t: 'cron-run'; id: string }
+  | { t: 'blocker-get' }
+  | { t: 'blocker-add'; reqId: string; owner: string; text: string }
+  | { t: 'blocker-done'; reqId: string; id: string }
+  | { t: 'blocker-push-subscribe'; endpoint: string }
   | { t: 'team-get' }
   | { t: 'team-save'; bot: TeamBotInput }
   | { t: 'team-delete'; id: string }
@@ -1159,6 +1164,8 @@ export type ServerMsg =
   | { t: 'team-meeting'; item: TeamMeeting }
   | { t: 'heavy'; executor: ExecutorState; jobs: HeavyJob[] }
   | { t: 'team-pending'; items: TeamPendingQuestion[] }
+  | { t: 'blockers'; items: Blocker[]; failed?: boolean; pushKey?: string }
+  | { t: 'blocker-result'; reqId: string; ok: boolean; id?: string; created?: boolean; error?: string }
   | { t: 'team-files'; botId: string; items: BotFile[]; error?: string }
   | { t: 'team-file'; botId: string; path: string; mime?: string; size?: number; mtime?: number; dataB64?: string; error?: string }
   | { t: 'deliverables'; items: BotFile[]; error?: string }

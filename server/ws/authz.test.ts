@@ -57,6 +57,14 @@ describe('authorize', () => {
     expect(authorize('admin', 'totally-new-msg' as never)).toBe(true);
   });
 
+  it('blocker text and push registration are for the owner/admin only', () => {
+    for (const t of ['blocker-get', 'blocker-add', 'blocker-done', 'blocker-push-subscribe'] as const) {
+      expect(authorize('student', t)).toBe(false);
+      expect(authorize('student', t, false, true)).toBe(false);
+      expect(authorize('admin', t)).toBe(true);
+    }
+  });
+
   it('drop privado é admin-only: student negado nos 4 frames', () => {
     for (const t of ['drop-put', 'drop-list', 'drop-open', 'drop-rm'] as const) {
       expect(authorize('student', t)).toBe(false);

@@ -22,6 +22,8 @@ import { CARD_ID_RE, CARD_STATUSES, type CanvasCard, type CardStatus } from '../
 import {
   PLANNER_COLUMNS, PLANNER_LIMITS, PLANNER_REF_RE, type PlannerColumn, type PlannerDifficulty, type PlannerLink, type PlannerTask,
 } from '../shared/planner';
+import { BLOCKER_LIMITS, cleanBlockerField, type Blocker } from '../shared/blockers';
+import { relAge } from '../src/lib/time';
 import { MEETING_LIMITS, type TeamMeeting } from '../shared/team-meeting';
 import { DEPARTMENTS, isDepartmentId, type DepartmentId } from '../shared/departments';
 import { MACHINE_OFF_LABEL, PAUSED_LABEL, isActive, jobExitCode, type ExecutorState, type HeavyJob } from '../shared/heavy-job';
@@ -1948,6 +1950,62 @@ async function waitHeavy(client: Client, id: string, nameOf: (id: string) => str
   }
 }
 
+export function parseBlockerAdd(team: Pick<TeamBot, 'id' | 'name'>[], args: string[]): { text: string; owner: string } {
+  const { positional, flags } = parseFlags(args);
+  const owner = flagStr(flags, 'owner');
+  if (positional.length !== 1 || !owner) throw new Error('usage: deckctl blocker add "<text>" --owner <bot>');
+  const text = cleanBlockerField(positional[0], BLOCKER_LIMITS.text);
+  if (!text) throw new Error(`the text must have 1 to ${BLOCKER_LIMITS.text} characters`);
+  return { text, owner: resolveBot(team, owner).name };
+}
+
+export function matchBlocker(items: Blocker[], prefix: string): string {
+  if (!prefix) throw new Error('usage: deckctl blocker done <id>');
+  const hits = items.filter((b) => b.id.startsWith(prefix));
+  if (hits.length !== 1) throw new Error(hits.length ? `ambiguous blocker id "${prefix}"` : `no open blocker matches "${prefix}"`);
+  return hits[0].id;
+}
+
+export function formatBlockers(items: Blocker[], now = Date.now()): string[] {
+  return [...items].sort((a, b) => b.at - a.at).map((b) => `${b.id}  ${b.owner}  ${relAge(b.at, now)}  ${b.text}`);
+}
+
+async function cmdBlocker(args: string[], json: boolean): Promise<void> {
+  const [sub, ...rest] = args;
+  if (!['add', 'done', 'list'].includes(sub ?? '')) fail(`unknown blocker subcommand "${sub ?? ''}" — add|done|list`);
+  const client = await connect();
+  try {
+    const fetchList = async () => {
+      client.send({ t: 'blocker-get' });
+      const m = await client.waitFor(isServerMsg('blockers'), DEFAULT_TIMEOUT_MS, { fresh: true });
+      if (!m) fail('backend did not answer blocker-get (timeout)');
+      if (m.failed) fail('the backend could not read the blocker list');
+      return m.items;
+    };
+    if (sub === 'list') {
+      const items = await fetchList();
+      if (json) console.log(JSON.stringify(items, null, 2));
+      else console.log(items.length ? formatBlockers(items).join('\n') : 'no open blockers');
+      return;
+    }
+    const reqId = randomUUID();
+    if (sub === 'add') {
+      const team = await fetchTeam(client);
+      const req = orFail(() => parseBlockerAdd(team, withoutJsonFlag(rest)));
+      client.send({ t: 'blocker-add', reqId, ...req });
+    } else {
+      const items = await fetchList();
+      const id = orFail(() => matchBlocker(items, parseFlags(rest).positional[0] ?? ''));
+      client.send({ t: 'blocker-done', reqId, id });
+    }
+    const result = await mutationAck(client, (m: ServerMsg): m is Extract<ServerMsg, { t: 'blocker-result' }> => m.t === 'blocker-result' && m.reqId === reqId, `blocker ${sub}`);
+    if (!result.ok) fail(result.error ?? `blocker ${sub} failed`);
+    console.log(sub === 'done' ? `blocker ${result.id} done` : `blocker ${result.id} ${result.created ? 'added' : 'was already open'}`);
+  } finally {
+    client.close();
+  }
+}
+
 async function cmdHeavy(args: string[], json: boolean): Promise<void> {
   const [sub, ...rest] = args;
   if (!['run', 'list', 'show', 'cancel', 'pause', 'resume', 'status'].includes(sub ?? '')) fail(`unknown heavy subcommand "${sub ?? ''}" — run|list|show|cancel|pause|resume|status`);
@@ -2058,6 +2116,8 @@ Usage: deckctl <command> [args] [--json]
   heavy pause | resume | status             owner switch of the executor PC; paused keeps jobs queued, a running one finishes
   heavy list | heavy show <id> | heavy cancel <id>   executor jobs, newest first / status + log tail / cancel a queued or running job
   machine off|on|status [--dry-run] [--force]   switch the Deck of THIS machine off (stays off across reboots) or on; off refuses with turns in flight without --force
+  blocker add "<text>" --owner <bot>        ask the person for something: pinned on the Deck and pushed to the phone (say what they have to do)
+  blocker done <id> | blocker list          close a blocker / open blockers, newest first
   status                                    one-screen overview + alerts (pending questions, hot-context sessions)
   triage [--apply] [--limit N]              score every session KEEP/PURGE/REVIEW (dry-run by default; --apply acts)
 
@@ -2145,6 +2205,7 @@ async function main(): Promise<void> {
     case 'meeting': return cmdMeeting(positional, flags, json);
     case 'village': return cmdVillage(positional, flags, json);
     case 'heavy': return cmdHeavy(rest, json);
+    case 'blocker': return cmdBlocker(rest, json);
     case 'machine': return cmdMachine(positional, flags);
     case 'status': return cmdStatus();
     case 'triage': return cmdTriage(flags, json);

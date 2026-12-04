@@ -1,0 +1,40 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { BlockersApi } from '../../cockpit/useBlockers';
+import { BlockerStrip } from './BlockerStrip';
+
+afterEach(cleanup);
+
+const base: BlockersApi = { items: [], visible: true, unavailable: false, push: 'off', onEnablePush: vi.fn(), onRetry: vi.fn() };
+const items = [
+  { id: 'aaaaaaaaaaaa', owner: 'Ada', text: 'older ask', at: Date.now() - 3_600_000 },
+  { id: 'bbbbbbbbbbbb', owner: 'Iris', text: 'newest ask', at: Date.now() },
+];
+
+describe('BlockerStrip', () => {
+  it('renders nothing with no blockers, or for who may not read them', () => {
+    expect(render(<BlockerStrip {...base} />).container.innerHTML).toBe('');
+    expect(render(<BlockerStrip {...base} items={items} visible={false} />).container.innerHTML).toBe('');
+  });
+
+  it('shows a load error instead of looking empty', () => {
+    render(<BlockerStrip {...base} unavailable />);
+    expect(screen.getByRole('alert').textContent).toContain('Não deu pra carregar');
+    fireEvent.click(screen.getByText('Tentar de novo'));
+    expect(base.onRetry).toHaveBeenCalled();
+  });
+
+  it('collapses to count plus newest and expands to who, since when and what', () => {
+    render(<BlockerStrip {...base} items={items} />);
+    const toggle = screen.getByRole('button', { expanded: false });
+    expect(toggle.textContent).toContain('Precisa de você · 2');
+    expect(toggle.textContent).toContain('Iris: newest ask');
+    expect(screen.queryByText('older ask')).toBeNull();
+    fireEvent.click(toggle);
+    expect(screen.getByText('older ask')).toBeTruthy();
+    expect(screen.getByText('Ada · há 1h00')).toBeTruthy();
+    fireEvent.click(screen.getByText('Ativar avisos neste aparelho'));
+    expect(base.onEnablePush).toHaveBeenCalled();
+  });
+});

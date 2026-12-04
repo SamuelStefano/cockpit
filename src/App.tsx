@@ -84,6 +84,7 @@ import { withoutBotThreads } from './components/sessions/bot-threads';
 import { useCall } from './components/chat/call/useCall';
 import { useAiConsent } from './components/chat/useAiConsent';
 import { AiConsentSheet } from './components/chat/AiConsentSheet';
+import { BlockerStrip } from './components/blockers/BlockerStrip';
 import { SessionLinkContext } from './components/primitives/markdown/session-link-context';
 import { ConnectionsContext } from './cockpit/ConnectionsContext';
 
@@ -230,7 +231,7 @@ function CockpitBody() {
 
   const sidebarSessions = useMemo(() => withoutBotThreads(sessions, cockpit.bots), [sessions, cockpit.bots]);
   useActiveBoxUnread(sidebarSessions, cockpit.seen, activeSessionId, runningAnywhere);
-  useTabTitle(running, updated, totalRed(useBoxUnread()));
+  useTabTitle(running, updated, totalRed(useBoxUnread()), cockpit.blockers.visible ? cockpit.blockers.items.length : 0);
   const openPalette = useCallback(() => { setDrawer(false); setPalette(true); }, [setDrawer, setPalette]);
   const sessionsProps = { onPalette: openPalette, sessions: sidebarSessions, loading, activeId: activeSessionId, onSelect: selectSession, onNew: handleNew, marathon, onToggleMarathon, onRename: handleRename, onDescribe: handleDescribe, onClose: handleCloseSession, onDelete: handleDeleteSession, onStop: handleStop, archived, onUnhide: handleUnhide, running: runningAnywhere, stalled, updated, runStart, searchResults, onSearch, userId: sbAuth.session?.user.id };
   useRememberLastSession(activeSessionId);
@@ -332,6 +333,7 @@ function CockpitBody() {
       />
       <ShortcutsHelp open={help} onClose={() => setHelp(false)} />
       <DesktopTitleBar />
+      <BlockerStrip {...cockpit.blockers} />
       <div className="flex min-h-0 flex-1">
         {!isMobile && (
           <DesktopShell
