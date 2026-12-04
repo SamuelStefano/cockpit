@@ -16,9 +16,11 @@ interface BoxSwitcherPopoverProps {
   powerOf?: (id: string) => BoxPower | undefined;
   onPauseHeavy?: (id: string, paused: boolean) => void;
   onDeckOff?: (id: string, force: boolean) => void;
+  inFlightOf?: (id: string) => number;
+  onDismissInFlight?: (id: string) => void;
 }
 
-export function BoxSwitcherPopover({ boxes, active, unread, onSelect, onHealth, onAdd, powerOf, onPauseHeavy, onDeckOff }: BoxSwitcherPopoverProps) {
+export function BoxSwitcherPopover({ boxes, active, unread, onSelect, onHealth, onAdd, powerOf, onPauseHeavy, onDeckOff, inFlightOf, onDismissInFlight }: BoxSwitcherPopoverProps) {
   return (
     <div className="w-64 p-1.5">
       <div className="px-2 pb-1 pt-1.5 text-[11px] font-medium uppercase tracking-[0.06em] text-(--text-muted)">Máquinas</div>
@@ -41,7 +43,7 @@ export function BoxSwitcherPopover({ boxes, active, unread, onSelect, onHealth, 
               </button>
               {power && onPauseHeavy && onDeckOff && (
                 <div className="px-2 pb-2 pt-1">
-                  <BoxPowerSwitch name={boxLabel(b)} power={power} onPauseHeavy={(paused) => onPauseHeavy(b.id, paused)} onDeckOff={(force) => onDeckOff(b.id, force)} />
+                  <BoxPowerSwitch name={boxLabel(b)} power={power} onPauseHeavy={(paused) => onPauseHeavy(b.id, paused)} onDeckOff={(force) => onDeckOff(b.id, force)} inFlight={inFlightOf?.(b.id)} onDismissInFlight={() => onDismissInFlight?.(b.id)} />
                 </div>
               )}
             </li>
