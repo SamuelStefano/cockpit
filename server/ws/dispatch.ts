@@ -31,6 +31,7 @@ import { refreshAgentSource, removeAgentSource } from '../agent-source';
 import { agentBuilderTurn } from '../engine/triage';
 import { sendMeetings, startMeetingFrame } from './team-meeting-frames';
 import { cancelHeavyFrame, switchHeavyFrame, runHeavyFrame, sendHeavy } from './heavy-frames';
+import { boxPowerFrame } from './box-power-frames';
 import { cleanBuildRequest } from './agent-build';
 import { parseTtsText, synthesize, mintSttToken } from '../tts';
 import { sendTeamMessages, sendTeamPaused, setTeamPause } from './team-frames';
@@ -410,7 +411,7 @@ export async function handle(ws: WebSocket, msg: ClientMsg, role?: Role, ctx: Ha
     // at all (linking itself is local-only); dflUpdatedAt is stamped from the
     // task's own updated_at so the FIRST conflict check has a real baseline.
     case 'dfl-task-link': {
-      if (msg.confirm !== true) { send(ws, { t: 'dfl-task-write', reqId: msg.reqId, ok: false, message: 'confirmação obrigatória' }); return; }
+      if ((msg.confirm as unknown) !== true) { send(ws, { t: 'dfl-task-write', reqId: msg.reqId, ok: false, message: 'confirmação obrigatória' }); return; }
       const cardId = String(msg.cardId ?? '');
       const taskId = String(msg.taskId ?? '');
       const board0 = await readBoard();
@@ -438,7 +439,7 @@ export async function handle(ws: WebSocket, msg: ClientMsg, role?: Role, ctx: Ha
     // (findDeliveryInSnapshot), not each id trusted independently.
     case 'dfl-task-create-link': {
       if (!CONFIG.localOnly) { send(ws, { t: 'dfl-task-write', reqId: msg.reqId, ok: false, message: 'escrita DFL só no loopback' }); return; }
-      if (msg.confirm !== true) { send(ws, { t: 'dfl-task-write', reqId: msg.reqId, ok: false, message: 'confirmação obrigatória' }); return; }
+      if ((msg.confirm as unknown) !== true) { send(ws, { t: 'dfl-task-write', reqId: msg.reqId, ok: false, message: 'confirmação obrigatória' }); return; }
       const cardId = String(msg.cardId ?? '');
       const board0 = await readBoard();
       const cardBefore = board0.cards.find((c) => c.id === cardId);
@@ -1140,6 +1141,10 @@ export async function handle(ws: WebSocket, msg: ClientMsg, role?: Role, ctx: Ha
     }
     case 'heavy-switch': {
       await switchHeavyFrame(ws, msg.paused);
+      return;
+    }
+    case 'box-power-set': {
+      await boxPowerFrame(ws, msg);
       return;
     }
     case 'heavy-cancel': {
