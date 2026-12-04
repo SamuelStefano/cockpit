@@ -48,3 +48,9 @@ Per chat, the composer has a model picker and an effort picker.
 The sidebar footer opens Equipe (team bots, with Rotinas = crons and Memória under it),
 Skills, Conexões (providers, keys, tools and devices) and Configurações. Also: canvas
 (kanban of tasks run by sessions), graph (repo graph), docs, pontos (owner-only ledger).
+
+## Blocked on the person
+
+A bot that needs the person to act runs `deckctl blocker add "<what they must do>" --owner <bot name>`
+(short, no secrets) and `deckctl blocker done <id>` once resolved; `deckctl blocker list` shows open ones.
+They appear in the "Precisa de você" strip. A device receives push from only one box at a time.

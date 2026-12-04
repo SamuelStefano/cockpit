@@ -42,10 +42,19 @@ describe('blocker store', () => {
     expect(() => closeBlocker('abcdefabcdef')).toThrow(/no open/);
   });
 
-  it('never reads a corrupted file as empty, nor overwrites it', () => {
+  it('never reads a corrupted file as empty', () => {
     writeFileSync(blockersFile(), '{oops');
     expect(() => readBlockers()).toThrow(/corrupted/);
-    expect(() => addBlocker({ owner: 'Ada', text: 'x' })).toThrow(/corrupted/);
+    expect(() => closeBlocker('abcdefabcdef')).toThrow(/corrupted/);
     expect(readFileSync(blockersFile(), 'utf8')).toBe('{oops');
+  });
+
+  it.each(['{oops', '{"not":"a list"}'])('on add, keeps the corrupted file %s aside and warns in the list', (raw) => {
+    writeFileSync(blockersFile(), raw);
+    const result = addBlocker({ owner: 'Ada', text: 'x' }, 7);
+    expect(result).toMatchObject({ created: true, backup: `${blockersFile()}.corrupt-7` });
+    expect(readFileSync(`${blockersFile()}.corrupt-7`, 'utf8')).toBe(raw);
+    expect(readBlockers()).toMatchObject([{ owner: 'Deck', text: expect.stringContaining('blockers.json.corrupt-7') }, { owner: 'Ada', text: 'x' }]);
+    expect(addBlocker({ owner: 'Ada', text: 'y' }).backup).toBeUndefined();
   });
 });

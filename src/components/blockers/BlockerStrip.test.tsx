@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BlockersApi } from '../../cockpit/useBlockers';
+import { requestBlockersOpen } from '../../lib/blocker-open';
 import { BlockerStrip } from './BlockerStrip';
 
 afterEach(cleanup);
@@ -36,5 +37,12 @@ describe('BlockerStrip', () => {
     expect(screen.getByText('Ada · há 1h00')).toBeTruthy();
     fireEvent.click(screen.getByText('Ativar avisos neste aparelho'));
     expect(base.onEnablePush).toHaveBeenCalled();
+    expect(screen.getByText(/uma máquina por vez/)).toBeTruthy();
+  });
+
+  it('opens expanded after a notification tap', () => {
+    requestBlockersOpen();
+    render(<BlockerStrip {...base} items={items} />);
+    expect(screen.getByRole('button', { expanded: true })).toBeTruthy();
   });
 });

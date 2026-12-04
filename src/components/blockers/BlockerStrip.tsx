@@ -38,6 +38,7 @@ export function BlockerStrip({ items, visible, unavailable, push, onEnablePush, 
               <Button size="xs" variant="secondary" onClick={onEnablePush}>{push === 'off' ? 'Ativar avisos neste aparelho' : 'Receber avisos desta máquina'}</Button>
             </div>
           )}
+          {push !== 'unsupported' && push !== 'blocked' && <p className="px-3 pb-2 text-[12px] text-(--text-weak)">Cada aparelho recebe avisos de uma máquina por vez.</p>}
           {push === 'blocked' && <p className="border-t border-orange-500/20 px-3 py-2 text-[12px] text-(--text-weak)">Notificações bloqueadas nas permissões do navegador.</p>}
         </div>
       )}

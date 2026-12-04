@@ -1165,7 +1165,7 @@ export type ServerMsg =
   | { t: 'heavy'; executor: ExecutorState; jobs: HeavyJob[] }
   | { t: 'team-pending'; items: TeamPendingQuestion[] }
   | { t: 'blockers'; items: Blocker[]; failed?: boolean; pushKey?: string }
-  | { t: 'blocker-result'; reqId: string; ok: boolean; id?: string; created?: boolean; error?: string }
+  | { t: 'blocker-result'; reqId: string; ok: boolean; id?: string; created?: boolean; recovered?: string; error?: string }
   | { t: 'team-files'; botId: string; items: BotFile[]; error?: string }
   | { t: 'team-file'; botId: string; path: string; mime?: string; size?: number; mtime?: number; dataB64?: string; error?: string }
   | { t: 'deliverables'; items: BotFile[]; error?: string }

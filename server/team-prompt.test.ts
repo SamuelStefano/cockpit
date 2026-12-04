@@ -73,8 +73,8 @@ describe('buildBotIdentity', () => {
 
 describe('executor rule', () => {
   it('is absent by default and for a restricted bot', () => {
-    expect(buildBotIdentity(team[0], team)).not.toContain('deckctl heavy run');
-    expect(buildBotIdentity(mk('r1', { profile: 'restricted' }), team, undefined, true)).not.toContain('deckctl heavy run');
+    expect(buildBotIdentity(team[0], team)).not.toContain('Rode no executor');
+    expect(buildBotIdentity(mk('r1', { profile: 'restricted' }), team, undefined, true)).not.toContain('Rode no executor');
   });
   it('tells a full bot to use the executor under its own name and not to run heavy work here', () => {
     const t = buildBotIdentity(team[1], team, undefined, true);
@@ -82,9 +82,9 @@ describe('executor rule', () => {
     expect(t).toContain('nunca roda nesta máquina');
   });
   it('reaches the turn only when the caller says the executor is configured', () => {
-    expect(botTurnParams(team, 'new-bot-capo1', undefined)?.appendSystemPrompt).not.toContain('deckctl heavy run');
-    expect(botTurnParams(team, 'new-bot-capo1', undefined, undefined, true)?.appendSystemPrompt).toContain('deckctl heavy run');
-    expect(botTurnFor(team, 'new-bot-capo1', undefined, 'admin', undefined, true)?.appendSystemPrompt).toContain('deckctl heavy run');
+    expect(botTurnParams(team, 'new-bot-capo1', undefined)?.appendSystemPrompt).not.toContain('Rode no executor');
+    expect(botTurnParams(team, 'new-bot-capo1', undefined, undefined, true)?.appendSystemPrompt).toContain('Rode no executor');
+    expect(botTurnFor(team, 'new-bot-capo1', undefined, 'admin', undefined, true)?.appendSystemPrompt).toContain('Rode no executor');
   });
 });
 
@@ -173,5 +173,20 @@ describe('buildBotIdentity image rule', () => {
   it('keeps the working directory for a bot confined to its workspace', () => {
     const confined = mk('conf1', { profile: 'restricted' });
     expect(buildBotIdentity(confined, [confined])).toContain('salve o arquivo no seu diretório de trabalho');
+  });
+});
+
+describe('blocker and PC rules', () => {
+  it('tells a full bot how to ask the human, and never to ssh into the PC', () => {
+    const bot = mk('capo1', { profile: 'full' });
+    const text = buildBotIdentity(bot, [bot]);
+    expect(text).toContain(`deckctl blocker add "<o que ele precisa fazer>" --owner ${bot.name}`);
+    expect(text).toContain('deckctl blocker done <id>');
+    expect(text).toContain('Nunca faça ssh no PC');
+  });
+
+  it('keeps shell rules away from a restricted bot', () => {
+    const bot = mk('capo1', { profile: 'restricted' });
+    expect(buildBotIdentity(bot, [bot])).not.toContain('deckctl blocker');
   });
 });

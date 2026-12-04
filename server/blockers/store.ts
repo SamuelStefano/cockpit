@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { BLOCKER_ID_RE, BLOCKER_LIMITS, cleanBlockerField, type Blocker } from '../../shared/blockers';
 import { withFileLock } from '../ws/file-lock';
 
@@ -16,6 +16,10 @@ export function writePrivateJson(file: string, value: unknown): void {
   renameSync(tmp, file);
 }
 
+export class CorruptedStateError extends Error {
+  constructor() { super('state file corrupted'); }
+}
+
 export function readJson(file: string): unknown {
   let raw: string;
   try {
@@ -24,7 +28,7 @@ export function readJson(file: string): unknown {
     if ((e as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
     throw new Error('state file unreadable');
   }
-  try { return JSON.parse(raw); } catch { throw new Error('state file corrupted'); }
+  try { return JSON.parse(raw); } catch { throw new CorruptedStateError(); }
 }
 
 function coerce(raw: unknown): Blocker | null {
@@ -38,23 +42,39 @@ function coerce(raw: unknown): Blocker | null {
 export function readBlockers(): Blocker[] {
   const j = readJson(blockersFile());
   if (j === undefined) return [];
-  if (!Array.isArray(j)) throw new Error('state file corrupted');
+  if (!Array.isArray(j)) throw new CorruptedStateError();
   return j.map(coerce).filter((b): b is Blocker => !!b).slice(0, BLOCKER_LIMITS.items);
 }
 
-export function addBlocker(input: { owner: unknown; text: unknown }, now = Date.now()): { blocker: Blocker; created: boolean } {
+function recoverBlockers(now: number): { list: Blocker[]; backup?: string } {
+  try {
+    return { list: readBlockers() };
+  } catch (e) {
+    if (!(e instanceof CorruptedStateError)) throw e;
+    const backup = `${blockersFile()}.corrupt-${now}`;
+    renameSync(blockersFile(), backup);
+    const id = randomBytes(6).toString('hex');
+    const text = `A lista de bloqueios estava corrompida e recomeçou vazia. Confira o arquivo ${basename(backup)} e feche com: deckctl blocker done ${id}`;
+    const notice: Blocker = { id, owner: 'Deck', text, at: now };
+    writePrivateJson(blockersFile(), [notice]);
+    return { list: [notice], backup };
+  }
+}
+
+export function addBlocker(input: { owner: unknown; text: unknown }, now = Date.now()): { blocker: Blocker; created: boolean; backup?: string } {
   const owner = cleanBlockerField(input.owner, BLOCKER_LIMITS.owner);
   const text = cleanBlockerField(input.text, BLOCKER_LIMITS.text);
   if (!owner) throw new Error(`owner is required (up to ${BLOCKER_LIMITS.owner} characters)`);
   if (!text) throw new Error(`text is required (up to ${BLOCKER_LIMITS.text} characters)`);
   return withFileLock(blockersFile(), () => {
-    const list = readBlockers();
+    const { list, backup } = recoverBlockers(now);
+    const recovered = backup ? { backup } : {};
     const same = list.find((b) => b.owner === owner && b.text === text);
-    if (same) return { blocker: same, created: false };
+    if (same) return { blocker: same, created: false, ...recovered };
     if (list.length >= BLOCKER_LIMITS.items) throw new Error(`too many open blockers (max ${BLOCKER_LIMITS.items}): close one first`);
     const blocker: Blocker = { id: randomBytes(6).toString('hex'), owner, text, at: now };
     writePrivateJson(blockersFile(), [...list, blocker]);
-    return { blocker, created: true };
+    return { blocker, created: true, ...recovered };
   });
 }
 
