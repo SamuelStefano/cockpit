@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import type { VillagePanel } from '../../shared/village-panel';
 import { Button, IconButton } from '../components/primitives';
 import { TopBarAction } from '../components/chrome/sidebar/TopBarSlot';
 import { TeamTabs } from '../components/chrome/team/TeamTabs';
@@ -48,6 +49,8 @@ interface EquipePageProps {
   onWatchClose?: () => void;
   teamWall?: TeamWall | null;
   onTeamWallGet?: () => void;
+  villagePanel?: VillagePanel | null;
+  onVillagePanelGet?: () => void;
   views: BotView[];
   connected: boolean;
   isAdmin: boolean;
@@ -90,7 +93,8 @@ export function EquipePage(p: EquipePageProps) {
           talk={p.talk} onTalkOpen={p.onTalkOpen} onTalkSend={p.onTalkSend} onTalkClose={p.onTalkClose}
           onNewChat={p.onNewChat}
           watch={p.watch} onWatchOpen={p.onWatchOpen} onWatchClose={p.onWatchClose}
-          teamWall={p.teamWall} onTeamWallGet={p.onTeamWallGet} />
+          teamWall={p.teamWall} onTeamWallGet={p.onTeamWallGet}
+          villagePanel={p.villagePanel} onVillagePanelGet={p.onVillagePanelGet} />
         </div>
       </div>
     );

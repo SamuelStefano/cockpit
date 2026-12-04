@@ -15,21 +15,25 @@ const TABLE = hitboxes as unknown as Record<string, Record<string, [number, numb
 
 export function buildSolids(m: V2Map): Solids {
   const byGid = new Map<number, Box>();
+  const capByGid = new Map<number, Box>();
   for (const ts of m.tilesets) {
     for (const t of ts.tiles ?? []) {
       if (propsOf(t).block !== true) continue;
       const hit = TABLE[ts.name]?.[String(t.id)];
       const [x, y, w, h] = hit ?? [0, 0, m.tilewidth, m.tileheight];
       byGid.set(ts.firstgid + t.id, { x, y, w, h });
+      const cap = TABLE[`${ts.name}:walls`]?.[String(t.id)];
+      if (cap) capByGid.set(ts.firstgid + t.id, { x: cap[0], y: cap[1], w: cap[2], h: cap[3] });
     }
   }
   const out: Box[][] = new Array(m.width * m.height);
   for (const l of m.layers) {
     if (l.type !== 'tilelayer' || !(V2_BLOCKING_LAYERS as readonly string[]).includes(l.name)) continue;
     (l.data ?? []).forEach((g, i) => {
-      // Only furniture shrinks: the same tile used as wall or ground stays a full square.
+      // Furniture and house wall caps shrink to their art; any other wall or ground tile stays a full square.
       const full = byGid.has(g) && l.name !== 'furniture_low';
-      const b = full ? { x: 0, y: 0, w: m.tilewidth, h: m.tileheight } : byGid.get(g);
+      const cap = l.name === 'walls' ? capByGid.get(g) : undefined;
+      const b = cap ?? (full ? { x: 0, y: 0, w: m.tilewidth, h: m.tileheight } : byGid.get(g));
       if (!b || b.w <= 0 || b.h <= 0) return;
       (out[i] ??= []).push({ x: (i % m.width) * m.tilewidth + b.x, y: Math.floor(i / m.width) * m.tileheight + b.y, w: b.w, h: b.h });
     });

@@ -15,6 +15,8 @@ import { CALL_KEY } from './world-car-call';
 import { footArea, overlaps } from './world-car-return';
 import { VillageActionsView } from './world-actions-view';
 import { PC_LIFT, pcAt, readPcs, type WorldPc } from './world-pcs';
+import { SignPlates } from './world-sign-plates';
+import { readSigns } from './world-signs';
 import { FISHING_FRAME, FISHING_KEY, FishingView } from './world-fishing-view';
 import { VEHICLE_FRAME, spriteBase } from './world-vehicle-size';
 import { buildSolids, findFootPath, footBlocked, resolveTarget, type Solids } from './world-collision';
@@ -28,6 +30,8 @@ import {
 import type { TeamWallItem } from '../../../../shared/team-wall';
 import { wallBays, wallInView } from './world-wall';
 import { WallView } from './world-wall-view';
+import type { PanelModel } from './world-panel';
+import { PanelView } from './world-panel-view';
 
 const BASE = import.meta.env.BASE_URL;
 const V2 = `${BASE}world/v2/`;
@@ -143,6 +147,8 @@ class WorldSceneV2 extends Phaser.Scene {
   private wall: WallView | null = null;
   private wallItems: readonly TeamWallItem[] = [];
   private wallSeen = false;
+  private panelView: PanelView | null = null;
+  private panelModel: PanelModel | null = null;
   private houseBoxes: { x: number; y: number; w: number; h: number; department: DepartmentId | null }[] | null = null;
   private speed = 1;
   private traffic: Traffic | null = null;
@@ -152,6 +158,7 @@ class WorldSceneV2 extends Phaser.Scene {
   private actions: VillageActionsView | null = null;
   private actionPrompt: Prompt | null = null;
   private computers: WorldPc[] = [];
+  private plates: SignPlates | null = null;
   private fishing: FishingView | null = null;
   private carPrompt: Prompt | null = null;
   private simTime = 0;
@@ -240,6 +247,7 @@ class WorldSceneV2 extends Phaser.Scene {
     this.buildTiles();
     this.buildPcs();
     this.buildWall();
+    this.buildPanel();
     this.buildDust();
     this.buildTraffic();
     this.buildAvatar();
@@ -269,6 +277,27 @@ class WorldSceneV2 extends Phaser.Scene {
     }
     if (view.celebrate.length > 0 && view.celebrate !== this.lastCelebrate) for (const id of view.celebrate) this.celebrate(id);
     this.lastCelebrate = view.celebrate;
+    this.npcs = view.npcs;
+    this.drawPanel();
+  }
+
+  private npcs: WorldView['npcs'] = [];
+
+  private buildPanel(): void {
+    this.panelView = new PanelView({
+      scene: this, map: this.raw, font: FONT, depth: this.depths.labels + 0.5, charDepth: (y) => charDepth(this.depths, y),
+      head: (id) => { const b = this.bots.get(id); return b ? { x: b.sprite.x, y: b.sprite.y - this.headOffset() - b.pill.h * this.labelScale - 4 } : null; },
+    });
+    this.drawPanel();
+  }
+
+  setPanel(model: PanelModel): void {
+    this.panelModel = model;
+    this.drawPanel();
+  }
+
+  private drawPanel(): void {
+    if (this.panelModel) this.panelView?.set(this.panelModel, this.npcs);
   }
 
   setMode(mode: CameraMode): void {
@@ -459,6 +488,7 @@ class WorldSceneV2 extends Phaser.Scene {
     };
     this.actionPrompt = this.makePrompt('E · Sentar');
     this.computers = readPcs(this.raw);
+    this.plates = new SignPlates(this, readSigns(this.raw), FONT, this.depths.labels - 0.5);
     const use = this.opts.onUsePc;
     this.actions = new VillageActionsView({ computers: use && { list: this.computers, use }, scene: this, map: this.raw, layout: this.layout, avatar: this.avatar, prompt: this.actionPrompt, font: FONT, depth: this.depths.labels + 1, taken, free });
   }
@@ -488,6 +518,7 @@ class WorldSceneV2 extends Phaser.Scene {
   }
 
   private drawPrompts(): void {
+    this.plates?.draw(this.cameras.main.zoom, this.labelScale, this.actions?.reading ?? null);
     const on = this.mode === 'avatar' && !this.recording;
     this.cars?.showPrompt(on && (!this.actions?.busy || this.cars.callFailed));
     this.actions?.draw(on && !this.cars?.driving, this.labelScale);
@@ -726,7 +757,7 @@ class WorldSceneV2 extends Phaser.Scene {
     const boxes = [...this.bots.values()].map((b) => ({
       id: b.view.id, x: b.sprite.x, y: b.sprite.y - head - (b.pill.h * this.labelScale) / 2, w: b.pill.w * this.labelScale, h: b.pill.h * this.labelScale,
     }));
-    const lifts = nudgePills(boxes);
+    const lifts = nudgePills([...(this.panelView?.layout(this.labelScale) ?? []), ...boxes]);
     for (const b of this.bots.values()) {
       const o = lifts.get(b.view.id);
       b.pill.c.setPosition(Math.round(b.sprite.x + (o?.dx ?? 0)), Math.round(b.sprite.y - head - b.lift + (o?.dy ?? 0)));
@@ -786,6 +817,7 @@ class WorldSceneV2 extends Phaser.Scene {
       if (!d || this.pinching || p.rightButtonReleased()) return;
       if (Math.hypot(p.x - d.x, p.y - d.y) > 8) return;
       p.updateWorldPoint(this.cameras.main);
+      if (!this.cars?.driving && this.panelView?.hitCarrier(p.worldX, p.worldY, this.labelScale)) { this.opts.onOpenCarrier?.(); return; }
       if (this.mode === 'avatar' && !this.cars?.driving && this.fishing?.tap({ x: p.worldX, y: p.worldY })) return;
       if (this.mode === 'avatar' && !this.cars?.driving && this.actions?.pointer({ x: p.worldX, y: p.worldY }, p.getDuration())) return;
       if (this.mode === 'avatar' && !this.actions?.seat && this.cars?.tap({ x: p.worldX, y: p.worldY }, p.getDuration())) return;
@@ -1111,6 +1143,7 @@ export function createWorldV2(opts: WorldOptions & { onError?: () => void }): Wo
     scrollTo: (x, y) => scene.scrollTo(x, y),
     minimap: () => scene.minimap(),
     setWall: (items) => scene.setWall(items),
+    setPanel: (model) => scene.setPanel(model),
     refresh: () => game.scale.refresh(),
     destroy: () => { scene.dispose(); game.destroy(true); },
   };
