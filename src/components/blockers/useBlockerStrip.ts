@@ -1,0 +1,20 @@
+import { useEffect, useMemo, useState } from 'react';
+import type { Blocker } from '../../../shared/blockers';
+import { relAge } from '../../lib/time';
+
+export function useBlockerStrip(items: Blocker[]) {
+  const [expanded, setExpanded] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    setNow(Date.now());
+    if (!items.length) return;
+    const timer = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(timer);
+  }, [items]);
+  const sorted = useMemo(() => [...items].sort((a, b) => b.at - a.at), [items]);
+  const since = (at: number) => {
+    const age = relAge(at, now);
+    return age === 'agora' ? age : `há ${age}`;
+  };
+  return { sorted, expanded, toggle: () => setExpanded((v) => !v), since };
+}

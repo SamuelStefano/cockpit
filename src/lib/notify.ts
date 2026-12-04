@@ -188,6 +188,29 @@ export function notifyVillageAlert(body: string, tag: string): void {
   }
 }
 
+export function notifyBlocker(owner: string, text: string, id: string): void {
+  if (typeof document === 'undefined') return;
+  if (userIsLooking()) return;
+  const title = `Deck — ${owner} precisa de você`;
+  const tag = `cockpit-blocker:${id}`;
+  if (inShell()) {
+    postToShell({ type: 'notify', kind: 'turn-error', title, body: text, tag });
+    return;
+  }
+  flashTitle();
+  vibrate([60, 40, 60]);
+  beep(520);
+  if (flashDesktopWindow()) return;
+  if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+    try {
+      const n = new Notification(title, { body: text, tag, icon: ICON, badge: BADGE });
+      n.onclick = () => { activate(); n.close(); };
+    } catch {
+      return;
+    }
+  }
+}
+
 function flashTitle(): void {
   if (flashing) return;
   flashing = true;

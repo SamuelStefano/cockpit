@@ -11,4 +11,8 @@ describe('tabTitle', () => {
     expect(tabTitle(0, 3)).toBe('●3 — Deck');
     expect(tabTitle(2, 3)).toBe('▶2 ●3 — Deck');
   });
+
+  it('puts open blockers first', () => {
+    expect(tabTitle(1, 0, 2)).toBe('⚠2 ▶1 — Deck');
+  });
 });
