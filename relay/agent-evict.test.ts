@@ -154,8 +154,8 @@ describe('several boxes paired to one account', () => {
     expect(f.box).toBe(B2);
     expect(f.primary).toBe(B1);
     expect(f.boxes).toEqual([
-      { id: B1, label: 'box 1', online: true, lastSeen: null },
-      { id: B2, label: 'box 2', online: true, lastSeen: null },
+      { id: B1, label: 'box 1', online: true, lastSeen: null, power: { state: 'on', canPowerOff: false, canPauseHeavy: false, onCommand: null, at: null } },
+      { id: B2, label: 'box 2', online: true, lastSeen: null, power: { state: 'on', canPowerOff: false, canPauseHeavy: false, onCommand: null, at: null } },
     ]);
   });
 
