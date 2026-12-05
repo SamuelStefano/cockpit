@@ -4,6 +4,9 @@ import { useCopied } from '../../../lib/useCopied';
 import { FilePreviewBody } from '../../../routes/equipe/FilePreviewBody';
 import { formatSize } from '../../../routes/equipe/file-groups';
 import { useFilePanelDismiss } from './useFilePanelDismiss';
+import { useFilePanelExpand } from './useFilePanelExpand';
+import { HtmlFileView } from './html/HtmlFileView';
+import { isHtmlPath } from '../../primitives/markdown/html-link';
 
 interface ChatFilePanelProps {
   path: string;
@@ -20,7 +23,11 @@ export function ChatFilePanel({ path, line, openKey, data, onClose, fullScreen }
   const { ref, onKeyDown } = useFilePanelDismiss(fullScreen, onClose, openKey);
   const [copied, copy] = useCopied();
   const name = path.split('/').pop() || path;
-  const body = (
+  const html = isHtmlPath(path) && data?.status === 'ok' && data.text !== undefined ? { ...data, text: data.text } : null;
+  const { expanded, toggle, onKeyDown: onPanelKey } = useFilePanelExpand(!fullScreen && isHtmlPath(path), onKeyDown);
+  const body = html ? (
+    <HtmlFileView key={openKey} name={name} text={html.text} size={html.size} truncated={html.truncated} line={line} />
+  ) : (
     <div className="scroll-thin min-h-0 flex-1 overflow-y-auto p-3">
       <FilePreviewBody key={openKey} path={path} data={data} numbered line={line} />
     </div>
@@ -37,10 +44,11 @@ export function ChatFilePanel({ path, line, openKey, data, onClose, fullScreen }
     );
   }
   return (
-    <aside ref={ref} tabIndex={-1} onKeyDown={onKeyDown} role="complementary" aria-label={`Arquivo ${name}`} className="relative flex min-h-0 w-[min(500px,45%)] min-w-0 shrink-0 flex-col border-l border-(--border) bg-neutral-950 outline-hidden">
+    <aside ref={ref} tabIndex={-1} onKeyDown={onPanelKey} role="complementary" aria-label={`Arquivo ${name}`} className={`flex min-h-0 min-w-0 shrink-0 flex-col bg-neutral-950 outline-hidden ${expanded ? 'fixed inset-0 z-50' : 'relative w-[min(500px,45%)] border-l border-(--border)'}`}>
       <div className="flex h-[52px] shrink-0 items-center gap-1 border-b border-(--border) pl-4 pr-3">
         <span className="min-w-0 flex-1 truncate font-mono text-[13px] font-medium text-neutral-100" title={path}>{name}</span>
         <Button variant="ghost" size="xs" icon={copied ? 'check' : 'copy'} square aria-label="Copiar caminho" title="Copiar caminho" onClick={() => copy(path)} />
+        {isHtmlPath(path) && <Button variant="ghost" size="xs" icon={expanded ? 'minimize' : 'maximize'} square aria-label={expanded ? 'Reduzir' : 'Ampliar'} title={expanded ? 'Reduzir' : 'Ampliar'} onClick={toggle} />}
         <Button variant="ghost" size="xs" icon="x" square aria-label="Fechar arquivo" title="Fechar (Esc)" onClick={onClose} />
       </div>
       {body}
