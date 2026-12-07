@@ -46,13 +46,22 @@ describe('sendBotComputer preview policy', () => {
     expect(sent.fn).toHaveBeenCalledWith(ws, { t: 'team-computer', botId: 'capo1', computer: pane });
   });
 
-  it('student receives cwd/disk/state with an empty preview', async () => {
+  it('student receives disk/state with a fixed cwd label and an empty preview', async () => {
     await sendBotComputer(ws, 'capo1', 'student');
     expect(sent.fn).toHaveBeenCalledWith(ws, {
       t: 'team-computer',
       botId: 'capo1',
-      computer: { ...pane, preview: [] },
+      computer: { ...pane, cwd: 'workspace', preview: [] },
     });
+  });
+
+  it('student never receives an absolute workspace path; admin does', async () => {
+    computer.fn.mockResolvedValue({ ...pane, cwd: '/srv/deck-bots/capo1/workspace' });
+    await sendBotComputer(ws, 'capo1', 'student');
+    await sendBotComputer(ws, 'capo1');
+    await sendBotComputer(ws, 'capo1', 'admin');
+    const cwds = sent.fn.mock.calls.map((c) => (c[1] as { computer: { cwd: string } }).computer.cwd);
+    expect(cwds).toEqual(['workspace', 'workspace', '/srv/deck-bots/capo1/workspace']);
   });
 
   it('missing role is fail-closed (empty preview)', async () => {

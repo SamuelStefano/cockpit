@@ -52,8 +52,11 @@ export async function sendBotComputer(ws: WebSocket, botId: unknown, role: Role 
   else send(ws, { t: 'team-computer', botId: echo, computer: role === 'admin' ? r : studentView(r) });
 }
 
-// Student sees what the bot is doing (step, tool), never its pane, diff or command text.
+export const STUDENT_BOT_CWD = 'workspace';
+
+// Student sees what the bot is doing (step, tool), never its pane, diff, command text
+// or where the workspace lives on the box (COCKPIT_BOTS_DIR can sit outside HOME).
 function studentView(c: BotComputer): BotComputer {
   const live = c.live ? { at: c.live.at, status: c.live.status, step: c.live.step, stepIndex: c.live.stepIndex, stepTotal: c.live.stepTotal, tool: c.live.tool } : undefined;
-  return { ...c, preview: [], ...(live ? { live } : {}) };
+  return { ...c, cwd: STUDENT_BOT_CWD, preview: [], ...(live ? { live } : {}) };
 }
