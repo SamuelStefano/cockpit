@@ -42,7 +42,7 @@ import { useSessionFiles, type SessionFiles } from './cockpit/useSessionFiles';
 import { useBotComputer, type BotComputers } from './cockpit/useBotComputer';
 import { useTeamWall, type TeamWallApi } from './cockpit/useTeamWall';
 import { useVillagePanel, type VillagePanelApi } from './cockpit/useVillagePanel';
-import { useVillageRound } from './cockpit/useVillageRound';
+import { useVillageRound, type VillageRoundApi } from './cockpit/useVillageRound';
 import { useBlockers, type BlockersApi } from './cockpit/useBlockers';
 import { useGrokUsage, type GrokUsage } from './cockpit/useGrokUsage';
 import { botDraftKey } from '../shared/team';
@@ -111,7 +111,7 @@ const CANVAS_SEND_PENDING_MS = 20_000;
 // A superfície pública dos domínios-folha é a dos próprios hooks, menos os canais
 // internos: `onMsg` (dispatch), `onGraphReconnect`
 // (gancho do socket).
-type LeafApis = Omit<Drops & Vault & Crons & Team & BotFiles & AgentHistoryApi & Pick<SessionFiles, 'sessionFileData' | 'onSessionFileGet'> & BotComputers & TeamWallApi & VillagePanelApi & { deliverables: BotFilesApi } & GrokUsage & Points & Contexts & Memories & Skills & Graphs & CanvasApi & Admin, 'onMsg' | 'onGraphReconnect' | 'onCanvasReconnect'>;
+type LeafApis = Omit<Drops & Vault & Crons & Team & BotFiles & AgentHistoryApi & Pick<SessionFiles, 'sessionFileData' | 'onSessionFileGet'> & BotComputers & TeamWallApi & VillagePanelApi & { villageRound: VillageRoundApi } & { deliverables: BotFilesApi } & GrokUsage & Points & Contexts & Memories & Skills & Graphs & CanvasApi & Admin, 'onMsg' | 'onGraphReconnect' | 'onCanvasReconnect'>;
 
 export interface Cockpit extends LeafApis {
   blockers: BlockersApi;
