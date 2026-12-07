@@ -20,6 +20,7 @@ import { SkeletonCards } from '../components/primitives';
 import { AgentsHome } from '../routes/agentes-office/AgentsHome';
 import { navigateTo } from '../lib/route-nav';
 import { TeamTabs } from '../components/chrome/team/TeamTabs';
+import type { TeamWorldRonda } from '../routes/equipe/TeamWorld';
 import type { NavRole } from '../components/chrome/nav-routes';
 import { ChatPrDepsContext, type ChatPrDeps } from '../routes/prs/chat/pr-deps-context';
 
@@ -66,6 +67,15 @@ export function RouteContent({ route, agentRoute, skillRoute, isMobile, isAdmin,
     () => ({ onOpenSession, onSendTo, onLaunchAgent, connected: prsReady, onAllPrs: () => navigateTo('/prs') }),
     [prsReady, onOpenSession, onSendTo, onLaunchAgent],
   );
+  const plannerTasks = c.planner.tasks;
+  const ronda = useMemo<TeamWorldRonda>(() => ({
+    questions: c.pendingQuestions,
+    taskTitles: new Map(plannerTasks.map((t) => [t.id, t.title])),
+    onAnswer: (botId, text) => c.onTalkSend(botId, text, false),
+    onResume: () => c.onTeamPauseSet(false),
+    onResend: c.onHopResend,
+    onAssign: c.onTaskAssign,
+  }), [c.pendingQuestions, plannerTasks, c.onTalkSend, c.onTeamPauseSet, c.onHopResend, c.onTaskAssign]);
   const onAgentsPage = route === '/agentes';
   useEffect(() => { if (onAgentsPage && isAdmin && connected) onTeamStateGet(); }, [onAgentsPage, isAdmin, connected, onTeamStateGet]);
   const view = (() => {
@@ -75,7 +85,7 @@ export function RouteContent({ route, agentRoute, skillRoute, isMobile, isAdmin,
           tab={route === '/equipe/memoria' ? 'memoria' : route === '/equipe/mundo' ? 'mundo' : 'rotinas'}
           teamState={c.teamState} onTeamStateGet={c.onTeamStateGet} meetings={c.meetings} teamMessages={c.teamMessages} onMeetingsGet={c.onMeetingsGet} onMeetingStart={c.onMeetingStart} teamPaused={c.teamPaused} onTeamPauseSet={c.onTeamPauseSet}
           talk={c.talk} onTalkOpen={c.onTalkOpen} onTalkSend={c.onTalkSend} onTalkClose={c.onTalkClose}
-          watch={c.watch} onWatchOpen={c.onWatchOpen} onWatchClose={c.onWatchClose} teamWall={c.teamWall} onTeamWallGet={c.onTeamWallGet} villagePanel={c.villagePanel} onVillagePanelGet={c.onVillagePanelGet}
+          watch={c.watch} onWatchOpen={c.onWatchOpen} onWatchClose={c.onWatchClose} teamWall={c.teamWall} onTeamWallGet={c.onTeamWallGet} villagePanel={c.villagePanel} onVillagePanelGet={c.onVillagePanelGet} ronda={ronda}
           memory={{ memories: c.memories, loaded: c.memoriesLoaded, onList: c.onMemList, onSave: c.onMemSave, onDelete: c.onMemDelete }}
           views={agent.views} connected={connected} isAdmin={isAdmin} capsKnown={capsKnown}
           bots={c.bots} onOpenChat={agent.open} onNewChat={chatProps.onNew}

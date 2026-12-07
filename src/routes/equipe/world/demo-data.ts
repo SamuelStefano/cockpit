@@ -77,6 +77,8 @@ export function demoDoing(tick: number): ReadonlySet<string> {
 
 const DEMO_BALLOONS: Record<string, PanelBalloon> = { raquel: 'asking', anderson: 'blocked', luffy: 'working', zoro: 'working', goku: 'working', ada: 'working', arthur: 'working' };
 
+export const DEMO_TASK_TITLES: Record<string, string> = { 'demo-task-1': 'Revisar o funil de outubro', 'demo-task-2': 'Trocar a capa do reel' };
+
 export type DemoPanelMode = 'live' | 'paused' | 'stalled' | 'loading' | 'offline' | 'clear';
 
 export function demoPanelMode(search: string): DemoPanelMode {
