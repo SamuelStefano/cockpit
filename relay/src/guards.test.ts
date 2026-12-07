@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { clientIp, originAllowed, tokenFromSubprotocol, pickSubprotocol, makeLimiter, parseCsvSet, rawLength } from './guards';
+import { clientIp, originAllowed, wsOriginVerdict, DEFAULT_BROWSER_ORIGINS, tokenFromSubprotocol, pickSubprotocol, makeLimiter, parseCsvSet, rawLength } from './guards';
 
 const req = (remote: string, xff?: string | string[]) => ({ socket: { remoteAddress: remote }, headers: { 'x-forwarded-for': xff } }) as never;
 
@@ -60,5 +60,27 @@ describe('rawLength', () => {
   it('sums chunks', () => {
     expect(rawLength([Buffer.alloc(3), Buffer.alloc(4)])).toBe(7);
     expect(rawLength(Buffer.alloc(5))).toBe(5);
+  });
+});
+
+describe('wsOriginVerdict', () => {
+  it('allows agents without Origin in every mode', () => {
+    expect(wsOriginVerdict(new Set(), undefined)).toBe('allow');
+    expect(wsOriginVerdict(new Set(), undefined, true)).toBe('allow');
+    expect(wsOriginVerdict(parseCsvSet('https://a.example'), undefined)).toBe('allow');
+  });
+  it('allows built-in Deck origins including native shells', () => {
+    for (const o of DEFAULT_BROWSER_ORIGINS) expect(wsOriginVerdict(new Set(), o, true)).toBe('allow');
+    expect(DEFAULT_BROWSER_ORIGINS.has('deck://localhost')).toBe(true);
+  });
+  it('warns on unknown origin by default and rejects when enforced', () => {
+    expect(wsOriginVerdict(new Set(), 'https://evil.com')).toBe('warn');
+    expect(wsOriginVerdict(new Set(), 'null')).toBe('warn');
+    expect(wsOriginVerdict(new Set(), 'https://evil.com', true)).toBe('reject');
+  });
+  it('env list overrides the built-in list', () => {
+    const env = parseCsvSet('https://a.example');
+    expect(wsOriginVerdict(env, 'https://a.example')).toBe('allow');
+    expect(wsOriginVerdict(env, 'https://deck.devfellowship.com')).toBe('reject');
   });
 });

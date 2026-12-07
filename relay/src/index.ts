@@ -10,7 +10,7 @@ import { slidingWindow } from './throttle';
 import { createQrLogin, isQrKey } from './qrLogin';
 import { createObs } from './obs';
 import { OPS_PAGE } from './opsPage';
-import { parseCsvSet, clientIp, originAllowed, tokenFromSubprotocol, pickSubprotocol, rawLength, makeLimiter } from './guards';
+import { parseCsvSet, clientIp, originAllowed, wsOriginVerdict, tokenFromSubprotocol, pickSubprotocol, rawLength, makeLimiter } from './guards';
 import { parseRootEmails, canSeeAllAccounts, canGrantAdmin, canListAccounts, type AccountRole } from '../../shared/identity';
 import { isRootOnlyFrame } from '../../shared/root-frames';
 import { isBoxId, sanitizeBoxLabel, type BoxesFrame } from '../../shared/boxes';
@@ -79,8 +79,9 @@ export interface RelayConfig {
   rootEmails: string;     // CSV (COCKPIT_ROOT_EMAILS)
   // CSV of Supabase user ids (COCKPIT_ROOT_USER_IDS). Non-empty = root also needs sub in it.
   rootUserIds?: string;
-  // CSV of exact origins (DECK_ALLOWED_ORIGINS). Empty = any origin (legacy).
+  // CSV of exact origins (DECK_ALLOWED_ORIGINS). Empty = built-in WS list, log-only unless DECK_ORIGIN_ENFORCE=1.
   allowedOrigins?: string;
+  enforceDefaultOrigins?: boolean;
   maxSocketsPerIp?: number;     // DECK_MAX_SOCKETS_PER_IP, default 64
   maxTabsPerAccount?: number;   // DECK_MAX_TABS_PER_ACCOUNT, default 20 (per box)
   maxBoxesPerAccount?: number;  // DECK_MAX_BOXES_PER_ACCOUNT, default 10
@@ -904,7 +905,9 @@ export function createRelay(cfg: RelayConfig) {
     if (!target) { obs.event('upgrade_not_found'); socket.destroy(); return; }
     // Browsers always send Origin; a cross-site page must not open a socket with the
     // user's token. Agents send none (allowed); a foreign Origin on /agent is rejected too.
-    if (!originAllowed(origins, req.headers.origin)) {
+    const verdict = wsOriginVerdict(origins, req.headers.origin, cfg.enforceDefaultOrigins);
+    if (verdict === 'warn') obs.event('origin_unknown', { host: originHost(req.headers.origin), path });
+    if (verdict === 'reject') {
       obs.event('origin_reject', { host: originHost(req.headers.origin), path });
       socket.end('HTTP/1.1 403 Forbidden\r\nconnection: close\r\ncontent-length: 0\r\n\r\n');
       return;
