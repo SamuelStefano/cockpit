@@ -64,8 +64,8 @@ export function RouteContent({ route, agentRoute, skillRoute, isMobile, isAdmin,
   const role: NavRole = isRoot ? 'root' : isAdmin ? 'admin' : 'student';
   const prsReady = connected && capsKnown;
   const prDeps = useMemo<ChatPrDeps | null>(
-    () => ({ onOpenSession, onSendTo, onLaunchAgent, connected: prsReady, onAllPrs: () => navigateTo('/prs') }),
-    [prsReady, onOpenSession, onSendTo, onLaunchAgent],
+    () => ({ onOpenSession, onSendTo, onLaunchAgent, connected: prsReady, canMerge: isAdmin, onAllPrs: () => navigateTo('/prs') }),
+    [prsReady, isAdmin, onOpenSession, onSendTo, onLaunchAgent],
   );
   const plannerTasks = c.planner.tasks;
   const ronda = useMemo<TeamWorldRonda>(() => ({

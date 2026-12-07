@@ -36,7 +36,7 @@ function Notice({ tone, children }: { tone: 'warn'; children: ReactNode }) {
 }
 
 export function ChatPrsPanel({ state: s, deps }: ChatPrsPanelProps) {
-  const { onAllPrs, connected: _connected, ...actions } = deps;
+  const { onAllPrs, connected: _connected, canMerge, ...actions } = deps;
   const wide = useWide();
   const ref = useRef<HTMLDivElement>(null);
   const opener = useRef<Element | null>(typeof document !== 'undefined' ? document.activeElement : null);
@@ -133,7 +133,7 @@ export function ChatPrsPanel({ state: s, deps }: ChatPrsPanelProps) {
         {s.selected ? (
           <div className="scroll-thin min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
             <PrDetailPanel
-              key={s.selected.url} pr={s.selected} entry={s.detail} canMerge={s.created.has(s.selected.url)} onRetry={s.retryDetail} hideSessionLink wrapPaths ciFirst
+              key={s.selected.url} pr={s.selected} entry={s.detail} canMerge={canMerge && s.created.has(s.selected.url)} onRetry={s.retryDetail} hideSessionLink wrapPaths ciFirst
               onOpenSession={(id) => { close(); actions.onOpenSession(id); }} onSendTo={actions.onSendTo} onLaunchAgent={actions.onLaunchAgent}
             />
           </div>
