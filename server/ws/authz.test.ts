@@ -216,11 +216,18 @@ describe('own box frames', () => {
     }
   });
 
-  it('every account reads and merges PRs with its own box gh login', () => {
-    for (const t of ['prs-get', 'prs-detail-get', 'prs-diff-get', 'prs-session-get', 'prs-merge'] as const) {
+  it('every account reads PRs with the box gh login', () => {
+    for (const t of ['prs-get', 'prs-detail-get', 'prs-diff-get', 'prs-session-get'] as const) {
       expect(ROOT_ONLY.has(t)).toBe(false);
       expect(authorize('student', t)).toBe(true);
       expect(authorize('admin', t)).toBe(true);
     }
+  });
+
+  it('only admin merges a PR with the box gh login', () => {
+    expect(ROOT_ONLY.has('prs-merge')).toBe(false);
+    expect(authorize('student', 'prs-merge')).toBe(false);
+    expect(authorize('student', 'prs-merge', false, true)).toBe(false);
+    expect(authorize('admin', 'prs-merge')).toBe(true);
   });
 });

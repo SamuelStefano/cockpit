@@ -61,8 +61,9 @@ const STUDENT_ALLOWED: ReadonlySet<ClientMsg['t']> = new Set([
   'team-wall-get',
   // Company panel: ids, numbers and enums only (shared/village-panel.ts).
   'village-panel-get',
-  // The box's own `gh` login: the box's own `gh` login, never another account's.
-  'prs-get', 'prs-detail-get', 'prs-diff-get', 'prs-session-get', 'prs-merge',
+  // Read-only views through this box's `gh` login. `prs-merge` stays admin: it is an
+  // irreversible write on GitHub with that login.
+  'prs-get', 'prs-detail-get', 'prs-diff-get', 'prs-session-get',
 ]);
 
 // `root` = this connection is the box owner's (listen mode, or the owner's dial
