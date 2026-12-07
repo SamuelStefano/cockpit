@@ -932,6 +932,8 @@ export type ClientMsg =
   | { t: 'team-computer-get'; botId: string }
   | { t: 'team-wall-get' }
   | { t: 'village-panel-get' }
+  | { t: 'team-message-resend'; id: string }
+  | { t: 'planner-task-assign'; id: string; botId: string }
   | { t: 'skill-list' }
   | { t: 'versions-list'; kind: VersionKind; id: string }
   | { t: 'versions-diff'; kind: VersionKind; id: string; from: string; to: string }

@@ -40,6 +40,8 @@ import { refuseReady, sendVillage, sendVillagePlan, setVillageConfig } from './v
 import { sendTeamState } from './team-state-frames';
 import { sendTeamWall } from './team-wall-frames';
 import { sendVillagePanel } from './village-panel-frames';
+import { resendHeldMessage } from './ronda-frames';
+import { assignOwner } from '../../shared/ronda';
 import { sendTalk, sendTalkMessage } from './team-talk';
 import { sendWatch, stopWatch } from './team-watch';
 import { clearBotQuestion, sendTeamPending } from './team-pending-frames';
@@ -1099,6 +1101,28 @@ export async function handle(ws: WebSocket, msg: ClientMsg, role?: Role, ctx: Ha
       return;
     }
     case 'village-panel-get': {
+      await sendVillagePanel(ws);
+      return;
+    }
+    case 'team-message-resend': {
+      if (role !== 'admin') return;
+      const r = await resendHeldMessage(msg.id);
+      if (!r.ok) { send(ws, { t: 'error', message: r.reason }); return; }
+      await sendVillagePanel(ws);
+      return;
+    }
+    case 'planner-task-assign': {
+      if (role !== 'admin') return;
+      if (typeof msg.id !== 'string' || msg.id.length > 64 || typeof msg.botId !== 'string' || !/^[a-z0-9]{4,24}$/.test(msg.botId)) { send(ws, { t: 'error', message: 'task inválida' }); return; }
+      const teamIds = (await getTeam()).map((b) => b.id);
+      let error: string | undefined;
+      const tasks = await updateTasks((list) => {
+        const r = assignOwner(list, msg.id, msg.botId, teamIds, Date.now());
+        if (!r.ok) { error = r.reason; return list; }
+        return r.tasks;
+      });
+      if (error) { send(ws, { t: 'error', message: error }); return; }
+      emitPlannerMsg({ t: 'planner-board', tasks });
       await sendVillagePanel(ws);
       return;
     }
