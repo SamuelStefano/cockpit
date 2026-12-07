@@ -17,7 +17,7 @@ export function BlockerStrip({ items, visible, unavailable, push, onEnablePush, 
         </div>
       )}
       {newest && (
-        <button type="button" onClick={toggle} aria-expanded={expanded} className="flex min-h-10 w-full items-center gap-2 px-3 py-1.5 text-left">
+        <button type="button" onClick={toggle} aria-expanded={expanded} className="flex min-h-11 w-full items-center gap-2 px-3 py-1.5 text-left">
           <span className="shrink-0 font-semibold text-orange-300">Precisa de você · {sorted.length}</span>
           <span className="min-w-0 flex-1 truncate text-(--text)">{expanded ? '' : `${newest.owner}: ${newest.text}`}</span>
           <Icon name={expanded ? 'chevronUp' : 'chevronDown'} size={14} />
