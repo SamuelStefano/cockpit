@@ -15,6 +15,7 @@ OUT = os.path.join(os.path.dirname(os.path.dirname(HERE)), 'public', 'world', 'v
 
 from pixkit import T, Atlas, PALETTE, blank, audit, mixed_alpha_tiles, labelled_sheet  # noqa: E402
 import furniture as fu  # noqa: E402
+import themed  # noqa: E402
 
 BLOCK = {"block": True}
 ABOVE = {"layer": "above"}
@@ -156,6 +157,7 @@ def build():
     A.add("stage", fu.stage(), tile_props=lambda i, j: {"block": True} if j == 1 else {})
     A.add("stage_shadow", fu.drop_shadow(fu.stage()), SHADOW)
     A.add("screen", fu.screen(), WALLDECOR)
+    themed.add_interior(A)
     return A
 
 

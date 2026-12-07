@@ -380,13 +380,15 @@ def facade(w, b, by, F, door_x):
     x, bw = b["x"], b["w"]
     roof_rows = F - 2
     bays = b.get("bays") or ["window_square"]
-    wall, roof = b["wall"], b["roof"]
+    wall, roof = b.get("wall_ext", b["wall"]), b["roof"]
     wy = by + roof_rows
     for i in range(bw):
         p = "l" if i == 0 else "r" if i == bw - 1 else "m"
         for r in range(roof_rows):
             row = "eave" if r == roof_rows - 1 else "top"
-            w.put("ext", "roof_%s_%s_%s" % (roof, row, p), x + i, by + r, "furniture_high")
+            deco = (b.get("roof_decos") or {}).get(i) if p == "m" and r == 0 else None
+            piece = "roof_%s_%s_m_%s" % (roof, row, deco) if deco else "roof_%s_%s_%s" % (roof, row, p)
+            w.put("ext", piece, x + i, by + r, "furniture_high")
             # the side walls go on under the roof: walk behind it indoors, never out through its ends
             if p != "m":
                 w.put("int", "cap_left" if p == "l" else "cap_right", x + i, by + r, "walls")
@@ -492,6 +494,45 @@ def wall_decor(w, b, i, name, ts="int"):
 def item(w, name, x, y, ts="int"):
     w.put(ts, name, x, y, "furniture_low")
     w.shadow_of(ts, name, x, y)
+
+
+def yard(w, name, x, y):
+    """a small prop on open grass beside a house; skipped when the cell is taken"""
+    it = ITEMS_EXT[name]
+    cells = [(x + i, y + j) for j in range(it["h"]) for i in range(it["w"])]
+    if any((cx, cy) in w.reserved or w.blocked(cx, cy) or w.L["furniture_low"][cy][cx] or
+           w.L["furniture_high"][cy][cx] for cx, cy in cells):
+        return False
+    w.put("ext", name, x, y, "furniture_low")
+    w.put("ext", "yard_shadow_" + name, x, y, "ground2", soft=True)
+    for c in cells:
+        w.reserved.add(c)
+    return True
+
+
+HOUSE_YARDS = (
+    ("qa", "board_bug", 6, 25), ("qa", "box_stack", 5, 22), ("qa", "bike", 17, 24),
+    ("deck", "board_coffee", 19, 25), ("deck", "bike", 30, 24),
+    ("dfl", "bird_house", 5, 36), ("dfl", "pot_red", 17, 38), ("dfl", "pot_red", 6, 39),
+    ("itera", "flag_pole", 30, 36), ("itera", "board_menu", 19, 38),
+    ("servidores", "box_stack", 53, 6), ("servidores", "bin_green", 42, 6),
+    ("prefeitura", "topiary", 40, 15), ("prefeitura", "topiary", 56, 15), ("prefeitura", "flag_pole", 56, 18),
+    ("estudio", "lantern_post", 65, 23), ("estudio", "box_stack", 80, 25),
+    ("radio", "pot_red", 91, 24), ("radio", "bike", 91, 21),
+    ("corte-radar", "lantern_post", 60, 38), ("corte-radar", "bin_green", 60, 42),
+    ("banco", "topiary", 4, 55), ("banco", "topiary", 19, 55), ("banco", "lantern_post", 19, 58),
+    ("biblioteca", "bird_house", 24, 55), ("biblioteca", "bin_green", 39, 56), ("biblioteca", "lantern_post", 24, 58),
+    ("seguranca", "bin_green", 50, 43), ("seguranca", "box_stack", 60, 43),
+)
+
+
+def house_yards(w):
+    placed = []
+    for house, name, x, y in HOUSE_YARDS:
+        it = ITEMS_EXT[name]
+        if all(is_grass(w, x + i, y + j) for j in range(it["h"]) for i in range(it["w"])) and yard(w, name, x, y):
+            placed.append((house, name))
+    return placed
 
 
 def rug(w, name, x, y):
@@ -641,15 +682,18 @@ def zone_mountain(w):
 
 def zone_cabine(w, homes):
     b = building(w, {"id": "servidores", "label": "Cabine dos Servidores", "x": 44, "y": 1, "w": 8, "h": 9,
-                     "door": "bottom", "door_x": 48, "band": "south", "wall": "brick", "roof": "slate",
-                     "roof_rows": 1, "bays": ["window_square", None, "window_square"], "iwall": "sky",
-                     "floor": "floor_checker_bw", "department": "operations", "tint": "#ff6c8ebf",
+                     "door": "bottom", "door_x": 48, "band": "south", "wall": "stone", "roof": "slate",
+                     "roof_rows": 1, "bays": ["window_square", None, "window_square"], "iwall": "night",
+                     "floor": "floor_raised", "roof_decos": {1: "dish", 6: "vent"}, "department": "operations", "tint": "#ff6c8ebf",
                      "icon": "ext:sign_gear", "signs": {1: "sign_gear"}})
     for i in (2, 3, 5):
         item(w, "server_rack", 44 + i, 2)
-    wall_decor(w, b, 4, "clock")
-    wall_decor(w, b, 6, "window_k")
+    wall_decor(w, b, 4, "ac_unit")
+    wall_decor(w, b, 6, "cable_tray")
+    wall_decor(w, b, 1, "cable_tray")
     seat_desks(w, b, homes, [(45, 4), (49, 5)])
+    item(w, "ups", 50, 7)
+    item(w, "ups", 47, 4)
     house_obj(w, b, homes)
 
 
@@ -657,7 +701,8 @@ def zone_prefeitura(w, homes):
     b = building(w, {"id": "prefeitura", "label": "Prefeitura", "x": 42, "y": 12, "w": 13, "h": 9,
                      "door": "bottom", "door_x": 48, "band": "south", "wall": "cream", "roof": "terra",
                      "roof_rows": 1, "bays": ["window_arched", "window_pair"], "landmark": "town_hall", "lm_x": 46,
-                     "iwall": "cream", "floor": "floor_checker_warm", "department": "direction",
+                     "iwall": "cream", "department": "direction", "roof_decos": {1: "dormer", 11: "vane"},
+                     "floor": lambda i, j: "carpet_red" if i == 6 and j >= 3 else "floor_checker_warm",
                      "tint": "#ffd96c4a", "icon": "ext:town_hall"})
     for i in (2, 9):
         wall_decor(w, b, i, "window_r")
@@ -666,9 +711,11 @@ def zone_prefeitura(w, homes):
     wall_decor(w, b, 7, "art_abstract")
     item(w, "bookshelf_0", 43, 14)
     item(w, "bookshelf_2", 53, 14)
-    item(w, "plant_ficus", 47, 14)
-    item(w, "plant_ficus", 49, 14)
+    item(w, "flag_stand", 47, 14)
+    item(w, "bust", 49, 14)
     seat_desks(w, b, homes, [(44, 15), (51, 15)])
+    item(w, "plant_ficus", 53, 17)
+    item(w, "plant_ficus", 43, 17)
     house_obj(w, b, homes)
 
 
@@ -711,21 +758,26 @@ def zone_engenharia(w, homes):
     w.zone("Bairro Engenharia", "area", 2, 15, 37, 31)
     qa = building(w, {"id": "qa", "label": "Oficina QA", "x": 7, "y": 18, "w": 10, "h": 10, "door": "bottom",
                       "door_x": 12, "band": "south", "wall": "brick", "roof": "terra", "roof_rows": 1,
-                      "bays": ["window_shop", "window_square"], "iwall": "mint", "floor": "floor_wood_v",
+                      "bays": ["window_shop", "window_square"], "iwall": "brick", "floor": "floor_concrete",
+                      "roof_decos": {8: "chimney"},
                       "department": "engineering", "tint": "#ff6fa8dc", "icon": "ext:sign_gear",
                       "signs": {2: "sign_gear"}, "door_item": "door_glass"})
     wall_decor(w, qa, 1, "whiteboard")
+    wall_decor(w, qa, 3, "pegboard")
     wall_decor(w, qa, 4, "window_g")
-    wall_decor(w, qa, 6, "clock")
-    item(w, "bookshelf_1", 15, 20)
-    item(w, "plant_succulent", 14, 21)
+    wall_decor(w, qa, 5, "clock")
+    wall_decor(w, qa, 6, "pegboard")
+    item(w, "bug_jars", 15, 20)
+    item(w, "toolbox", 14, 21)
     seat_desks(w, qa, homes, [(8, 21), (11, 21), (14, 22)][:2] + [(8, 23)])
-    item(w, "plant_monstera", 15, 23)
+    item(w, "workbench", 13, 24)
+    item(w, "toolbox", 15, 23)
     house_obj(w, qa, homes)
 
     deck = building(w, {"id": "deck", "label": "Casa Deck", "x": 20, "y": 16, "w": 10, "h": 12, "door": "bottom",
                         "door_x": 25, "band": "south", "wall": "blue", "roof": "slate", "roof_rows": 1,
-                        "bays": ["window_pair", "window_square"], "iwall": "cream", "floor": "floor_wood_h",
+                        "bays": ["window_pair", "window_square"], "iwall": "cream", "roof_decos": {8: "chimney"},
+                        "floor": lambda i, j: "floor_checker_warm" if i >= 5 and j <= 3 else "floor_wood_h",
                         "department": "engineering", "tint": "#fff08a3c", "icon": "ext:sign_cup",
                         "awnings": {1: "awning_blue_l", 2: "awning_blue_r", 7: "awning_blue_l",
                                     8: "awning_blue_r"}, "door_item": "door_arched"})
@@ -739,33 +791,42 @@ def zone_engenharia(w, homes):
     item(w, "counter_stove", 27, 18)
     item(w, "fridge", 28, 18)
     item(w, "bookshelf_0", 21, 18)
-    item(w, "bookshelf_2", 22, 18)
+    item(w, "arcade", 22, 18)
+    item(w, "coffee_machine", 24, 18)
     rug(w, "rug_rect", 23, 21)
     seat_desks(w, deck, homes, [(21, 20), (27, 20), (21, 23), (24, 23), (27, 23), (24, 20)])
     house_obj(w, deck, homes)
 
     dfl = building(w, {"id": "dfl", "label": "Casa DFL", "x": 7, "y": 33, "w": 10, "h": 9, "door": "top",
                        "door_x": 12, "band": "north", "wall": "cream", "roof": "green", "roof_rows": 1,
-                       "bays": ["window_arched", "window_pair"], "floor": "floor_wood_light",
-                       "department": "engineering", "tint": "#ff8ab87a", "icon": "ext:sign_flower",
+                       "bays": ["window_arched", "window_pair"], "floor": "floor_stone",
+                       "roof_decos": {1: "dormer", 8: "solar"},
+                       "department": "engineering", "tint": "#ff8ab87a", "wall_ext": "timber", "icon": "ext:sign_flower",
                        "signs": {7: "sign_flower"}})
     seat_desks(w, dfl, homes, [(8, 37), (14, 37)])
     item(w, "sofa", 8, 39)
     item(w, "plant_monstera", 15, 39)
     rug(w, "rug_round", 10, 38)
-    item(w, "lamp_floor", 11, 36)
+    for x in (8, 10, 14):
+        item(w, "planter", x, 36)
+    item(w, "watering_can", 15, 36)
+    item(w, "plant_succulent", 13, 40)
     house_obj(w, dfl, homes)
 
     itera = building(w, {"id": "itera", "label": "Casa Itera", "x": 20, "y": 33, "w": 10, "h": 9, "door": "top",
                          "door_x": 25, "band": "north", "wall": "pink", "roof": "brown", "roof_rows": 1,
-                         "bays": ["window_shop", "window_arched"], "floor": "floor_wood_v",
+                         "bays": ["window_shop", "window_arched"], "floor": "floor_wood_light",
+                         "roof_decos": {1: "chimney", 8: "vane"}, "wall_ext": "mint",
                          "department": "engineering", "tint": "#ff3fd17f", "icon": "ext:sign_bread",
                          "awnings": {1: "awning_green_l", 2: "awning_green_r", 7: "awning_green_l",
                                      8: "awning_green_r"}})
     seat_desks(w, itera, homes, [(21, 37), (27, 37), (21, 39)])
     item(w, "bookshelf_1", 28, 39)
-    item(w, "plant_ficus", 24, 39)
     rug(w, "rug_rect", 24, 37)
+    item(w, "beanbag_green", 24, 39)
+    item(w, "beanbag_yellow", 26, 40)
+    item(w, "globe", 23, 36)
+    item(w, "book_pile", 22, 36)
     house_obj(w, itera, homes)
 
 
@@ -773,13 +834,14 @@ def zone_seguranca(w, homes):
     sx, sy = SEG_AT
     seg = building(w, {"id": "seguranca", "label": "Segurança", "x": sx, "y": sy, "w": 7, "h": 8, "door": "top",
                        "door_x": sx + 3, "band": "north", "wall": "cream", "roof": "slate", "roof_rows": 1,
-                       "landmark": "security", "lm_x": sx + 2, "floor": "floor_checker_bw",
+                       "landmark": "security", "lm_x": sx + 2, "floor": "floor_concrete", "wall_ext": "stone",
+                       "roof_decos": {1: "antenna"},
                        "department": "engineering", "tint": "#ff4a6fa5", "icon": "ext:security"})
     w.put("ext", "siren", sx + 3, sy - 1, "furniture_high")
     w.put("ext", "siren_glow", sx + 3, sy - 1, "lights")
     seat_desks(w, seg, homes, [(sx + 1, sy + 3), (sx + 1, sy + 5)])
     item(w, "vault_door", sx + 4, sy + 3)
-    item(w, "server_rack", sx + 5, sy + 5)
+    item(w, "locker", sx + 5, sy + 4)
     house_obj(w, seg, homes)
 
 
@@ -795,38 +857,47 @@ def zone_growth(w, homes):
     est = building(w, {"id": "estudio", "label": "Estúdio", "x": 67, "y": 16, "w": 12, "h": 12,
                        "door": "bottom", "door_x": 73, "band": "south", "wall": "blue", "roof": "slate",
                        "roof_rows": 1, "bays": ["window_square"], "landmark": "studio", "lm_x": 72,
-                       "iwall": "cream", "floor": "floor_wood_h", "department": "growth", "tint": "#fff08a24",
+                       "iwall": "rose", "floor": "floor_studio", "department": "growth", "tint": "#fff08a24",
+                       "roof_decos": {2: "skylight", 9: "skylight"},
                        "icon": "ext:studio"})
     wall_decor(w, est, 2, "screen")
     wall_decor(w, est, 8, "window_r")
-    wall_decor(w, est, 10, "art_abstract")
+    wall_decor(w, est, 9, "poster_film")
+    wall_decor(w, est, 10, "poster_film")
     w.put("int", "stage", 68, 19, "furniture_low")
     w.put("int", "stage_shadow", 68, 19, "ground2")
-    item(w, "easel", 76, 18)
-    item(w, "lamp_floor", 77, 18)
+    item(w, "softbox", 76, 18)
+    item(w, "camera_tripod", 77, 18)
     seat_desks(w, est, homes, [(68, 22), (75, 21), (71, 21)])
-    item(w, "plant_monstera", 77, 22)
+    item(w, "softbox", 77, 22)
+    item(w, "camera_tripod", 68, 24)
     house_obj(w, est, homes)
 
     rad = building(w, {"id": "radio", "label": "Rádio", "x": 81, "y": 17, "w": 9, "h": 11, "door": "bottom",
-                       "door_x": 85, "band": "south", "wall": "pink", "roof": "green", "roof_rows": 1,
-                       "bays": ["window_pair"], "landmark": "radio", "lm_x": 84, "iwall": "mint",
-                       "floor": "floor_wood_v", "department": "growth", "tint": "#ffe86fa0", "icon": "ext:radio"})
-    wall_decor(w, rad, 2, "window_g")
-    wall_decor(w, rad, 5, "art_landscape")
+                       "door_x": 85, "band": "south", "wall": "pink", "roof": "slate", "roof_rows": 1,
+                       "bays": ["window_pair"], "landmark": "radio", "lm_x": 84, "iwall": "foam",
+                       "floor": "carpet_mustard", "roof_decos": {1: "antenna", 7: "antenna"}, "department": "growth", "tint": "#ffe86fa0", "icon": "ext:radio"})
+    wall_decor(w, rad, 2, "on_air")
+    wall_decor(w, rad, 5, "on_air")
     seat_desks(w, rad, homes, [(82, 20), (86, 20)])
     item(w, "sofa", 82, 22)
-    item(w, "plant_ficus", 88, 19)
+    item(w, "vinyl_shelf", 88, 19)
+    item(w, "speaker", 82, 18)
+    item(w, "mixing_desk", 85, 23)
+    item(w, "mic_stand", 87, 23)
+    item(w, "mic_stand", 84, 23)
     house_obj(w, rad, homes)
 
     tor = building(w, {"id": "corte-radar", "label": "Torre Corte Radar", "x": 62, "y": 33, "w": 7, "h": 13,
                        "door": "bottom", "door_x": 65, "band": "south", "wall": "blue", "roof": "slate",
                        "roof_rows": 1, "bays": ["window_square"], "annex": "radar_tower", "lm_ts": "xt",
-                       "lm_x": 69, "iwall": "sky", "floor": "floor_checker_warm", "department": "growth",
+                       "lm_x": 69, "iwall": "sky", "floor": "carpet_navy", "wall_ext": "navy", "department": "growth",
                        "tint": "#ffa970d8", "icon": "xt:radar_tower"})
-    wall_decor(w, tor, 2, "screen")
+    wall_decor(w, tor, 1, "map_wall")
+    wall_decor(w, tor, 4, "map_wall")
     seat_desks(w, tor, homes, [(63, 37), (66, 37), (63, 40), (66, 40)])
-    item(w, "plant_ficus", 67, 42)
+    item(w, "radar_console", 66, 43)
+    item(w, "ups", 67, 36)
     house_obj(w, tor, homes)
 
     # Feira / jardim
@@ -852,23 +923,28 @@ def zone_growth(w, homes):
 def zone_sul(w, homes):
     ban = building(w, {"id": "banco", "label": "Banco", "x": 6, "y": 51, "w": 12, "h": 10, "door": "top",
                        "door_x": 12, "band": "north", "wall": "cream", "roof": "terra", "roof_rows": 2,
-                       "bays": ["window_arched"], "landmark": "bank", "lm_x": 10, "floor": "floor_checker_warm",
+                       "bays": ["window_arched"], "landmark": "bank", "lm_x": 10, "floor": "floor_marble",
+                       "wall_ext": "stone", "roof_decos": {1: "chimney", 10: "chimney"},
                        "department": "finance", "tint": "#ff9ccf6a", "icon": "ext:bank"})
     seat_desks(w, ban, homes, [(7, 56), (14, 56), (7, 58)])
     item(w, "vault_door", 15, 58)
-    item(w, "counter", 10, 57)
-    item(w, "counter", 11, 57)
-    item(w, "plant_ficus", 16, 55)
+    item(w, "teller_counter", 10, 57)
+    item(w, "gold_bars", 16, 55)
+    item(w, "money_bags", 15, 55)
+    item(w, "gold_bars", 16, 57)
     house_obj(w, ban, homes)
 
     lib = building(w, {"id": "biblioteca", "label": "Biblioteca", "x": 26, "y": 51, "w": 12, "h": 10,
                        "door": "top", "door_x": 32, "band": "north", "wall": "brick", "roof": "slate",
                        "roof_rows": 2, "bays": ["window_square"], "landmark": "library", "lm_x": 30,
-                       "floor": "floor_wood_h", "department": "operations", "tint": "#ffa970d8",
+                       "floor": "floor_parquet", "roof_decos": {1: "chimney", 10: "skylight"}, "department": "operations", "tint": "#ffa970d8",
                        "icon": "ext:library"})
     for i, x in enumerate((27, 28, 35, 36)):
         item(w, "bookshelf_%d" % (i % 3), x, 55)
     rug(w, "rug_round", 31, 56)
+    item(w, "reading_table", 28, 56)
+    item(w, "globe", 33, 55)
+    item(w, "book_pile", 34, 55)
     seat_desks(w, lib, homes, [(27, 58), (30, 58), (33, 58), (35, 57)])
     house_obj(w, lib, homes)
 
@@ -1476,6 +1552,8 @@ def build(stage):
     zone_parking(w)
     asphalt(w)
     readable_signs(w, full)
+    if full:
+        w.yards = house_yards(w)
     errs = walk_check(w, BOSQUE_TARGETS if full else ())
     return w, errs
 

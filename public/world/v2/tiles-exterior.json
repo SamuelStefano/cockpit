@@ -2,7 +2,7 @@
  "tilewidth": 32,
  "tileheight": 32,
  "columns": 16,
- "rows": 46,
+ "rows": 53,
  "items": {
   "grass_0": {
    "w": 1,
@@ -3315,6 +3315,938 @@
      724
     ]
    ]
+  },
+  "wall_stone_l": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     736
+    ],
+    [
+     752
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "wall_stone_m": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     737
+    ],
+    [
+     753
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "wall_stone_r": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     738
+    ],
+    [
+     754
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "wall_stone_s": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     739
+    ],
+    [
+     755
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "wall_timber_l": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     740
+    ],
+    [
+     756
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "wall_timber_m": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     741
+    ],
+    [
+     757
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "wall_timber_r": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     742
+    ],
+    [
+     758
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "wall_timber_s": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     743
+    ],
+    [
+     759
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "wall_navy_l": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     744
+    ],
+    [
+     760
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "wall_navy_m": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     745
+    ],
+    [
+     761
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "wall_navy_r": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     746
+    ],
+    [
+     762
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "wall_navy_s": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     747
+    ],
+    [
+     763
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "wall_mint_l": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     748
+    ],
+    [
+     764
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "wall_mint_m": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     749
+    ],
+    [
+     765
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "wall_mint_r": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     750
+    ],
+    [
+     766
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "wall_mint_s": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     751
+    ],
+    [
+     767
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "roof_slate_top_m_chimney": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     768
+    ]
+   ],
+   "props": {
+    "layer": "above",
+    "block": true
+   }
+  },
+  "roof_slate_eave_m_chimney": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     769
+    ]
+   ],
+   "props": {
+    "layer": "above",
+    "block": true
+   }
+  },
+  "roof_slate_top_m_dish": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     770
+    ]
+   ],
+   "props": {
+    "layer": "above",
+    "block": true
+   }
+  },
+  "roof_slate_eave_m_dish": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     771
+    ]
+   ],
+   "props": {
+    "layer": "above",
+    "block": true
+   }
+  },
+  "roof_slate_top_m_vent": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     772
+    ]
+   ],
+   "props": {
+    "layer": "above",
+    "block": true
+   }
+  },
+  "roof_slate_eave_m_vent": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     773
+    ]
+   ],
+   "props": {
+    "layer": "above",
+    "block": true
+   }
+  },
+  "roof_slate_top_m_solar": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     774
+    ]
+   ],
+   "props": {
+    "layer": "above",
+    "block": true
+   }
+  },
+  "roof_slate_eave_m_solar": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     775
+    ]
+   ],
+   "props": {
+    "layer": "above",
+    "block": true
+   }
+  },
+  "roof_slate_top_m_antenna": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     776
+    ]
+   ],
+   "props": {
+    "layer": "above",
+    "block": true
+   }
+  },
+  "roof_slate_eave_m_antenna": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     777
+    ]
+   ],
+   "props": {
+    "layer": "above",
+    "block": true
+   }
+  },
+  "roof_slate_top_m_skylight": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     778
+    ]
+   ],
+   "props": {
+    "layer": "above",
+    "block": true
+   }
+  },
+  "roof_slate_eave_m_skylight": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     779
+    ]
+   ],
+   "props": {
+    "layer": "above",
+    "block": true
+   }
+  },
+  "roof_terra_top_m_chimney": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     780
+    ]
+   ],
+   "props": {
+    "layer": "above",
+    "block": true
+   }
+  },
+  "roof_terra_eave_m_chimney": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     781
+    ]
+   ],
+   "props": {
+    "layer": "above",
+    "block": true
+   }
+  },
+  "roof_terra_top_m_dormer": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     782
+    ]
+   ],
+   "props": {
+    "layer": "above",
+    "block": true
+   }
+  },
+  "roof_terra_eave_m_dormer": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     783
+    ]
+   ],
+   "props": {
+    "layer": "above",
+    "block": true
+   }
+  },
+  "roof_terra_top_m_vane": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     784
+    ]
+   ],
+   "props": {
+    "layer": "above",
+    "block": true
+   }
+  },
+  "roof_terra_eave_m_vane": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     785
+    ]
+   ],
+   "props": {
+    "layer": "above",
+    "block": true
+   }
+  },
+  "roof_terra_top_m_skylight": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     786
+    ]
+   ],
+   "props": {
+    "layer": "above",
+    "block": true
+   }
+  },
+  "roof_terra_eave_m_skylight": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     787
+    ]
+   ],
+   "props": {
+    "layer": "above",
+    "block": true
+   }
+  },
+  "roof_green_top_m_chimney": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     788
+    ]
+   ],
+   "props": {
+    "layer": "above",
+    "block": true
+   }
+  },
+  "roof_green_eave_m_chimney": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     789
+    ]
+   ],
+   "props": {
+    "layer": "above",
+    "block": true
+   }
+  },
+  "roof_green_top_m_dormer": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     790
+    ]
+   ],
+   "props": {
+    "layer": "above",
+    "block": true
+   }
+  },
+  "roof_green_eave_m_dormer": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     791
+    ]
+   ],
+   "props": {
+    "layer": "above",
+    "block": true
+   }
+  },
+  "roof_green_top_m_solar": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     792
+    ]
+   ],
+   "props": {
+    "layer": "above",
+    "block": true
+   }
+  },
+  "roof_green_eave_m_solar": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     793
+    ]
+   ],
+   "props": {
+    "layer": "above",
+    "block": true
+   }
+  },
+  "roof_brown_top_m_chimney": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     794
+    ]
+   ],
+   "props": {
+    "layer": "above",
+    "block": true
+   }
+  },
+  "roof_brown_eave_m_chimney": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     795
+    ]
+   ],
+   "props": {
+    "layer": "above",
+    "block": true
+   }
+  },
+  "roof_brown_top_m_dormer": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     796
+    ]
+   ],
+   "props": {
+    "layer": "above",
+    "block": true
+   }
+  },
+  "roof_brown_eave_m_dormer": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     797
+    ]
+   ],
+   "props": {
+    "layer": "above",
+    "block": true
+   }
+  },
+  "roof_brown_top_m_vane": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     798
+    ]
+   ],
+   "props": {
+    "layer": "above",
+    "block": true
+   }
+  },
+  "roof_brown_eave_m_vane": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     799
+    ]
+   ],
+   "props": {
+    "layer": "above",
+    "block": true
+   }
+  },
+  "bike": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     800
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "yard_shadow_bike": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     801
+    ]
+   ],
+   "props": {
+    "overlay": "shadow"
+   }
+  },
+  "flag_pole": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     802
+    ],
+    [
+     818
+    ]
+   ]
+  },
+  "yard_shadow_flag_pole": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     803
+    ],
+    [
+     819
+    ]
+   ],
+   "props": {
+    "overlay": "shadow"
+   }
+  },
+  "board_bug": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     804
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "yard_shadow_board_bug": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     805
+    ]
+   ],
+   "props": {
+    "overlay": "shadow"
+   }
+  },
+  "board_coffee": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     806
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "yard_shadow_board_coffee": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     807
+    ]
+   ],
+   "props": {
+    "overlay": "shadow"
+   }
+  },
+  "board_menu": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     808
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "yard_shadow_board_menu": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     809
+    ]
+   ],
+   "props": {
+    "overlay": "shadow"
+   }
+  },
+  "bin_green": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     810
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "yard_shadow_bin_green": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     811
+    ]
+   ],
+   "props": {
+    "overlay": "shadow"
+   }
+  },
+  "topiary": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     812
+    ],
+    [
+     828
+    ]
+   ]
+  },
+  "yard_shadow_topiary": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     813
+    ],
+    [
+     829
+    ]
+   ],
+   "props": {
+    "overlay": "shadow"
+   }
+  },
+  "bird_house": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     814
+    ],
+    [
+     830
+    ]
+   ]
+  },
+  "yard_shadow_bird_house": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     815
+    ],
+    [
+     831
+    ]
+   ],
+   "props": {
+    "overlay": "shadow"
+   }
+  },
+  "lantern_post": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     816
+    ],
+    [
+     832
+    ]
+   ]
+  },
+  "yard_shadow_lantern_post": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     817
+    ],
+    [
+     833
+    ]
+   ],
+   "props": {
+    "overlay": "shadow"
+   }
+  },
+  "box_stack": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     820
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "yard_shadow_box_stack": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     821
+    ]
+   ],
+   "props": {
+    "overlay": "shadow"
+   }
+  },
+  "pot_red": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     822
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "yard_shadow_pot_red": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     823
+    ]
+   ],
+   "props": {
+    "overlay": "shadow"
+   }
   }
  },
  "palette": {
