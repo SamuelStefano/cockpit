@@ -26,6 +26,8 @@ import { deriveWorld } from './world/world-state';
 import { useCelebrate } from './world/useCelebrate';
 import { useWallFeed } from './world/useWallFeed';
 import { useVillagePanelFeed } from './world/useVillagePanelFeed';
+import { RoundButton } from './RoundPanel';
+import type { VillageRoundApi } from '../../cockpit/useVillageRound';
 import { botNamer, panelModel, type ClockHold, type PanelFeed } from './world/world-panel';
 import { useWallCues } from './world/useWallCues';
 import { useWorldMute } from './world/useWorldMute';
@@ -63,6 +65,7 @@ interface TeamWorldProps {
   villagePanel?: VillagePanel | null;
   onVillagePanelGet?: () => void;
   ronda?: TeamWorldRonda;
+  villageRound?: VillageRoundApi;
 }
 
 const DEMO_TEAM: TeamBot[] = DEMO_BOTS.map((b) => ({ id: b.id, name: b.name, label: DEMO_ROLES[b.id] ?? '', instructions: '', mascot: { shape: 'blob', color: '#3fd17f' }, profile: 'full', createdAt: 0, updatedAt: 0 }));
@@ -81,7 +84,7 @@ const chipOn = 'border-emerald-400/40 bg-emerald-500/20 text-emerald-200';
 
 // 2D team world: bots as NPCs on a plaza, projects as houses on a street. The
 // canvas only ever receives names, states and counts (see world-state.ts).
-export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeetingsGet, onMeetingStart, mergedCounts, teamMessages, paused = false, onPauseSet, talk, onTalkOpen, onTalkSend, onTalkClose, watch, onWatchOpen, onWatchClose, onNewChat, teamWall, onTeamWallGet, villagePanel = null, onVillagePanelGet, ronda }: TeamWorldProps) {
+export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeetingsGet, onMeetingStart, mergedCounts, teamMessages, paused = false, onPauseSet, talk, onTalkOpen, onTalkSend, onTalkClose, watch, onWatchOpen, onWatchClose, onNewChat, teamWall, onTeamWallGet, villagePanel = null, onVillagePanelGet, ronda, villageRound }: TeamWorldProps) {
   const demo = useMemo(() => isDemo(location.search), []);
   const v2 = useMemo(() => isWorldV2(location.search, storedV2()), []);
   const mapError = v2 ? null : WORLD_ERROR;
@@ -293,6 +296,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
             )}
             <button type="button" className={`${chip} ${round.open ? chipOn : chipOff}`} aria-pressed={round.open} onClick={() => round.setOpen(!round.open)}>{`Precisa de você${round.count !== null ? ` (${round.count})` : ''}`}</button>
             <button type="button" className={`${chip} ${panel ? chipOn : chipOff}`} aria-pressed={panel} onClick={() => setPanel((v) => !v)}>Reunião</button>
+            {villageRound && !demo && <RoundButton api={villageRound} className={`${chip} ${chipOff}`} />}
             <button type="button" className={`${chip} ${chipOff}`} aria-pressed={false} onClick={() => dispatch({ t: 'toggle-recording' })}>Gravação</button>
           </div>
           {v2 && <FishingHud chipClass={`${chip} ${chipOff}`} />}
