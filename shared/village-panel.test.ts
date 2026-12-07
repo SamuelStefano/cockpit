@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { judgeTeamMessage, MAX_TEAM_HOPS, MAX_TEAM_MSGS_PER_HOUR, type TeamMessage } from './team-messages';
+import { resendIdOf } from './ronda';
 import { blockCause, buildVillagePanel, PANEL_BLOCKED_CAP, type VillagePanelInput } from './village-panel';
 
 const msg = (over: Partial<TeamMessage> = {}): TeamMessage => ({ id: 'm', from: 'a', to: 'b', text: 'TEXT-SECRET', ts: 100, status: 'blocked', hop: 6, reason: 'REASON-SECRET', ...over });
@@ -34,5 +35,12 @@ describe('village panel', () => {
     expect(build({ log: [msg()], asking: new Map([['a', 50]]) }).houses[0]).toEqual({ agentId: 'a', running: false, balloon: 'asking', since: 50 });
     expect(build({ log: [msg()], working: () => true }).houses.map((h) => h.balloon)).toEqual(['blocked', 'working']);
     expect(build({ log: [msg(), msg({ ts: 150, status: 'delivered' })] }).houses[0].balloon).toBeNull();
+  });
+
+  it('exposes the held id and hides one already resent', () => {
+    const p = build({ log: [msg({ id: 'mheld0001' }), msg({ id: 'mdone00001', text: 'team_task_done t1' })] });
+    expect(p.blocked.items.map((h) => [h.id, h.resendable])).toEqual([['mheld0001', true], ['mdone00001', false]]);
+    const after = build({ log: [msg({ id: 'mheld0001' }), msg({ id: resendIdOf('mheld0001'), status: 'delivered', ts: 150 })] });
+    expect(after.blocked.items).toEqual([]);
   });
 });

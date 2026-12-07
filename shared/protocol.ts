@@ -519,6 +519,7 @@ export interface BotFile { path: string; size: number; mtime: number }
 // Aba Computador: não há VM por bot — o computador é esta máquina, e o que é do
 // bot é o workspace. `preview` = últimas linhas do terminal dele, já sem bytes de
 // controle; vazio quando o terminal ainda não existe ou o caller não é admin.
+// `cwd`: caminho na box só para admin; student recebe o rótulo 'workspace'.
 export interface BotComputer {
   cwd: string;
   files: number;
@@ -932,6 +933,8 @@ export type ClientMsg =
   | { t: 'team-computer-get'; botId: string }
   | { t: 'team-wall-get' }
   | { t: 'village-panel-get' }
+  | { t: 'team-message-resend'; id: string }
+  | { t: 'planner-task-assign'; id: string; botId: string }
   | { t: 'skill-list' }
   | { t: 'versions-list'; kind: VersionKind; id: string }
   | { t: 'versions-diff'; kind: VersionKind; id: string; from: string; to: string }
