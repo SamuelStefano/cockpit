@@ -33,6 +33,14 @@ describe('resendHeldMessage', () => {
     expect(await resendHeldMessage('mheld0001', NOW)).toEqual({ ok: false, reason: 'já reenviada' });
   });
 
+  it('writes once when two tabs release the same message at the same time', async () => {
+    await appendTeamLog(held());
+    const results = await Promise.all([resendHeldMessage('mheld0001', NOW), resendHeldMessage('mheld0001', NOW)]);
+    expect(results.filter((r) => r.ok)).toHaveLength(1);
+    expect(results.find((r) => !r.ok)).toEqual({ ok: false, reason: 'já reenviada' });
+    expect(readdirSync(outbox)).toEqual([`${resendIdOf('mheld0001')}.json`]);
+  });
+
   it('refuses bad ids, delivered, old and task-done entries', async () => {
     await appendTeamLog(held({ id: 'mdelivered1', status: 'delivered' }));
     await appendTeamLog(held({ id: 'moldone001', ts: NOW - 25 * 3_600_000 }));

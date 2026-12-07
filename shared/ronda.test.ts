@@ -48,6 +48,11 @@ describe('resendIdOf', () => {
     expect(resendIdOf(`m${'a'.repeat(32)}`)).toMatch(TEAM_MSG_ID_RE);
     expect(resendIdOf('mabcdef')).toMatch(TEAM_MSG_ID_RE);
   });
+  it('does not collide on ids sharing a long prefix', () => {
+    const base = `m${'a'.repeat(31)}`;
+    expect(resendIdOf(`${base}1`)).not.toBe(resendIdOf(`${base}2`));
+    expect(resendIdOf('mabcdef')).toBe(resendIdOf('mabcdef'));
+  });
 });
 
 describe('assignOwner', () => {

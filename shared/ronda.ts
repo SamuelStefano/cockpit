@@ -4,8 +4,14 @@ import type { PanelAlertKind, PanelAlertOwner, PanelBlockCause, PanelPauser, Vil
 
 export const TASK_DONE_PREFIX = 'team_task_done ';
 
+function fnv1a(text: string, seed: number): number {
+  let h = (0x811c9dc5 ^ seed) >>> 0;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
+  return h;
+}
+
 export function resendIdOf(id: string): string {
-  return `mr${id.slice(1, 32)}`;
+  return `mr${[0, 1, 2, 3].map((seed) => fnv1a(id, seed * 0x9e3779b9).toString(16).padStart(8, '0')).join('').slice(0, 30)}`;
 }
 
 export function isResendable(m: Pick<TeamMessage, 'text' | 'status'>): boolean {
