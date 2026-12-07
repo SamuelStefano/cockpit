@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { VillagePanel } from '../../../../shared/village-panel';
 import { useVillagePanelFeed } from './useVillagePanelFeed';
 
-const panel = (): VillagePanel => ({ clock: { now: 0, timeZone: 'America/Sao_Paulo' }, pause: { paused: false, since: null, by: null }, blocked: { total: 0, items: [] }, houses: [], openTasks: { total: 0, unowned: 0 }, alerts: [] });
+const panel = (): VillagePanel => ({ clock: { now: 0, timeZone: 'America/Sao_Paulo' }, pause: { paused: false, since: null, by: null }, blocked: { total: 0, items: [] }, houses: [], openTasks: { total: 0, unowned: 0, unownedItems: [] }, alerts: [] });
 
 describe('useVillagePanelFeed', () => {
   beforeEach(() => vi.useFakeTimers());

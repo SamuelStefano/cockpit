@@ -12,7 +12,7 @@ import { Rotinas } from './equipe/Rotinas';
 import { useRotinas } from './equipe/rotinas/useRotinas';
 import type { CronApi } from './equipe/equipe-props';
 import { Memoria } from './equipe/Memoria';
-import { TeamWorld } from './equipe/TeamWorld';
+import { TeamWorld, type TeamWorldRonda } from './equipe/TeamWorld';
 import type { TalkState } from './equipe/world/talk-state';
 import type { WatchView } from './equipe/world/watch-state';
 import type { TeamState } from '../../shared/team-state';
@@ -52,6 +52,7 @@ interface EquipePageProps {
   onTeamWallGet?: () => void;
   villagePanel?: VillagePanel | null;
   onVillagePanelGet?: () => void;
+  ronda?: TeamWorldRonda;
   villageRound?: VillageRoundApi;
   views: BotView[];
   connected: boolean;
@@ -96,7 +97,7 @@ export function EquipePage(p: EquipePageProps) {
           onNewChat={p.onNewChat}
           watch={p.watch} onWatchOpen={p.onWatchOpen} onWatchClose={p.onWatchClose}
           teamWall={p.teamWall} onTeamWallGet={p.onTeamWallGet}
-          villagePanel={p.villagePanel} onVillagePanelGet={p.onVillagePanelGet} villageRound={p.villageRound} />
+          villagePanel={p.villagePanel} onVillagePanelGet={p.onVillagePanelGet} villageRound={p.villageRound} ronda={p.ronda} />
         </div>
       </div>
     );

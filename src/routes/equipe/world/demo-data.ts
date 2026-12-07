@@ -77,17 +77,29 @@ export function demoDoing(tick: number): ReadonlySet<string> {
 
 const DEMO_BALLOONS: Record<string, PanelBalloon> = { raquel: 'asking', anderson: 'blocked', luffy: 'working', zoro: 'working', goku: 'working', ada: 'working', arthur: 'working' };
 
-export type DemoPanelMode = 'live' | 'paused' | 'stalled' | 'loading' | 'offline';
+export const DEMO_TASK_TITLES: Record<string, string> = { 'demo-task-1': 'Revisar o funil de outubro', 'demo-task-2': 'Trocar a capa do reel' };
+
+export type DemoPanelMode = 'live' | 'paused' | 'stalled' | 'loading' | 'offline' | 'clear';
 
 export function demoPanelMode(search: string): DemoPanelMode {
   const v = new URLSearchParams(search).get('panel');
-  return v === 'paused' || v === 'stalled' || v === 'loading' || v === 'offline' ? v : 'live';
+  return v === 'paused' || v === 'stalled' || v === 'loading' || v === 'offline' || v === 'clear' ? v : 'live';
 }
 
 export function demoPanel(now: number, mode: DemoPanelMode): VillagePanel {
   const paused = mode === 'paused';
   const stalled = mode === 'stalled';
-  const hop = (from: string, to: string, cause: 'hops' | 'budget' | 'paused', ago: number) => ({ from, to, hop: 3, cause, at: now - ago * 60_000 });
+  const hop = (from: string, to: string, cause: 'hops' | 'budget' | 'paused', ago: number) => ({ id: `mdemo${from}${to}`, from, to, hop: 3, cause, at: now - ago * 60_000, resendable: true });
+  if (mode === 'clear') {
+    return {
+      clock: { now, timeZone: PANEL_TIME_ZONE },
+      pause: { paused: false, since: null, by: null },
+      blocked: { total: 0, items: [] },
+      houses: DEMO_BOTS.map((b) => ({ agentId: b.id, running: b.status === 'working', balloon: b.status === 'working' ? 'working' : null, since: null })),
+      openTasks: { total: 12, unowned: 0, unownedItems: [] },
+      alerts: [],
+    };
+  }
   return {
     clock: { now, timeZone: PANEL_TIME_ZONE },
     pause: paused ? { paused, since: now - 25 * 60_000, by: 'admin' } : { paused, since: null, by: null },
@@ -95,9 +107,10 @@ export function demoPanel(now: number, mode: DemoPanelMode): VillagePanel {
     houses: DEMO_BOTS.map((b) => {
       const balloon = DEMO_BALLOONS[b.id] ?? null;
       const running = !paused && !stalled && b.status === 'working';
-      return { agentId: b.id, running, balloon: balloon === 'working' && !running ? null : balloon, since: null };
+      const since = balloon === 'asking' ? now - 95 * 60_000 : balloon === 'blocked' ? now - 40 * 60_000 : null;
+      return { agentId: b.id, running, balloon: balloon === 'working' && !running ? null : balloon, since };
     }),
-    openTasks: { total: 12, unowned: 2 },
+    openTasks: { total: 12, unowned: 2, unownedItems: [{ id: 'demo-task-1', since: now - 26 * 3_600_000 }, { id: 'demo-task-2', since: now - 3 * 3_600_000 }] },
     alerts: paused ? [{ kind: 'paused', owner: 'iris', since: now - 25 * 60_000 }] : stalled ? [{ kind: 'clock-stopped', owner: 'ada', since: now - 5 * 60_000 }] : [],
   };
 }

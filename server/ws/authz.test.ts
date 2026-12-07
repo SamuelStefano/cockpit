@@ -223,4 +223,10 @@ describe('own box frames', () => {
       expect(authorize('admin', t)).toBe(true);
     }
   });
+  it('student cannot unblock the village round: answer, resume, resend, assign stay admin', () => {
+    for (const t of ['team-talk-send', 'team-pause-set', 'team-message-resend', 'planner-task-assign', 'planner-task-save'] as const) {
+      expect(authorize('student', t)).toBe(false);
+      expect(authorize('admin', t)).toBe(true);
+    }
+  });
 });
