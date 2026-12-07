@@ -102,6 +102,30 @@ describe('GET /ops/stats', () => {
     expect(r.headers.get('x-content-type-options')).toBe('nosniff');
     expect(await r.text()).toContain('/ops/stats');
   });
+  it('logs unknown WebSocket origins without the env list and rejects them when enforced', async () => {
+    const open = async (enforce: boolean, origin: string) => {
+      const { base, relay } = await start({ allowedOrigins: '', enforceDefaultOrigins: enforce });
+      const port = new URL(base).port;
+      const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, ['deck.v1', 'bearer.good'], { headers: { origin } });
+      const status = await new Promise<number>((res) => {
+        ws.on('message', () => { ws.close(); res(101); });
+        ws.on('unexpected-response', (_q, r) => res(r.statusCode ?? 0));
+        ws.on('error', () => res(0));
+      });
+      const evs = relay.obs.recent().map((e) => e.ev);
+      server?.close(); server = null;
+      return { status, evs };
+    };
+    const warn = await open(false, 'https://unknown.example');
+    expect(warn.status).toBe(101);
+    expect(warn.evs).toContain('origin_unknown');
+    const known = await open(true, 'deck://localhost');
+    expect(known.status).toBe(101);
+    expect(known.evs).not.toContain('origin_unknown');
+    const rejected = await open(true, 'https://unknown.example');
+    expect(rejected.status).toBe(403);
+    expect(rejected.evs).toContain('origin_reject');
+  });
   it('records connection events without PII', async () => {
     const { base, relay } = await start();
     await beacon(base, '{"v":1,"kind":"auth_rejected","closeCode":4401}');

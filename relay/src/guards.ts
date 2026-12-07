@@ -28,6 +28,23 @@ export function originAllowed(allowed: ReadonlySet<string>, origin: string | und
   return allowed.has(origin);
 }
 
+export const DEFAULT_BROWSER_ORIGINS: ReadonlySet<string> = new Set([
+  'https://deck.devfellowship.com',
+  'deck://localhost',
+  'deck-dev://localhost',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+]);
+
+export type OriginVerdict = 'allow' | 'warn' | 'reject';
+
+export function wsOriginVerdict(configured: ReadonlySet<string>, origin: string | undefined, enforceDefault = false): OriginVerdict {
+  if (origin === undefined) return 'allow';
+  if (configured.size > 0) return configured.has(origin) ? 'allow' : 'reject';
+  if (DEFAULT_BROWSER_ORIGINS.has(origin)) return 'allow';
+  return enforceDefault ? 'reject' : 'warn';
+}
+
 export const WS_SUBPROTOCOL = 'deck.v1';
 const BEARER_PREFIX = 'bearer.';
 

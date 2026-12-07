@@ -23,7 +23,7 @@ function positiveInt(raw: string | undefined): number | undefined {
   return Number.isInteger(n) && n > 0 ? n : undefined;
 }
 
-if (!process.env.DECK_ALLOWED_ORIGINS?.trim()) console.warn('[relay] DECK_ALLOWED_ORIGINS unset: any origin accepted');
+if (!process.env.DECK_ALLOWED_ORIGINS?.trim()) console.warn(`[relay] DECK_ALLOWED_ORIGINS unset: WebSocket origins checked against built-in list (${process.env.DECK_ORIGIN_ENFORCE === '1' ? 'enforce' : 'log-only'}); HTTP routes accept any origin`);
 
 const { server, shutdown } = createRelay({
   iss: `${supabaseUrl}/auth/v1`,
@@ -31,6 +31,7 @@ const { server, shutdown } = createRelay({
   rootEmails,
   rootUserIds: process.env.COCKPIT_ROOT_USER_IDS,
   allowedOrigins: process.env.DECK_ALLOWED_ORIGINS,
+  enforceDefaultOrigins: process.env.DECK_ORIGIN_ENFORCE === '1',
   maxSocketsPerIp: positiveInt(process.env.DECK_MAX_SOCKETS_PER_IP),
   maxTabsPerAccount: positiveInt(process.env.DECK_MAX_TABS_PER_ACCOUNT),
   maxBoxesPerAccount: positiveInt(process.env.DECK_MAX_BOXES_PER_ACCOUNT),
