@@ -18,9 +18,9 @@ export const EXPLORE_ITEMS: ExploreItem[] = [
   { id: 'graph', title: 'Graph do código', description: 'Arquivos, funções e dependências.', icon: 'code', path: '/graph', gate: '/graph' },
   { id: 'reunioes', title: 'Reuniões', description: 'Junte agentes para decidir algo juntos.', icon: 'users', path: `/agentes/${AGENT_MEETINGS}`, gate: STORE_ROUTE },
   { id: 'loja', title: 'Loja de agentes', description: 'Agentes prontos para contratar.', icon: 'tag', path: STORE_ROUTE, gate: STORE_ROUTE },
-  { id: 'arcade', title: 'Arcade', description: 'Jogos rápidos enquanto os agentes trabalham.', icon: 'zap', path: '/arcade', gate: '/explorar' },
-  { id: 'ds', title: 'Design system', description: 'Tokens e componentes do Deck.', icon: 'grip', path: '/ds', gate: '/explorar' },
-  { id: 'onboarding', title: 'Onboarding', description: 'Os três passos do primeiro acesso.', icon: 'book', path: '/onboarding', gate: '/explorar' },
+  { id: 'arcade', title: 'Arcade', description: 'Jogos rápidos enquanto os agentes trabalham.', icon: 'zap', path: '/arcade', gate: '/biblioteca/mais' },
+  { id: 'ds', title: 'Design system', description: 'Tokens e componentes do Deck.', icon: 'grip', path: '/ds', gate: '/biblioteca/mais' },
+  { id: 'onboarding', title: 'Onboarding', description: 'Os três passos do primeiro acesso.', icon: 'book', path: '/onboarding', gate: '/biblioteca/mais' },
 ];
 
 export function exploreItemsFor(role: NavRole): ExploreItem[] {

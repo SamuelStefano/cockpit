@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { onUsageRequest } from '../../chat/model-events';
 import { Popover, Tooltip, UsageRing, type PopoverSide, type TooltipSide } from '../../primitives';
 import { Sheet } from '../../primitives/Sheet';
 import type { CapacityInfo, PlanUsage, SysStats } from '../../../../shared/protocol';
@@ -73,9 +74,10 @@ export function UsageSheet({ open, onClose, ...props }: UsageDockProps & { open:
   );
 }
 
-export function UsageDock(props: UsageDockProps) {
+export function UsageDock({ listenSlash = true, ...props }: UsageDockProps & { listenSlash?: boolean }) {
   const { onRefreshPlanUsage, onRefreshGrokUsage } = props;
   const [open, setOpen] = useState(false);
+  useEffect(() => (listenSlash ? onUsageRequest(() => setOpen(true)) : undefined), [listenSlash]);
   const { chip, warn, paused, s } = readUsage(props);
   useOpenRefresh(open, chip.agent === 'grok' ? onRefreshGrokUsage : onRefreshPlanUsage);
   const p = HEADER;

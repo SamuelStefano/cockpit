@@ -4,7 +4,7 @@ import { EXECUTOR_ACCENT, NOT_CONFIGURED_HINT, checkedAgo, stalledMinutes, state
 interface ExecutorStatusProps { state: ExecutorState; now: number }
 
 export function ExecutorStatus({ state, now }: ExecutorStatusProps) {
-  const tone = !state.configured || state.online === null ? '#a3a3a3' : state.online ? '#4ade80' : '#f87171';
+  const tone = !state.configured || state.paused || state.online === null ? '#a3a3a3' : state.online ? '#4ade80' : '#f87171';
   const stalled = stalledMinutes(state, now);
   const ago = checkedAgo(state, now);
   return (

@@ -88,7 +88,9 @@ export function buildDeckContext(input: DeckContextInput): string {
     '- A canvas view of sessions as kanban cards (`deckctl board`/`card`; not the personal Kanban below), and a queue: messages sent while you work are delivered after your turn ends.',
     '- A beep and a notification when your turn ends, so close every turn with a clear final message (what was done, what is left).',
     '- "Drop privado": for a secret (token, key, password), ask the person to put it in the private drop instead of pasting it in the chat; it lands in ~/.deck-drop/<name> on this box and never enters the transcript unless you Read it.',
-    '- Images: save the file and cite it with a relative path, ![caption](file.png), and the chat renders it.',
+    input.bot
+      ? '- Images: cite them as ![caption](file.png), saved in the folder your bot instructions name for images; files elsewhere do not render.'
+      : '- Images: this chat does not render local image files; give the person the file path instead.',
     '- Panels: a ```deck-panel fence holding JSON renders as columns of clickable cards. For "what was done / what is pending" summaries, use the `deck-panel` skill.',
     '',
     '## Acting on the Deck',

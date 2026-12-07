@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { vi, describe, it, expect } from 'vitest';
 import { createSelfUpdater, isSupervised, QUIET_MS, type ExecResult } from './self-update';
 import { npmBesideNode } from './self-update-boot';
 
@@ -47,6 +47,18 @@ function harness(repo: Repo = {}, opts: { env?: NodeJS.ProcessEnv; busy?: () => 
 }
 
 describe('self-update decision', () => {
+  it('does not update or restart a machine that was turned off', async () => {
+    const exec = vi.fn(async () => ({ ok: true, stdout: 'main\n', stderr: '' }));
+    const restart = vi.fn();
+    const u = createSelfUpdater({
+      exec, now: () => 0, busy: () => false, restart, log: () => {}, isBad: () => false, markBad: () => {},
+      markPending: () => {}, unconfirmed: () => false, turnedOff: () => true,
+    }, { env: { INVOCATION_ID: 'x' } });
+    expect(await u.tick()).toBe('skipped');
+    expect(exec).not.toHaveBeenCalled();
+    expect(restart).not.toHaveBeenCalled();
+  });
+
   it('fast-forwards and restarts when origin/main is ahead', async () => {
     const h = harness();
     expect(await h.settle()).toBe('restarting');

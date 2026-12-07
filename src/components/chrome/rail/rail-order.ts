@@ -53,15 +53,6 @@ export function railAgents(views: BotView[], selectedId: string | null, max = RA
   return { shown, hidden: views.length - shown.length };
 }
 
-const WORK_ROUTES: readonly Route[] = ['/canvas', '/prs', '/pontos'];
-
-export function workRoute(role: NavRole): Route | null {
-  const allowed = new Set(navFor(role).map((n) => n.to));
-  return WORK_ROUTES.find((r) => allowed.has(r)) ?? null;
-}
-
-export const isWorkRoute = (route: Route) => WORK_ROUTES.includes(route);
-
 export function canOpen(role: NavRole, route: Route): boolean {
   return navFor(role).some((n) => n.to === route);
 }

@@ -1,14 +1,14 @@
 import { Button } from '../../components/primitives/Button';
 import { Drawer } from '../../components/primitives/Drawer';
 import { EmptyState } from '../../components/primitives/EmptyState';
-import { WorkTabs } from '../../components/chrome/work/WorkTabs';
-import type { NavRole } from '../../components/chrome/nav-routes';
+import { RouteHeader } from '../../components/primitives/RouteHeader';
 import { Segmented } from '../../components/primitives/Segmented';
 import { SkeletonCards } from '../../components/primitives/SkeletonCards';
 import { useIsMobile } from '../../app/useIsMobile';
 import { PrDetailPanel } from './PrDetailPanel';
 import { PrList } from './PrList';
 import { PrsSidebar } from './PrsSidebar';
+import { PrsUnavailable } from './PrsUnavailable';
 import { mergedCountLabel, relativeTime } from './prs-view';
 import type { PrActionDeps } from './usePrActions';
 import { usePrs, type PrTab } from './usePrs';
@@ -19,9 +19,9 @@ const TABS = [
   { id: 'merged' as const, label: 'Mergeadas' },
 ];
 
-type PrsProps = PrActionDeps & { connected: boolean; role: NavRole };
+type PrsProps = PrActionDeps & { connected: boolean };
 
-export function Prs({ connected, role, ...deps }: PrsProps) {
+export function Prs({ connected, ...deps }: PrsProps) {
   const s = usePrs(connected);
   const mobile = useIsMobile();
   const snap = s.snapshot;
@@ -30,8 +30,9 @@ export function Prs({ connected, role, ...deps }: PrsProps) {
   );
 
   let body;
-  if (!snap) body = s.loading || !connected ? <SkeletonCards count={4} /> : <EmptyState icon="gitPullRequest" size="sm" title="Sem dados ainda" description="Aguardando o servidor." />;
-  else if (snap.error && !snap.mine.length && !snap.merged.length && !snap.review.length) body = <EmptyState icon="alertTriangle" size="sm" title="Não deu pra carregar as PRs" description={snap.error} />;
+  if (!snap && s.unavailable) body = <PrsUnavailable kind={s.unavailable} loading={s.loading} onRetry={s.refresh} />;
+  else if (!snap) body = s.loading || !connected ? <SkeletonCards count={4} /> : <EmptyState icon="gitPullRequest" size="sm" title="Sem dados ainda" description="Aguardando o servidor." />;
+  else if (snap.error && !snap.mine.length && !snap.merged.length && !snap.review.length) body = <EmptyState icon="alertTriangle" size="sm" title="Não deu pra carregar as PRs" description={snap.error}><Button variant="secondary" size="sm" icon="rotate" onClick={s.refresh}>Tentar de novo</Button></EmptyState>;
   else if (!s.visible.length) body = <EmptyState icon="gitPullRequest" size="sm" title="Nenhuma PR aqui" />;
   else body = <PrList tab={s.tab} prs={s.visible} days={s.days} selectedUrl={s.selectedUrl} onSelect={s.select} />;
 
@@ -52,8 +53,8 @@ export function Prs({ connected, role, ...deps }: PrsProps) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <WorkTabs
-        role={role} active="prs"
+      <RouteHeader
+        title="Pull requests" icon="gitPullRequest"
         actions={(
           <>
             {snap && <span className="hidden text-[12px] text-neutral-500 sm:inline">atualizado {relativeTime(snap.fetchedAt)}</span>}

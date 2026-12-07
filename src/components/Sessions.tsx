@@ -1,6 +1,7 @@
 import { SessionsLoadingNote } from './sessions/SessionsLoadingNote';
 import { memo } from 'react';
 import { Icon, Input } from './primitives';
+import { PaletteButton } from './chrome/PaletteButton';
 import { AgentsSection } from './sessions/AgentsSection';
 import type { Session } from '../data/types';
 import type { BotView } from '../routes/equipe/team-view';
@@ -45,9 +46,11 @@ export interface SessionsPanelProps {
   onSearch?: (q: string) => void;
   // Inside the shell sidebar, which already owns the title and "Nova conversa".
   embedded?: boolean;
+  // Opens the command palette; the button sits beside the search field.
+  onPalette?: () => void;
 }
 
-function SessionsPanelImpl({ sessions, loading, activeId, onSelect, onNew, marathon, onToggleMarathon, onRename, onDescribe, onClose, onDelete, onStop, archived = [], onUnhide, onCloseMobile, running, stalled, updated, runStart = {}, userId, agents = NO_AGENTS, activeAgentId = null, onOpenAgent, onNewAgent, searchResults = NO_RESULTS, onSearch, embedded = false }: SessionsPanelProps) {
+function SessionsPanelImpl({ sessions, loading, activeId, onSelect, onNew, marathon, onToggleMarathon, onRename, onDescribe, onClose, onDelete, onStop, archived = [], onUnhide, onCloseMobile, running, stalled, updated, runStart = {}, userId, agents = NO_AGENTS, activeAgentId = null, onOpenAgent, onNewAgent, searchResults = NO_RESULTS, onSearch, embedded = false, onPalette }: SessionsPanelProps) {
   const { query, setQuery, searchRef, archive, deleteId, setDeleteId, pinned, togglePin, dismissedWaiting, dismissWaiting, filtered } = useSessionsPanel({ sessions, archived, searchResults, onSearch, userId, activeId, onClose, onUnhide, onSelect });
 
   const renderRow = (s: Session) => (
@@ -74,11 +77,14 @@ function SessionsPanelImpl({ sessions, loading, activeId, onSelect, onNew, marat
         </div>
       )}
 
-      <div className="shrink-0 px-2 pt-1.5">
-        <Input
-          ref={searchRef} size="sm" icon="search" value={query} onChange={(e) => setQuery(e.target.value)}
-          placeholder="Buscar conversas" aria-label="Buscar conversas" type="search"
-        />
+      <div className="flex shrink-0 items-center gap-1 px-2 pt-1.5">
+        <div className="min-w-0 flex-1">
+          <Input
+            ref={searchRef} size="sm" icon="search" value={query} onChange={(e) => setQuery(e.target.value)}
+            placeholder="Buscar conversas" aria-label="Buscar conversas" type="search"
+          />
+        </div>
+        {onPalette && <PaletteButton size="sm" onClick={onPalette} />}
       </div>
 
       <div className="scroll-thin mt-1.5 flex-1 space-y-2 overflow-y-auto overscroll-contain px-2 pb-3">

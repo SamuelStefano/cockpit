@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Builds v2/tiles-extra.png + .tsx + .json: house name boards (with project icon and the empty open-PR
-counter slot) baked over each house's roof eave, and the Corte Radar tower landmark. Deterministic.
+counter slot) baked over each house's roof eave, the Corte Radar tower landmark and the monitor wall wings. Deterministic.
 
 Run from anywhere: python3 scripts/world-v2/extra.py [labelled-sheet.png]
 """
@@ -274,6 +274,50 @@ def tower(frame):
     return im, {}
 
 
+# ---------------------------------------------------------------- monitor wall wings (4 tiles tall)
+
+# name -> width in tiles; the bay is filled with monitors by the game
+WALL_WINGS = {"wall_wing_left": 5, "wall_wing_right": 4}
+WALL_ROWS = 4
+BAY_X, BAY_Y, BAY_H = 5, 12, 78
+
+
+def wall_wing(n):
+    W, H = n * T, WALL_ROWS * T
+    im = blank(W, H)
+    legs = [Part("leg%d" % x, m_rect(W, H, x, 100, x + 7, 123), R["metal"], 1, band=0) for x in (10, W - 18)]
+    feet = [Part("foot%d" % x, m_rrect(W, H, x, 120, x + 13, 126, 2), R["dark_wood"], 2, band=0) for x in (7, W - 21)]
+    draw_parts(im, legs + feet + [
+        Part("brace", m_rect(W, H, 18, 110, W - 19, 112), R["metal"], 0, band=0),
+        Part("frame", m_rrect(W, H, 0, 6, W - 1, 102, 3), R["wood"], 3),
+        Part("crown", m_rrect(W, H, 3, 2, W - 4, 9, 2), R["dark_wood"], 4, band=0)])
+    x1, y1 = W - 1 - BAY_X, BAY_Y + BAY_H - 1
+    rect(im, BAY_X - 1, BAY_Y - 1, x1 + 1, y1 + 1, "ol0")
+    rect(im, BAY_X, BAY_Y, x1, y1, "m0")
+    hline(im, 3, W - 4, 96, "w1")
+    for x in range(9, W - 8, 12):
+        hline(im, x, x + 4, 94, "w0")
+        hline(im, x + 2, x + 6, 99, "w3")
+    for x in (7, W - 9):
+        rect(im, x, 5, x + 1, 6, "m2")
+        rect(im, x, 97, x + 1, 98, "m2")
+    return im
+
+
+def street_plate():
+    W, H = T, 2 * T
+    im = blank(W, H)
+    draw_parts(im, [
+        Part("post", m_rect(W, H, 14, 18, 17, 61), R["metal"], 1, band=0),
+        Part("plate", m_rrect(W, H, 2, 6, 29, 22, 2), R["wood"], 2, band=1),
+        Part("cap", m_rrect(W, H, 13, 3, 18, 6, 1), R["metal"], 3, band=0)])
+    rect(im, 4, 8, 27, 20, "m0")
+    hline(im, 7, 24, 11, "w3")
+    hline(im, 7, 20, 14, "w3")
+    hline(im, 7, 22, 17, "w3")
+    return im
+
+
 # ---------------------------------------------------------------- atlas
 
 def build():
@@ -294,6 +338,15 @@ def build():
         return {"layer": "above"}
     A.add("radar_tower", frames, tile_props=tower_props, fps=2, sparse=True,
           info={"house": "corte-radar", "label": "CORTE RADAR", **tinfo})
+    A.section("monitor wall")
+
+    def wing_props(i, j):
+        return {"block": True} if j == WALL_ROWS - 1 else {"layer": "above"}
+    for name, n in WALL_WINGS.items():
+        A.add(name, wall_wing(n), tile_props=wing_props,
+              info={"screen": [BAY_X, BAY_Y, n * T - 2 * BAY_X, BAY_H]})
+    A.section("street plates")
+    A.add("signpost_street", street_plate(), tile_props=lambda i, j: {"block": True} if j == 1 else {"layer": "above"})
     return A
 
 

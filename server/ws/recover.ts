@@ -119,6 +119,7 @@ function sanitize(p: unknown): RunParams {
     effort: typeof r.effort === 'string' ? r.effort : undefined,
     allowWorkflow: r.allowWorkflow === true ? true : undefined,
     botId: typeof r.botId === 'string' ? r.botId : undefined,
+    botSide: r.botSide === true ? true : undefined,
     appendSystemPrompt: typeof r.appendSystemPrompt === 'string' ? r.appendSystemPrompt : undefined,
     teamHop: typeof r.teamHop === 'number' ? r.teamHop : undefined,
     profile: r.profile === 'restricted' || r.profile === 'full' ? (r.profile as TeamProfile) : undefined,

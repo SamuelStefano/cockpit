@@ -9,8 +9,7 @@ import { isRootOnly } from '../../shared/root-frames';
 // concedida de propósito. Hoje é inerte (token único → role 'admin', que recebe
 // tudo); arma o corte real quando o role passar a sair do token por-usuário.
 //
-// student = limita a superfície do DECK, não o LLM: sem PTY direto (term-* é shell
-// cru, fora do permission-model do CLI), sem admin-* (escreve ~/.claude.json,
+// student = limita a superfície do DECK, não o LLM: sem admin-* (escreve ~/.claude.json,
 // env.json, instala CLI, reinicia), sem bypass, sem mutação de metadados de sessão
 // alheia (hide/unhide/purge/set-meta) nem listagem do arquivo (list-archived).
 // `send` continua rodando tools (Bash/Write inclusive) NA BOX DO AGENTE — a
@@ -56,15 +55,28 @@ const STUDENT_ALLOWED: ReadonlySet<ClientMsg['t']> = new Set([
   // sync and the GitHub connect frames stay admin/root.
   'team-ws-log-get', 'team-ws-diff-get',
   // Counts/cwd/state of that bot. Pane preview is emptied for student in
-  // sendBotComputer; taking over is term-* (admin-only).
+  // sendBotComputer.
   'team-computer-get',
+  // Monitor wall: agent id, name and enums only (shared/team-wall.ts), no transcript.
+  'team-wall-get',
+  // Company panel: ids, numbers and enums only (shared/village-panel.ts).
+  'village-panel-get',
+  // The box's own `gh` login: the box's own `gh` login, never another account's.
+  'prs-get', 'prs-detail-get', 'prs-diff-get', 'prs-session-get', 'prs-merge',
 ]);
 
 // `root` = this connection is the box owner's (listen mode, or the owner's dial
 // agent behind a relay that already dropped these frames for non-root accounts).
 // Default false: a caller that forgets it denies the owner frames.
-export function authorize(role: Role, t: ClientMsg['t'], root = false): boolean {
+// A raw shell on this box, outside the CLI permission model.
+export const TERMINAL_FRAMES: ReadonlySet<ClientMsg['t']> = new Set<ClientMsg['t']>(['term-open', 'term-list', 'term-resume', 'term-input', 'term-resize', 'term-detach', 'term-close']);
+
+// `ownTerminal` = whoever installed this box declared it the account's own machine
+// (DECK_AGENT_TERMINAL=1). Never on a shared host: there the shell would read what
+// the restricted profile hides (the CLI login, other files of that OS user).
+export function authorize(role: Role, t: ClientMsg['t'], root = false, ownTerminal = false): boolean {
   if (isRootOnly(t) && !root) return false;
   if (role === 'admin') return true;
+  if (TERMINAL_FRAMES.has(t)) return ownTerminal;
   return STUDENT_ALLOWED.has(t);
 }

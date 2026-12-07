@@ -15,8 +15,8 @@ import { SECTION_ROUTE, sectionOf, settingsSections } from './configuracoes/sect
 import { SettingsCard } from './configuracoes/SettingsCard';
 import { useSettingsMobileNav } from './configuracoes/useSettingsMobileNav';
 
-// Skills, Conexões and Docs need a lot of cockpit state: the app shell builds them and passes them in.
-export interface SettingsPages { skills?: ReactNode; conexoes?: ReactNode; docs?: ReactNode }
+// Conexões needs a lot of cockpit state: the app shell builds it and passes it in.
+export interface SettingsPages { conexoes?: ReactNode }
 
 interface ConfiguracoesProps {
   route: Route;
@@ -76,15 +76,13 @@ export function Configuracoes({ route, role, nav, isMobile, connected, cockpit: 
             <Maquina
               stats={c.stats} health={c.health} onHealthList={c.onHealthList} isRoot={isRoot} adminOp={c.adminOp}
               onEnvSet={c.onEnvSet} onEnvUnset={c.onEnvUnset} onMcpAdd={c.onMcpAdd} onMcpRemove={c.onMcpRemove}
-              onCliInstall={c.onCliInstall} onCliUpdate={c.onCliUpdate} onDeckRestart={c.onDeckRestart}
+              onCliInstall={c.onCliInstall} onCliUpdate={c.onCliUpdate} onDeckRestart={c.onDeckRestart} onDeckOff={c.onDeckOff}
               claudeAccount={c.claudeAccount} claudeLogin={c.claudeLogin} onClaudeAccountGet={c.onClaudeAccountGet} onClaudeLogout={c.onClaudeLogout}
               onClaudeLoginStart={c.onClaudeLoginStart} onClaudeLoginCode={c.onClaudeLoginCode} onClaudeLoginCancel={c.onClaudeLoginCancel}
             />
           )}
           {section === 'maquinas' && <Maquinas userId={account.userId} />}
-          {section === 'skills' && page(pages?.skills)}
           {section === 'conexoes' && page(pages?.conexoes)}
-          {section === 'docs' && page(pages?.docs)}
           {section === 'avancado' && (
             <Avancado
               caps={c.caps} bypass={c.bypass} setBypass={c.setBypass} isRoot={isRoot} isMobile={isMobile} adminOp={c.adminOp}

@@ -1,4 +1,6 @@
 import type { TeamState, TeamStateBot } from '../../../../shared/team-state';
+import { PANEL_TIME_ZONE, type PanelBalloon, type VillagePanel } from '../../../../shared/village-panel';
+import { TEAM_WALL_STEPS, type TeamWallItem } from '../../../../shared/team-wall';
 
 const COLORS = ['#3fd17f', '#ff6b6b', '#4dabf7', '#ffd166', '#b69cff', '#ff9f43', '#38d9a9', '#f783ac'];
 let colorIdx = 0;
@@ -71,4 +73,41 @@ export function demoDoing(tick: number): ReadonlySet<string> {
   const phase = tick % DEMO_DOING_CYCLE;
   if (phase < 2 || phase >= 10) return new Set();
   return new Set([DOING_ORDER[Math.floor(tick / DEMO_DOING_CYCLE) % DOING_ORDER.length]!]);
+}
+
+const DEMO_BALLOONS: Record<string, PanelBalloon> = { raquel: 'asking', anderson: 'blocked', luffy: 'working', zoro: 'working', goku: 'working', ada: 'working', arthur: 'working' };
+
+export type DemoPanelMode = 'live' | 'paused' | 'stalled' | 'loading' | 'offline';
+
+export function demoPanelMode(search: string): DemoPanelMode {
+  const v = new URLSearchParams(search).get('panel');
+  return v === 'paused' || v === 'stalled' || v === 'loading' || v === 'offline' ? v : 'live';
+}
+
+export function demoPanel(now: number, mode: DemoPanelMode): VillagePanel {
+  const paused = mode === 'paused';
+  const stalled = mode === 'stalled';
+  const hop = (from: string, to: string, cause: 'hops' | 'budget' | 'paused', ago: number) => ({ from, to, hop: 3, cause, at: now - ago * 60_000 });
+  return {
+    clock: { now, timeZone: PANEL_TIME_ZONE },
+    pause: paused ? { paused, since: now - 25 * 60_000, by: 'admin' } : { paused, since: null, by: null },
+    blocked: { total: 3, items: [hop('luffy', 'raquel', 'hops', 50), hop('arthur', 'mari', 'budget', 30), hop('iris', 'ada', 'paused', 10)] },
+    houses: DEMO_BOTS.map((b) => {
+      const balloon = DEMO_BALLOONS[b.id] ?? null;
+      const running = !paused && !stalled && b.status === 'working';
+      return { agentId: b.id, running, balloon: balloon === 'working' && !running ? null : balloon, since: null };
+    }),
+    openTasks: { total: 12, unowned: 2 },
+    alerts: paused ? [{ kind: 'paused', owner: 'iris', since: now - 25 * 60_000 }] : stalled ? [{ kind: 'clock-stopped', owner: 'ada', since: now - 5 * 60_000 }] : [],
+  };
+}
+
+const DEMO_STEPS = TEAM_WALL_STEPS.filter((s) => s !== 'waiting' && s !== 'idle');
+
+export function demoWall(tick: number): TeamWallItem[] {
+  return DEMO_BOTS.map((b, i): TeamWallItem => {
+    const status = b.status === 'working' ? 'working' : b.status === 'waiting' ? 'waiting' : i % 3 === 0 ? 'offline' : 'idle';
+    const ultimoPasso = status === 'working' ? DEMO_STEPS[(i + tick) % DEMO_STEPS.length]! : status === 'waiting' ? 'waiting' : 'idle';
+    return { agentId: b.id, nome: b.name, status, ultimoPasso, paralelas: status === 'working' && i % 4 === 0 ? 2 : 0, slotExtra: null };
+  });
 }

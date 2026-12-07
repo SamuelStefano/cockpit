@@ -3,7 +3,7 @@ import { SPEECH_LANG } from '../speech';
 import { isFatalSpeechError, speechErrorMessage } from '../speech-errors';
 import { normalizeDictation } from '../speech-normalize';
 import { speechCtor, type SpeechRecognition } from '../useSpeechInput';
-import { scribeSupported, startScribe, type ScribeSession } from './scribe-capture';
+import { scribePaused, scribeSupported, startScribe, type ScribeSession } from './scribe-capture';
 
 const MAX_FAST_FAILS = 3;
 const FAST_FAIL_MS = 800;
@@ -84,7 +84,7 @@ export function useCallRecognizer({ active, onHeard, onFatal }: Args) {
 
     // Web Speech never captures in an iOS home-screen app and is flaky on Android, so
     // the server engine comes first and the browser one only covers a box without a key.
-    if (scribeSupported()) {
+    if (scribeSupported() && !(scribePaused() && Ctor)) {
       scribe = startScribe({
         onHeard: (heard) => heardRef.current(heard),
         onFatal: (message) => fatalRef.current(message),
@@ -92,7 +92,7 @@ export function useCallRecognizer({ active, onHeard, onFatal }: Args) {
           scribe = null;
           if (!alive) return;
           if (Ctor) begin();
-          else fatalRef.current('Voz indisponível: configure a chave de voz nesta máquina.');
+          else fatalRef.current('Voz indisponível: confira a chave e os créditos de voz desta máquina.');
         },
       });
       resetRef.current = () => scribe?.reset();

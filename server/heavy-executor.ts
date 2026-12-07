@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { EXECUTOR_OFF_EXIT } from '../shared/heavy-job';
 import { detachedGroup, killGroup } from './platform';
 import { teamFile } from './team-log';
 
@@ -50,11 +51,13 @@ export function spawnArgv(args: string[], h: RunHandlers): RunHandle {
   return { kill: () => killGroup(child) };
 }
 
-export function probeArgv(args: string[]): Promise<boolean> {
+export type ProbeResult = boolean | 'off';
+
+export function probeArgv(args: string[]): Promise<ProbeResult> {
   return new Promise((resolve) => {
     let settled = false;
-    const end = (ok: boolean) => { if (!settled) { settled = true; clearTimeout(timer); resolve(ok); } };
-    const handle = spawnArgv(args, { onData: () => {}, onExit: (code) => end(code === 0) });
+    const end = (ok: ProbeResult) => { if (!settled) { settled = true; clearTimeout(timer); resolve(ok); } };
+    const handle = spawnArgv(args, { onData: () => {}, onExit: (code) => end(code === EXECUTOR_OFF_EXIT ? 'off' : code === 0) });
     const timer = setTimeout(() => { handle.kill(); end(false); }, PROBE_TIMEOUT_MS);
   });
 }

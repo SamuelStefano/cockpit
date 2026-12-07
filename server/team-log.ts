@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { coerceTeamMessage, involves, betweenPair, type TeamMessage } from '../shared/team-messages';
+import type { PanelPause, PanelPauser } from '../shared/village-panel';
 
 // Read at call time so tests (and the MCP argv built per turn) follow the env.
 export function teamFile(): string {
@@ -65,11 +66,19 @@ export function isTeamPaused(): boolean {
   try { return JSON.parse(readFileSync(teamPauseFile(), 'utf8'))?.paused === true; } catch { return false; }
 }
 
-export async function setTeamPaused(paused: boolean): Promise<void> {
+export function readTeamPause(): PanelPause {
+  try {
+    const j = JSON.parse(readFileSync(teamPauseFile(), 'utf8'));
+    const by = j?.by === 'admin' || j?.by === 'student' ? j.by : null;
+    return { paused: j?.paused === true, since: typeof j?.at === 'number' ? j.at : null, by };
+  } catch { return { paused: false, since: null, by: null }; }
+}
+
+export async function setTeamPaused(paused: boolean, by?: PanelPauser): Promise<void> {
   const file = teamPauseFile();
   await mkdir(dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}.tmp`;
-  await writeFile(tmp, JSON.stringify({ paused, at: Date.now() }) + '\n', 'utf8');
+  await writeFile(tmp, JSON.stringify({ paused, at: Date.now(), by }) + '\n', 'utf8');
   await rename(tmp, file);
 }
 

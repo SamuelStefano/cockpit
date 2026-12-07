@@ -5,6 +5,8 @@ import { broadcast } from './broadcast';
 import { resolveApp, parseMcpToolName } from '../mcp/apps';
 import { threads, type Thread } from './threads';
 import { recordLiveTool } from '../agent-live';
+import { recordWallEvent } from '../wall-events';
+import { wallStepOfTool } from '../../shared/team-wall';
 
 // Teto de tools retidas por thread: um run de horas com centenas de tools não
 // pode crescer sem limite na memória (cada entrada é re-serializada no replay).
@@ -58,7 +60,11 @@ function liveTaskTodos(thread: Thread, id: string, block: any): ToolTodo[] | und
 
 export function emitTool(thread: Thread, sessionKey: string, block: any, status: ToolCall['status']) {
   const id = block.id ?? '';
-  if (id && !thread.toolStart.has(id)) thread.toolStart.set(id, Date.now());
+  if (id && !thread.toolStart.has(id)) {
+    thread.toolStart.set(id, Date.now());
+    const step = wallStepOfTool(block.name ?? '');
+    if (thread.params.botId && (step === 'editing' || step === 'running')) recordWallEvent(thread.params.botId, 'typed');
+  }
   const tool: ToolCall = {
     id,
     name: block.name ?? 'tool',

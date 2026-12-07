@@ -21,6 +21,7 @@ export type Homes = Record<string, HomeEntry>;
 // Display name to bot id, as the generator writes it on desks and PCs (Íris -> iris).
 export const botId = (name: string): string => name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 export interface Pt { x: number; y: number }
+export const DISTRICT_SECTORS = ['direction', 'engineering', 'security', 'growth', 'finance', 'operations'] as const;
 
 export const propsOf = (o: { properties?: TProp[] }): Record<string, PropValue> => Object.fromEntries((o.properties ?? []).map((p) => [p.name, p.value]));
 
@@ -66,6 +67,27 @@ export function reachable(m: V2Map, blocked: Set<number>, from: Pt): Set<number>
     }
   }
   return seen;
+}
+
+export function validateDistricts(m: V2Map): string[] {
+  const errs: string[] = [];
+  const list = objects(m).filter((o) => !o.point && propsOf(o).kind === 'district');
+  const rects: { name: string; r: TileRect }[] = [];
+  for (const o of list) {
+    const p = propsOf(o);
+    const name = String(p.id ?? o.name ?? `#${o.id}`);
+    for (const k of ['id', 'label', 'sector', 'color']) if (p[k] === undefined || p[k] === '') errs.push(`district "${name}" is missing prop "${k}"`);
+    if (p.sector !== undefined && !(DISTRICT_SECTORS as readonly string[]).includes(String(p.sector))) errs.push(`district "${name}" has invalid sector "${String(p.sector)}"`);
+    rects.push({ name, r: rectOf(m, o) });
+  }
+  for (let i = 0; i < rects.length; i++) {
+    for (let j = i + 1; j < rects.length; j++) {
+      const a = rects[i]!.r;
+      const b = rects[j]!.r;
+      if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h) errs.push(`district "${rects[i]!.name}" overlaps "${rects[j]!.name}"`);
+    }
+  }
+  return errs;
 }
 
 const DOOR_STEP: Record<string, Pt> = { bottom: { x: 0, y: 1 }, top: { x: 0, y: -1 }, east: { x: 1, y: 0 }, west: { x: -1, y: 0 } };
@@ -135,7 +157,7 @@ export function validateWorldV2(m: V2Map, homes: Homes): string[] {
   for (const o of objs.filter((x) => x.point)) {
     const p = propsOf(o);
     const isDesk = p.kind === undefined && p.project !== undefined;
-    const isChair = p.kind === undefined && p.room !== undefined;
+    const isChair = (p.kind === undefined || p.kind === 'spot') && p.room !== undefined;
     if (!isDesk && !isChair) continue;
     const label = `${isDesk ? 'desk' : 'chair'} "${o.name ?? o.id}"`;
     need(isDesk ? 'desk' : 'chair', String(o.name ?? o.id), p, [isDesk ? 'project' : 'room', 'seat', 'face']);
@@ -180,6 +202,7 @@ export function validateWorldV2(m: V2Map, homes: Homes): string[] {
     if (p.bot !== undefined && !ids.has(String(p.bot))) errs.push(`desk "${d.name ?? d.id}" of house "${String(p.project)}" belongs to bot "${String(p.bot)}", who is not in team-homes.json`);
     if (p.bot !== undefined && !listed.has(String(p.project))) errs.push(`house "${String(p.project)}" has bot desks but no bot in team-homes.json`);
   }
+  errs.push(...validateDistricts(m));
   return errs;
 }
 

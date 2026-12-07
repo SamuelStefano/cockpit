@@ -2,29 +2,36 @@ import { useState, useEffect, useCallback } from 'react';
 
 // Router minúsculo (sem dep): só troca a VIEW principal. useCockpit fica ACIMA
 // deste switch no App, então o WebSocket/terminais nunca desmontam ao navegar.
-export type Route = '/' | '/equipe' | '/equipe/memoria' | '/pontos' | '/equipe/rotinas' | '/equipe/mundo' | '/configuracoes' | '/configuracoes/uso' | '/configuracoes/pessoas' | '/configuracoes/maquina' | '/configuracoes/maquinas' | '/configuracoes/avancado' | '/configuracoes/skills' | '/configuracoes/conexoes' | '/configuracoes/docs' | '/graph' | '/canvas' | '/ds' | '/onboarding' | '/agentes' | '/agentes/loja' | '/base' | '/arcade' | '/prs' | '/explorar';
+export type Route = '/' | '/equipe' | '/equipe/memoria' | '/pontos' | '/equipe/rotinas' | '/equipe/mundo' | '/configuracoes' | '/configuracoes/uso' | '/configuracoes/pessoas' | '/configuracoes/maquina' | '/configuracoes/maquinas' | '/configuracoes/avancado' | '/configuracoes/conexoes' | '/graph' | '/canvas' | '/ds' | '/onboarding' | '/agentes' | '/agentes/loja' | '/base' | '/arcade' | '/prs' | '/biblioteca' | '/biblioteca/docs' | '/biblioteca/mais';
 
-const ROUTES: Route[] = ['/', '/equipe', '/equipe/memoria', '/pontos', '/equipe/rotinas', '/equipe/mundo', '/configuracoes', '/configuracoes/uso', '/configuracoes/pessoas', '/configuracoes/maquina', '/configuracoes/maquinas', '/configuracoes/avancado', '/configuracoes/skills', '/configuracoes/conexoes', '/configuracoes/docs', '/graph', '/canvas', '/ds', '/onboarding', '/agentes', '/base', '/arcade', '/prs', '/explorar'];
+const ROUTES: Route[] = ['/', '/equipe', '/equipe/memoria', '/pontos', '/equipe/rotinas', '/equipe/mundo', '/configuracoes', '/configuracoes/uso', '/configuracoes/pessoas', '/configuracoes/maquina', '/configuracoes/maquinas', '/configuracoes/avancado', '/configuracoes/conexoes', '/graph', '/canvas', '/ds', '/onboarding', '/agentes', '/base', '/arcade', '/prs', '/biblioteca', '/biblioteca/docs', '/biblioteca/mais'];
 
 // Old URLs (bookmarks, deep links) keep working; the retired screens fall back to chat.
 const LEGACY: Record<string, string> = { '/notas': '/', '/play': '/', '/sala': '/', '/placar': '/', '/harness': '/', '/contextos': '/equipe/memoria', '/crons': '/equipe/rotinas', '/uso': '/configuracoes/uso' };
 
-const SKILLS = '/skills/';
 const CONEXOES = '/configuracoes/conexoes';
-const SETTINGS_SKILLS = '/configuracoes/skills';
-const SETTINGS_DOCS = '/configuracoes/docs';
+const LIBRARY = '/biblioteca';
+const LIBRARY_SKILL = `${LIBRARY}/skills/`;
+const OLD_SKILLS = /^(?:\/configuracoes)?\/skills(\/.*)?$/;
+const OLD_DOCS = /^(?:\/configuracoes)?\/docs$/;
 // The GitHub App "Setup URL" lands here; it renders Conexões, which consumes the query.
 const GITHUB_RETURN = '/conexoes/github';
 
 // /painel is gone: its tabs moved to Configurações (Máquina, Pessoas) and Conexões.
 const PAINEL_TO: Record<string, string> = { overview: '/configuracoes/maquina', host: '/configuracoes/maquina', accounts: '/configuracoes/pessoas', mcps: `${CONEXOES}#ferramentas`, agents: `${CONEXOES}#provedores`, models: `${CONEXOES}#provedores` };
 
-// Skills, Conexões and Docs now live inside Configurações. `search` and `hash` ride along: the GitHub
+// Skills and Docs live in the Biblioteca, Conexões inside Configurações. `search` and `hash` ride along: the GitHub
 // install return carries its params in the query and Conexões tabs live in the hash.
 export function legacyRedirect(pathname: string, hash: string, search = ''): string | null {
-  if (pathname === '/skills' || pathname.startsWith(SKILLS)) return SETTINGS_SKILLS + pathname.slice('/skills'.length) + search + hash;
+  if (pathname === `${LIBRARY}/skills` || pathname === LIBRARY_SKILL) return LIBRARY + search + hash;
+  const old = OLD_SKILLS.exec(pathname);
+  if (old) {
+    const id = (old[1] ?? '').slice(1);
+    return (id ? LIBRARY_SKILL + id : LIBRARY) + search + hash;
+  }
   if (pathname === '/conexoes' || pathname === GITHUB_RETURN) return CONEXOES + search + hash;
-  if (pathname === '/docs') return SETTINGS_DOCS + search + hash;
+  if (OLD_DOCS.test(pathname)) return `${LIBRARY}/docs` + search + hash;
+  if (pathname === '/explorar') return `${LIBRARY}/mais` + search + hash;
   if (pathname === '/painel' || pathname === '/admin') return PAINEL_TO[decodeURIComponent(hash.replace(/^#/, ''))] ?? '/configuracoes/maquina';
   return LEGACY[pathname] ?? null;
 }
@@ -50,12 +57,11 @@ export const AGENT_EXECUTOR = 'executor';
 export const STORE_ROUTE: Route = '/agentes/loja';
 // The menu route to highlight: the Store is a page under /agentes, so it needs its own key.
 export const menuRoute = (route: Route, agentId: string): Route => (route === '/agentes' && agentId === AGENT_STORE ? STORE_ROUTE : route);
-const SETTINGS_SKILL = SETTINGS_SKILLS + '/';
 
 export interface RouteState { route: Route; chatId: string; agentId: string; agentTab: AgentTab; skillId: string }
 
 export const chatPath = (id: string) => CHAT + encodeURIComponent(id);
-export const skillPath = (id: string) => (id ? SETTINGS_SKILL + encodeURIComponent(id) : SETTINGS_SKILLS);
+export const skillPath = (id: string) => (id ? LIBRARY_SKILL + encodeURIComponent(id) : LIBRARY);
 
 export function agentPath(id: string, tab: AgentTab = 'perfil'): string {
   if (!id) return '/agentes';
@@ -71,7 +77,7 @@ function current(): RouteState {
     const id = decodeURIComponent(p.slice(CHAT.length));
     if (id) return plain('/', id);
   }
-  if (p.startsWith(SETTINGS_SKILL)) return plain('/configuracoes/skills', '', decodeURIComponent(p.slice(SETTINGS_SKILL.length).split('/')[0]));
+  if (p.startsWith(LIBRARY_SKILL)) return plain(LIBRARY, '', decodeURIComponent(p.slice(LIBRARY_SKILL.length).split('/')[0]));
   if (p.startsWith(AGENTS)) {
     const id = decodeURIComponent(p.slice(AGENTS.length).split('/')[0]);
     if (id) {
@@ -116,7 +122,7 @@ export function useRoute() {
   const navSkill = useCallback((id: string) => {
     const path = skillPath(id);
     if (location.pathname !== path) history.pushState(null, '', path);
-    setState(plain('/configuracoes/skills', '', id));
+    setState(plain(LIBRARY, '', id));
   }, []);
   return { route: state.route, chatId: state.chatId, agentId: state.agentId, agentTab: state.agentTab, skillId: state.skillId, nav, navChat, navAgent, navSkill };
 }

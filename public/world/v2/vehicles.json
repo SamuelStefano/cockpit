@@ -1,0 +1,131 @@
+{
+  "frame": {
+    "w": 96,
+    "h": 96,
+    "origin": [
+      0.5,
+      1
+    ]
+  },
+  "sheet": {
+    "w": 192,
+    "h": 2304,
+    "columns": 2
+  },
+  "directions": [
+    "left",
+    "down",
+    "up",
+    "right"
+  ],
+  "models": [
+    "hatch",
+    "van",
+    "bus",
+    "taxi",
+    "truck",
+    "motorbike"
+  ],
+  "rows": {
+    "hatch": {
+      "left": 0,
+      "down": 1,
+      "up": 2,
+      "right": 3
+    },
+    "van": {
+      "left": 4,
+      "down": 5,
+      "up": 6,
+      "right": 7
+    },
+    "bus": {
+      "left": 8,
+      "down": 9,
+      "up": 10,
+      "right": 11
+    },
+    "taxi": {
+      "left": 12,
+      "down": 13,
+      "up": 14,
+      "right": 15
+    },
+    "truck": {
+      "left": 16,
+      "down": 17,
+      "up": 18,
+      "right": 19
+    },
+    "motorbike": {
+      "left": 20,
+      "down": 21,
+      "up": 22,
+      "right": 23
+    }
+  },
+  "wheel_frames": 2,
+  "wheel_px": 7,
+  "foot": {
+    "hatch": {
+      "side": [
+        64,
+        22
+      ],
+      "end": [
+        28,
+        56
+      ]
+    },
+    "van": {
+      "side": [
+        70,
+        22
+      ],
+      "end": [
+        30,
+        60
+      ]
+    },
+    "bus": {
+      "side": [
+        90,
+        24
+      ],
+      "end": [
+        30,
+        82
+      ]
+    },
+    "taxi": {
+      "side": [
+        66,
+        22
+      ],
+      "end": [
+        28,
+        58
+      ]
+    },
+    "truck": {
+      "side": [
+        86,
+        24
+      ],
+      "end": [
+        30,
+        80
+      ]
+    },
+    "motorbike": {
+      "side": [
+        44,
+        12
+      ],
+      "end": [
+        10,
+        36
+      ]
+    }
+  }
+}

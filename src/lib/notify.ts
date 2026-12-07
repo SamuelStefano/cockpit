@@ -2,6 +2,7 @@
 // dispara um prompt longo e troca de aba). Notification API + flash no título.
 // Tudo best-effort: sem permissão / API ausente, vira no-op silencioso.
 
+import { requestBlockersOpen } from './blocker-open';
 import { loadPref } from './persist';
 import { NOTIFY_SOUND_KEY, NOTIFY_SOUND_DEFAULT } from './prefs';
 import { flashDesktopWindow, focusDesktopWindow, inDesktopApp, setDesktopBadge } from './desktop';
@@ -161,6 +162,52 @@ export function notifyTurnError(sessionTitle: string, message: string, onActivat
       n.onclick = () => { activate(onActivate); n.close(); };
     } catch {
       /* best-effort */
+    }
+  }
+}
+
+export function notifyVillageAlert(body: string, tag: string): void {
+  if (typeof document === 'undefined') return;
+  if (userIsLooking()) return;
+  if (inShell()) {
+    postToShell({ type: 'haptic', style: 'error' });
+    // The shell only knows the two turn kinds (apps/ios/src/bridge.ts).
+    postToShell({ type: 'notify', kind: 'turn-error', title: 'Deck — alerta da vila', body, tag });
+    return;
+  }
+  flashTitle();
+  vibrate([60, 40, 60]);
+  beep(220);
+  if (flashDesktopWindow()) return;
+  if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+    try {
+      const n = new Notification('Deck — alerta da vila', { body, tag, icon: ICON, badge: BADGE });
+      n.onclick = () => { activate(); n.close(); };
+    } catch {
+      /* best-effort */
+    }
+  }
+}
+
+export function notifyBlocker(owner: string, text: string, id: string): void {
+  if (typeof document === 'undefined') return;
+  if (userIsLooking()) return;
+  const title = `Deck — ${owner} precisa de você`;
+  const tag = `cockpit-blocker:${id}`;
+  if (inShell()) {
+    postToShell({ type: 'notify', kind: 'turn-error', title, body: text, tag });
+    return;
+  }
+  flashTitle();
+  vibrate([60, 40, 60]);
+  beep(520);
+  if (flashDesktopWindow()) return;
+  if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+    try {
+      const n = new Notification(title, { body: text, tag, icon: ICON, badge: BADGE });
+      n.onclick = () => { activate(); requestBlockersOpen(); n.close(); };
+    } catch {
+      return;
     }
   }
 }

@@ -1,3 +1,4 @@
+import { readHeavyPause } from './heavy-switch';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -7,7 +8,7 @@ import type { ExecutorState, HeavyJob } from '../shared/heavy-job';
 import type { ExecutorConfig, RunHandlers } from './heavy-executor';
 import {
   FLUSH_MS, NOT_CONFIGURED, RETRY_MS, cancelHeavyJob, getJobs, heavySnapshot, pump, recoverHeavyJobs, refreshExecutorState, resetHeavyRuntime,
-  saveJob, startHeavyJob, type HeavyDeps,
+  saveJob, setHeavyPaused, startHeavyJob, type HeavyDeps,
 } from './heavy-jobs';
 
 const bot = (id: string, name: string): TeamBot => ({
@@ -21,7 +22,8 @@ interface Timer { fn: () => void; ms: number; live: boolean }
 
 let dir: string;
 let clock: number;
-let online: boolean;
+let online: boolean | 'off';
+let afterRun: boolean | 'off' | undefined;
 let config: ExecutorConfig | null;
 let runs: Run[];
 let timers: Timer[];
@@ -32,7 +34,7 @@ let ids: number;
 function deps(): HeavyDeps {
   return {
     config: () => config,
-    probe: async () => { probes++; return online; },
+    probe: async () => { probes++; return runs.length && afterRun !== undefined ? afterRun : online; },
     spawn: (argv, h) => {
       const run: Run = { argv, h, killed: false };
       runs.push(run);
@@ -55,6 +57,7 @@ beforeEach(() => {
   process.env.COCKPIT_HEAVY_JOBS = join(dir, 'heavy-jobs.json');
   clock = 1_000;
   online = true;
+  afterRun = undefined;
   config = cfg;
   runs = [];
   timers = [];
@@ -153,6 +156,135 @@ describe('running', () => {
     await r.done;
     expect(runs[0].killed).toBe(true);
     expect((await getJobs())[0]).toMatchObject({ status: 'failed', error: 'tempo esgotado' });
+  });
+});
+
+const statuses = async () => (await getJobs()).map((j) => j.status);
+
+describe('exit 75 from a job', () => {
+  it('fails normally and the queue continues while the probe still answers', async () => {
+    const a = await start();
+    await vi.waitFor(() => expect(runs).toHaveLength(1));
+    await start({ command: 'npm run build' });
+    runs[0].h.onExit(75);
+    await vi.waitFor(() => expect(runs).toHaveLength(2));
+    expect((await getJobs())[0]).toMatchObject({ status: 'failed', exitCode: 75 });
+    expect(readHeavyPause()).toBeNull();
+    runs[1].h.onExit(0);
+    await a.done;
+    expect(await statuses()).toEqual(['failed', 'done']);
+  });
+  it('flips the switch off and requeues only when the probe also says off', async () => {
+    const a = await start();
+    await vi.waitFor(() => expect(runs).toHaveLength(1));
+    await start({ command: 'npm run build' });
+    afterRun = 'off';
+    runs[0].h.onExit(75);
+    await a.done;
+    await vi.waitFor(() => expect(liveTimer(RETRY_MS)).toBeDefined());
+    expect(await statuses()).toEqual(['queued', 'queued']);
+    expect((await getJobs())[0].startedAt).toBeUndefined();
+    expect(readHeavyPause()).toBe('machine');
+    expect(runs).toHaveLength(1);
+  });
+  it('a probe answering "off" pauses before any run', async () => {
+    online = 'off';
+    await (await start()).done;
+    expect(await statuses()).toEqual(['queued']);
+    expect(readHeavyPause()).toBe('machine');
+    expect(runs).toHaveLength(0);
+  });
+});
+
+describe('machine pause', () => {
+  async function turnedOff() {
+    online = 'off';
+    await (await start()).done;
+    expect(readHeavyPause()).toBe('machine');
+  }
+  async function retry() {
+    const seen = probes;
+    clock += RETRY_MS;
+    fire(RETRY_MS);
+    await vi.waitFor(() => expect(probes).toBeGreaterThan(seen));
+    await vi.waitFor(() => expect(liveTimer(RETRY_MS) ?? runs[0]).toBeDefined());
+  }
+  it.each([['off' as const], [false]])('stays paused without running while the probe answers %s', async (answer) => {
+    await turnedOff();
+    online = answer;
+    await retry();
+    await retry();
+    expect([readHeavyPause(), runs.length]).toEqual(['machine', 0]);
+    expect(await statuses()).toEqual(['queued']);
+  });
+  it('clears itself when the probe answers again and resumes the queue', async () => {
+    await turnedOff();
+    online = true;
+    await retry();
+    await vi.waitFor(() => expect(runs).toHaveLength(1));
+    expect(readHeavyPause()).toBeNull();
+    runs[0].h.onExit(0);
+    await vi.waitFor(async () => expect(await statuses()).toEqual(['done']));
+  });
+  it('probes at most once per window, even when new jobs arrive', async () => {
+    await turnedOff();
+    const seen = probes;
+    await (await start()).done;
+    await refreshExecutorState(deps());
+    expect(probes).toBe(seen);
+  });
+  it('keeps probing with an empty queue, and a page refresh can clear it', async () => {
+    await turnedOff();
+    await cancelHeavyJob('j1', deps());
+    await retry();
+    expect(liveTimer(RETRY_MS)).toBeDefined();
+    online = true;
+    clock += RETRY_MS;
+    await refreshExecutorState(deps());
+    expect(readHeavyPause()).toBeNull();
+  });
+  it('an owner pause wins over it and is never probed', async () => {
+    await turnedOff();
+    await (await setHeavyPaused(true, deps())).done;
+    online = true;
+    const seen = probes;
+    clock += RETRY_MS;
+    fire(RETRY_MS);
+    await vi.waitFor(() => expect(liveTimer(RETRY_MS)).toBeDefined());
+    await refreshExecutorState(deps());
+    expect([probes, runs.length, readHeavyPause()]).toEqual([seen, 0, 'owner']);
+  });
+});
+
+describe('owner switch', () => {
+  it('paused: accepts jobs without probing or running, and resumes on request', async () => {
+    await (await setHeavyPaused(true, deps())).done;
+    await (await start()).done;
+    await refreshExecutorState(deps());
+    clock += RETRY_MS;
+    fire(RETRY_MS);
+    await vi.waitFor(() => expect(liveTimer(RETRY_MS)).toBeDefined());
+    expect([probes, runs.length]).toEqual([0, 0]);
+    expect(await statuses()).toEqual(['queued']);
+    expect(last().executor.paused).toBe('owner');
+    const resumed = await setHeavyPaused(false, deps());
+    await vi.waitFor(() => expect(runs).toHaveLength(1));
+    runs[0].h.onExit(0);
+    await resumed.done;
+    await vi.waitFor(async () => expect(await statuses()).toEqual(['done']));
+  });
+  it('lets the running job finish and starts nothing new, even if it exits 75', async () => {
+    const a = await start();
+    await vi.waitFor(() => expect(runs).toHaveLength(1));
+    await start({ command: 'npm run build' });
+    await setHeavyPaused(true, deps());
+    expect(runs[0].killed).toBe(false);
+    const seen = probes;
+    runs[0].h.onExit(75);
+    await a.done;
+    await vi.waitFor(() => expect(liveTimer(RETRY_MS)).toBeDefined());
+    expect(await statuses()).toEqual(['failed', 'queued']);
+    expect([probes, runs.length, readHeavyPause()]).toEqual([seen, 1, 'owner']);
   });
 });
 

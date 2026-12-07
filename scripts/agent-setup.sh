@@ -26,6 +26,7 @@
 # Variáveis (opcionais):
 #   DECK_RELAY_URL     relay (default: wss://deck-relay.devfellowship.com)
 #   DECK_AGENT_ROLE    admin = controle total nesta box (terminais/admin); default student
+#   DECK_AGENT_TERMINAL 0 = sem terminal na conta desta box; default 1 (sempre 0 com DECK_ISOLATED=1)
 #   DECK_SRC_DIR       onde clonar (default: ~/.deck-src)
 #   DECK_PAIR_CODE     código de pareamento por env (o argv aparece no `ps` da box)
 #   DECK_DEVICE_CODE   autoriza uma vez o navegador que gerou o comando (passkey); só por env
@@ -182,10 +183,24 @@ setup_wsl_keepalive() {
   echo "[deck] WSL: alternativa global — em %UserProfile%\\.wslconfig: [wsl2] vmIdleTimeout=-1 (depois 'wsl --shutdown')."
 }
 
+# The terminal is a shell as this OS user. An isolated install shares the host, so it
+# never gets one; the root parent decides it, never install.env (written by that user).
+deck_terminal() {
+  if [ "${DECK_ISOLATED:-}" = "1" ] || [ "${DECK_AGENT_TERMINAL:-1}" = "0" ]; then echo 0; else echo 1; fi
+}
+
+# An explicit reinstall turns a machine switched off by deck-power.sh back on.
+clear_off_marker() { # clear_off_marker <agent-dir>
+  rm -f "$1/off" "$1/off.state" "$1/off.restart.sh"
+  is_wsl && command -v powershell.exe >/dev/null 2>&1 || return 0
+  powershell.exe -NoProfile -Command "Remove-Item -Path (Join-Path \$env:USERPROFILE '.deck-off') -Force -ErrorAction SilentlyContinue" </dev/null >/dev/null 2>&1 || true
+}
+
 render_unit() {
   cat <<EOF
 [Unit]
 Description=Deck Agent (T3 relay)
+ConditionPathExists=!$AGENT_DIR/off
 After=network-online.target
 Wants=network-online.target
 StartLimitIntervalSec=300
@@ -200,6 +215,7 @@ Environment=PATH=$UNIT_PATH
 Environment=NPM_CONFIG_PREFIX=$HOME/.deck-npm
 Environment=DECK_RELAY_URL=$RELAY
 Environment=DECK_AGENT_ROLE=$ROLE
+Environment=DECK_AGENT_TERMINAL=$(deck_terminal)
 Environment=DECK_AGENT_DIR=$AGENT_DIR
 ExecStart=$EXEC_START
 Restart=always
@@ -424,11 +440,15 @@ EOF
     exit 0
   fi
   load_install_env "$dhome/.deck-agent/install.env" || exit 1
+  # install.env is written by that user: the role comes from the root parent alone.
+  ROLE="${DECK_AGENT_ROLE:-student}"
+  [ "$ROLE" = admin ] || ROLE=student
 
   SERVICE="$SERVICE_NAME"; RUN_USER="$DECK_USER"; HOME="$dhome"
   FLOCK_BIN="$(command -v flock || true)"; LOCK="$AGENT_DIR/agent.lock"
   UNIT_PATH="$NODE_BIN:$CLAUDE_DIR:$deck_path"
   build_exec_start
+  clear_off_marker "$AGENT_DIR"
   if can_systemd; then
     echo "[deck] instalando serviço systemd ($SERVICE, User=$DECK_USER)…"
     render_unit | write_unit "$unit"
@@ -440,8 +460,8 @@ EOF
   else
     echo "[deck] systemd indisponível — subindo com nohup como '$DECK_USER' (sobrevive ao SSH, NÃO a reboot)."
     # shellcheck disable=SC2086
-    deck_exec env -i HOME="$dhome" PATH="$UNIT_PATH" NPM_CONFIG_PREFIX="$dhome/.deck-npm" DECK_RELAY_URL="$RELAY" DECK_AGENT_ROLE="$ROLE" DECK_AGENT_DIR="$AGENT_DIR" DECK_SUPERVISED=1 \
-      sh -c 'cd "$1" && shift && touch agent.log && chmod 600 agent.log && nohup sh -c "while :; do \"\$@\"; sleep 3; done" deck-agent-loop "$@" >>agent.log 2>&1 &' _ "$SRC_DIR" $EXEC_START
+    deck_exec env -i HOME="$dhome" PATH="$UNIT_PATH" NPM_CONFIG_PREFIX="$dhome/.deck-npm" DECK_RELAY_URL="$RELAY" DECK_AGENT_ROLE="$ROLE" DECK_AGENT_TERMINAL="$(deck_terminal)" DECK_AGENT_DIR="$AGENT_DIR" DECK_SUPERVISED=1 \
+      sh -c 'cd "$1" && shift && touch agent.log && chmod 600 agent.log && nohup sh -c "while [ ! -e \"\$DECK_AGENT_DIR/off\" ]; do \"\$@\"; sleep 3; done" deck-agent-loop "$@" >>agent.log 2>&1 &' _ "$SRC_DIR" $EXEC_START
     echo "[deck] agente rodando em segundo plano (log: $SRC_DIR/agent.log; parar: pkill -u $DECK_USER -f deck-agent-loop)."
   fi
   setup_wsl_keepalive || true
@@ -829,6 +849,7 @@ fi
 
 # Persistência: serviço systemd (auto-restart, sobrevive a reboot); sem systemd, nohup.
 build_exec_start
+clear_off_marker "$AGENT_DIR"
 if can_systemd; then
   echo "[deck] instalando serviço systemd ($SERVICE) — auto-restart e sobrevive a reboot…"
   render_unit | write_unit "/etc/systemd/system/$SERVICE.service"
@@ -845,8 +866,8 @@ else
   touch "$SRC_DIR/agent.log" && chmod 600 "$SRC_DIR/agent.log"
   # shellcheck disable=SC2086
   # Loop de supervisão: o agente sai sozinho pra subir o código novo (self-update).
-  nohup env NPM_CONFIG_PREFIX="$DECK_NPM_DIR" DECK_RELAY_URL="$RELAY" DECK_AGENT_ROLE="$ROLE" DECK_AGENT_DIR="$AGENT_DIR" DECK_SUPERVISED=1 \
-    sh -c 'while :; do "$@"; sleep 3; done' deck-agent-loop $EXEC_START >>"$SRC_DIR/agent.log" 2>&1 &
+  nohup env NPM_CONFIG_PREFIX="$DECK_NPM_DIR" DECK_RELAY_URL="$RELAY" DECK_AGENT_ROLE="$ROLE" DECK_AGENT_TERMINAL="$(deck_terminal)" DECK_AGENT_DIR="$AGENT_DIR" DECK_SUPERVISED=1 \
+    sh -c 'while [ ! -e "$DECK_AGENT_DIR/off" ]; do "$@"; sleep 3; done' deck-agent-loop $EXEC_START >>"$SRC_DIR/agent.log" 2>&1 &
   echo "[deck] agente rodando (PID $!, usuário=$RUN_USER, role=$ROLE; parar: pkill -f deck-agent-loop)."
   echo "[deck] logs: tail -f $SRC_DIR/agent.log"
 fi

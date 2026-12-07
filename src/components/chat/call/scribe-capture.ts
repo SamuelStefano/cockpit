@@ -7,6 +7,11 @@ const SCRIBE_URL = 'wss://api.elevenlabs.io/v1/speech-to-text/realtime';
 const SAMPLE_RATE = 16000;
 const FRAME_SIZE = 4096;
 const MAX_RECONNECTS = 3;
+// A refused session still opens and says session_started, so only one that lasts counts as healthy.
+const HEALTHY_SESSION_MS = 10_000;
+const REFUSED_PAUSE_MS = 10 * 60_000;
+// Account-level refusals: reconnecting with a new token gets the same answer.
+const REFUSALS = new Set(['quota_exceeded', 'auth_error', 'unaccepted_terms', 'rate_limited', 'resource_exhausted']);
 
 export interface ScribeSession { stop(): void; reset(): void }
 
@@ -18,6 +23,12 @@ interface Handlers {
 
 type AudioCtor = typeof AudioContext;
 let sharedContext: AudioContext | null = null;
+let refusedUntil = 0;
+
+// While paused, callers go straight to the browser engine inside the user's tap (iOS needs the gesture).
+export function scribePaused(): boolean {
+  return Date.now() < refusedUntil;
+}
 
 function audioCtor(): AudioCtor | undefined {
   return window.AudioContext ?? (window as unknown as { webkitAudioContext?: AudioCtor }).webkitAudioContext;
@@ -58,33 +69,48 @@ export function startScribe({ onHeard, onFatal, onUnavailable }: Handlers): Scri
   let source: MediaStreamAudioSourceNode | null = null;
   let processor: ScriptProcessorNode | null = null;
   let reconnects = 0;
+  let heard = false;
 
   const report = (text: string, isFinal: boolean) => {
     const clean = normalizeDictation(text);
-    if (clean) onHeard({ text: clean, isFinal, confidence: 0 });
+    if (!clean) return;
+    heard = true;
+    onHeard({ text: clean, isFinal, confidence: 0 });
   };
 
   const connect = async () => {
     const token = await requestSttToken();
     if (!alive) return;
-    if (!token) { if (reconnects === 0) { release(); onUnavailable(); } else fail(); return; }
+    if (!token) { if (reconnects === 0) unavailable(); else fail(); return; }
     const sock = new WebSocket(scribeUrl(token));
     ws = sock;
+    let startedAt = 0;
     sock.onmessage = (e) => {
       const msg = JSON.parse(String(e.data)) as { message_type?: string; text?: string };
-      if (msg.message_type === 'session_started') reconnects = 0;
+      if (msg.message_type === 'session_started') startedAt = Date.now();
       else if (msg.message_type === 'partial_transcript') report(transcript.onPartial(msg.text ?? ''), false);
       else if (msg.message_type === 'committed_transcript') report(transcript.onCommit(msg.text ?? ''), true);
+      else if (msg.message_type && REFUSALS.has(msg.message_type)) {
+        refusedUntil = Date.now() + REFUSED_PAUSE_MS;
+        unavailable();
+      }
     };
     sock.onclose = () => {
       if (!alive || ws !== sock) return;
       ws = null;
+      if (startedAt && Date.now() - startedAt >= HEALTHY_SESSION_MS) reconnects = 0;
       if (++reconnects > MAX_RECONNECTS) { fail(); return; }
       void connect();
     };
   };
 
+  const unavailable = () => {
+    release();
+    onUnavailable();
+  };
+
   const fail = () => {
+    if (!heard) { unavailable(); return; }
     release();
     onFatal('A conexão de voz caiu. Ligue de novo.');
   };

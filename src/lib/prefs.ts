@@ -62,3 +62,7 @@ export const BIT_PLAYFUL_DEFAULT = true;
 // Recording mode: the team home hides task text and previews so the screen can be filmed.
 export const RECORDING_MODE_KEY = 'team.recordingMode';
 export const RECORDING_MODE_DEFAULT = false;
+
+// Kanban shortcut in the chat top bar (desktop bar and phone "…" menu), per user.
+export const KANBAN_BUTTON_KEY = 'ui.kanbanButton';
+export const KANBAN_BUTTON_DEFAULT = true;

@@ -11,6 +11,8 @@ interface NpcDialogProps {
   side: 'top' | 'bottom';
   onSend: (text: string) => void;
   onOpenPc: () => void;
+  onUseComputer?: () => void;
+  onWatch?: () => void;
   onFollow: () => void;
   onClose: () => void;
 }
@@ -55,7 +57,7 @@ const btn = 'border-2 px-3 py-1 text-[11px] uppercase tracking-wide pointer-coar
 const btnOff = 'border-[#e8e2d6]/60 bg-[#14110f] text-[#e8e2d6] hover:bg-[#2a2420]';
 const btnOn = 'border-[#3fd17f] bg-[#16301f] text-[#a8f0b8] hover:bg-[#1d3d28]';
 
-export function NpcDialog({ bot, talk, recording, following, side, onSend, onOpenPc, onFollow, onClose }: NpcDialogProps) {
+export function NpcDialog({ bot, talk, recording, following, side, onSend, onOpenPc, onUseComputer, onWatch, onFollow, onClose }: NpcDialogProps) {
   const [chatting, setChatting] = useState(false);
   const [text, setText] = useState('');
   const input = useRef<HTMLTextAreaElement>(null);
@@ -123,7 +125,9 @@ export function NpcDialog({ bot, talk, recording, following, side, onSend, onOpe
       )}
       <div data-npc-actions className="flex shrink-0 flex-wrap gap-2">
         <button type="button" className={`${btn} ${chatting ? btnOn : btnOff}`} aria-pressed={chatting} disabled={!canChat} title={recording ? 'Indisponível na gravação' : undefined} onClick={() => setChatting((v) => !v)}>Conversar</button>
+        {onWatch && !recording && <button type="button" className={`${btn} ${btnOff}`} onClick={onWatch}>Ao vivo</button>}
         <button type="button" className={`${btn} ${btnOff}`} onClick={onOpenPc}>Ver o PC</button>
+        {onUseComputer && !recording && <button type="button" className={`${btn} ${btnOff}`} title="Abre uma conversa nova no Deck" onClick={onUseComputer}>Usar o computador</button>}
         <button type="button" className={`${btn} ${following ? btnOn : btnOff}`} aria-pressed={following} onClick={onFollow}>{following ? 'Seguindo' : 'Seguir'}</button>
       </div>
     </div>

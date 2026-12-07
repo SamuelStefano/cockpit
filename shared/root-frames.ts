@@ -13,18 +13,17 @@ export const ROOT_ONLY: ReadonlySet<ClientMsg['t']> = new Set<ClientMsg['t']>([
   'points-dfl-get', 'points-dfl-sync', 'points-dfl-change', 'points-dfl-invoice',
   'pontos-agent-tasks', 'drafts-get', 'drafts-op',
   'admin-env-set', 'admin-env-unset', 'admin-mcp-add', 'admin-mcp-remove',
-  'admin-cli-install', 'admin-cli-update', 'admin-deck-restart',
+  'admin-cli-install', 'admin-cli-update', 'admin-deck-restart', 'admin-deck-off', 'heavy-switch', 'box-power-set',
   'agent-add-custom', 'agent-probe-draft', 'provider-probe',
   'claude-import-scan', 'claude-import-apply', 'claude-account-get', 'claude-logout',
   'versions-restore',
   'team-ws-repos-get', 'team-ws-connect',
   'vault-put', 'vault-list', 'vault-rm',
-  'prs-get', 'prs-detail-get', 'prs-merge', 'prs-diff-get', 'prs-session-get',
 ]);
 
 // A frame whose own prefix says it belongs to the owner, even if a future one is
 // added to the protocol without being listed above.
-const ROOT_PREFIXES = ['points-', 'pontos-', 'drafts-', 'admin-env-', 'admin-mcp-', 'admin-cli-', 'admin-deck-', 'vault-', 'byo-', 'prs-'];
+const ROOT_PREFIXES = ['points-', 'pontos-', 'drafts-', 'admin-env-', 'admin-mcp-', 'admin-cli-', 'admin-deck-', 'vault-', 'byo-'];
 
 export function isRootOnly(t: string): boolean {
   return ROOT_ONLY.has(t as ClientMsg['t']) || ROOT_PREFIXES.some((p) => t.startsWith(p));

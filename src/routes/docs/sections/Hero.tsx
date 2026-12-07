@@ -9,14 +9,14 @@ export function Hero() {
       <h1 className="text-[30px] font-bold leading-tight tracking-tight text-neutral-50 sm:text-[36px]">
         Seu posto de comando<br className="hidden sm:block" /> pra trabalhar com o Claude.
       </h1>
-      <p className="mt-4 max-w-2xl text-[14.5px] leading-relaxed text-neutral-400">
+      <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-neutral-400">
         O Deck é uma interface pessoal que roda na sua VPS pra conversar com o agente,
         acompanhar a máquina em tempo real, gerenciar contextos e abrir terminais — tudo num lugar só.
         Esta página explica cada peça, do botão de busca ao que acontece nos bastidores.
       </p>
       <div className="mt-6 flex flex-wrap gap-2">
         {['Tempo real', 'Roda local (127.0.0.1)', 'Memória persistente', 'Terminais reais'].map((t) => (
-          <span key={t} className="rounded-lg border border-neutral-800 bg-neutral-900/60 px-2.5 py-1 text-[12px] text-neutral-400">{t}</span>
+          <span key={t} className="rounded-lg border border-neutral-800 bg-neutral-900/60 px-2.5 py-1 text-[13px] text-neutral-400">{t}</span>
         ))}
       </div>
     </div>

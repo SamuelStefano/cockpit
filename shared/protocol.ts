@@ -2,6 +2,8 @@
 // REGRA (squad L3): types-only — zero import de node:*/fs. O bundle do browser
 // importa este arquivo.
 
+import type { Blocker } from './blockers';
+import type { BoxPowerAction, BoxPowerResult } from './box-power';
 import type { AreaBudget, AreaId, CanvasBoard, CanvasCard, CanvasFlow, CanvasFlowRun, CanvasGraph, CanvasPos, CardPlain, CardStatus, OrchestratorActivity, OrchestratorInfo, SessionPeek, TermStats } from './canvas';
 import type { DepartmentId } from './departments';
 import type { AreaUsage } from './canvas-budget';
@@ -17,7 +19,10 @@ import type { TeamMessage } from './team-messages';
 import type { TeamMeeting } from './team-meeting';
 import type { ExecutorState, HeavyJob } from './heavy-job';
 import type { TeamState } from './team-state';
+import type { TeamWall } from './team-wall';
+import type { PanelAlert, VillagePanel } from './village-panel';
 import type { TalkChunkPayload, TalkPayload } from './team-talk';
+import type { WatchChunk, WatchItem, WatchState } from './team-watch';
 import type { PrDetail, PrDiff, PrsSnapshot, SessionPrs } from './prs';
 import type { BoxHealth, SmokeResult } from './box-health';
 import type { VersionKind, VersionMeta } from './versions';
@@ -482,6 +487,8 @@ export interface TeamBot {
   sessionId?: string;
   // Sessions this bot left behind on `team rotate` (newest last); a turn aimed at one still speaks as the bot.
   previousSessionIds?: string[];
+  // Parallel conversations opened beside the main one (`sessionId`): they speak as the bot but team_send and the Kanban never aim at them.
+  extraSessionIds?: string[];
   // Set by `team rotate`: the next turn starts a fresh session carrying the bot's handoff file. Cleared once it binds.
   rotatedAt?: number;
   profile: TeamProfile;
@@ -578,7 +585,9 @@ export interface PluginInfo { name: string; marketplace: string; version: string
 export interface ClaudeCliInfo { version: string; path: string }
 // bootCommit = código em execução; headCommit = código no disco. Diferentes = o
 // processo está atrás da main e só um restart traz o fix pro ar.
-export interface DeckInfo { bootCommit: string; headCommit: string; inFlight: number; restartArmed: boolean }
+export interface DeckPowerInfo { platform: 'windows' | 'wsl'; onCommand: string }
+// power is set only on boxes that can be switched off from the app (Windows and WSL).
+export interface DeckInfo { bootCommit: string; headCommit: string; inFlight: number; restartArmed: boolean; power?: DeckPowerInfo }
 
 export interface AdminHealth {
   claudeAuth: boolean;         // ~/.claude/.credentials.json existe?
@@ -879,6 +888,10 @@ export type ClientMsg =
   | { t: 'cron-save'; cron: Cron }
   | { t: 'cron-delete'; id: string }
   | { t: 'cron-run'; id: string }
+  | { t: 'blocker-get' }
+  | { t: 'blocker-add'; reqId: string; owner: string; text: string }
+  | { t: 'blocker-done'; reqId: string; id: string }
+  | { t: 'blocker-push-subscribe'; endpoint: string }
   | { t: 'team-get' }
   | { t: 'team-save'; bot: TeamBotInput }
   | { t: 'team-delete'; id: string }
@@ -898,8 +911,11 @@ export type ClientMsg =
   | { t: 'heavy-run'; repo: string; branch: string; dir?: string; command: string; requestedBy?: string }
   | { t: 'heavy-cancel'; id: string }
   | { t: 'heavy-get' }
+  | { t: 'heavy-switch'; paused: boolean }
   | { t: 'team-state-get'; followUpHours?: number }
   | { t: 'team-talk-get'; botId: string; recording?: boolean }
+  | { t: 'team-watch-get'; botId: string }
+  | { t: 'team-watch-stop' }
   | { t: 'team-talk-send'; botId: string; text: string; msgId: string; recording?: boolean }
   | { t: 'team-files-get'; botId: string }
   | { t: 'team-file-get'; botId: string; path: string }
@@ -911,7 +927,11 @@ export type ClientMsg =
   | { t: 'team-ws-repos-get' }
   | { t: 'team-ws-connect'; repo: string }
   | { t: 'session-file-get'; sessionId: string; path: string }
+  | { t: 'deliverables-get' }
+  | { t: 'deliverable-get'; path: string }
   | { t: 'team-computer-get'; botId: string }
+  | { t: 'team-wall-get' }
+  | { t: 'village-panel-get' }
   | { t: 'skill-list' }
   | { t: 'versions-list'; kind: VersionKind; id: string }
   | { t: 'versions-diff'; kind: VersionKind; id: string; from: string; to: string }
@@ -948,6 +968,9 @@ export type ClientMsg =
   // deploy do repo. Só loopback: fora dele o admin não reinicia a box de um fellow.
   | { t: 'admin-cli-update' }
   | { t: 'admin-deck-restart'; mode: 'idle' | 'now' }
+  | { t: 'admin-deck-off'; force?: boolean }
+  // Owner-only, sent over a connection that targets the box itself (shared/box-power.ts).
+  | { t: 'box-power-set'; action: BoxPowerAction; confirm?: true; force?: true }
   // External ACP agents (shared/agents.ts). Admin-only by authorize's default-deny;
   // a custom command is a subprocess the box will spawn: root-only (relay) on the
   // owner's own box (engine), validated in server/agents/custom-agent.ts.
@@ -1076,7 +1099,8 @@ export type ClientMsg =
 // ('root'|'admin'|'fellow'). Privilegiado = 'admin'|'root'.
 // clientVisibility: this agent understands client-visibility. An older student agent answers
 // any unknown frame with "sem permissão", so the client only sends it when this is true.
-export type Caps = { role: 'root' | 'admin' | 'fellow' | 'student'; canBypass: boolean; clientVisibility?: boolean };
+// canTerminal: this box serves the raw terminal to this account; absent = an older box or relay.
+export type Caps = { role: 'root' | 'admin' | 'fellow' | 'student'; canBypass: boolean; canTerminal?: boolean; clientVisibility?: boolean };
 
 export type ServerMsg =
   | { t: 'caps'; caps: Caps }
@@ -1130,13 +1154,22 @@ export type ServerMsg =
   | { t: 'team-rotate-result'; botId: string; ok: boolean; error?: string; words?: number }
   | { t: 'team-meetings'; items: TeamMeeting[] }
   | { t: 'team-state'; state: TeamState }
+  | { t: 'team-wall'; wall: TeamWall }
+  | { t: 'village-panel'; panel: VillagePanel }
+  | { t: 'village-alert'; alert: PanelAlert }
   | { t: 'team-talk'; talk: TalkPayload }
   | { t: 'team-talk-chunk'; botId: string; msgId?: string; chunk: TalkChunkPayload }
+  | { t: 'team-watch'; botId: string; state: WatchState; items: WatchItem[]; message?: string }
+  | { t: 'team-watch-chunk'; botId: string; chunk: WatchChunk }
   | { t: 'team-meeting'; item: TeamMeeting }
   | { t: 'heavy'; executor: ExecutorState; jobs: HeavyJob[] }
   | { t: 'team-pending'; items: TeamPendingQuestion[] }
+  | { t: 'blockers'; items: Blocker[]; failed?: boolean; pushKey?: string }
+  | { t: 'blocker-result'; reqId: string; ok: boolean; id?: string; created?: boolean; recovered?: string; error?: string }
   | { t: 'team-files'; botId: string; items: BotFile[]; error?: string }
   | { t: 'team-file'; botId: string; path: string; mime?: string; size?: number; mtime?: number; dataB64?: string; error?: string }
+  | { t: 'deliverables'; items: BotFile[]; error?: string }
+  | { t: 'deliverable'; path: string; mime?: string; size?: number; mtime?: number; dataB64?: string; error?: string }
   | { t: 'team-file-saved'; botId: string; path: string; ok: boolean; mtime?: number; error?: string }
   | { t: 'team-ws-log'; botId: string; items: WsCommit[]; status: WsRepoStatus; error?: string }
   | { t: 'team-ws-diff'; botId: string; hash: string; files: WsDiffFile[]; patch: string; error?: string }
@@ -1233,6 +1266,7 @@ export type ServerMsg =
   | { t: 'usage-stats'; stats: UsageStats }
   | { t: 'health'; health: AdminHealth }
   | { t: 'admin-op'; ok: boolean; message: string }
+  | BoxPowerResult
   | { t: 'mcps'; state: McpsState }
   | { t: 'connections'; items: Connection[] }
   | { t: 'provider-probe'; result: ProbeResult }
@@ -1366,4 +1400,5 @@ export type ServerMsg =
   // sumia em silêncio (ou virava só mais uma bolha de erro sem saída): a UI mostra
   // o motivo e um botão que manda `resume-run`.
   | { t: 'resume-offer'; sessionKey: string; sessionId: string; reason: ResumeOfferReason; message: string }
-  | { t: 'error'; sessionKey?: string; message: string };
+  // denied: the frame type a permission check refused (absent on older boxes and relays).
+  | { t: 'error'; sessionKey?: string; message: string; denied?: string };

@@ -60,7 +60,7 @@ function bitSvg(fill, { detail = true } = {}) {
 </svg>`;
 }
 
-// Old terminal mark, kept only for the iOS App Store icon (already approved).
+// Old terminal mark, no longer used by any target (kept for reference).
 // `ratio` = lado do quadrado laranja sobre o lado do canvas. O ícone maskable usa
 // um valor menor porque o SO recorta um círculo de 80%: a 0.62 os cantos do
 // quadrado caem fora da zona segura e o Android come a quina.
@@ -93,7 +93,7 @@ const TARGETS = [
   { file: 'icon-512-maskable.png', size: 512, svg: () => bitSvg(0.56) },
   { file: 'apple-touch-icon.png', size: 180, svg: () => bitSvg(0.8) },
   { file: 'favicon-32.png', size: 32, svg: () => bitSvg(0.94, { detail: false }) },
-  { file: 'icon.png', dir: IOS_ASSETS, size: 1024, svg: () => markSvg(0.62), skip: !process.env.GEN_IOS },
+  { file: 'icon.png', dir: IOS_ASSETS, size: 1024, svg: () => bitSvg(0.8), skip: !process.env.GEN_IOS },
 ];
 
 mkdirSync(PUBLIC, { recursive: true });

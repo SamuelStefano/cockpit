@@ -14,6 +14,8 @@ export const SLASH_HINTS: Record<string, string> = {
   execute: 'modo executar — edita e roda comandos',
   attcontext: 'salva o contexto desta sessão na memória',
   importgpt: 'importa contextos do export do ChatGPT (anexe conversations.json)',
+  usage: 'abre o uso do plano (cota, janela de 5h, semana)',
+  cost: 'abre o uso do plano (cota, janela de 5h, semana)',
 };
 export const isLocalSlash = (c: string) => c in SLASH_HINTS;
 export const slashHint = (c: string) => SLASH_HINTS[c] ?? 'enviado ao Claude como texto';
@@ -51,6 +53,7 @@ export type SlashAction =
   | { kind: 'model'; model: 'opus' | 'sonnet' | 'haiku' }
   | { kind: 'mode'; mode: 'plan' | 'auto' | 'acceptEdits'; rest?: string }
   | { kind: 'prompt'; text: string; mode?: PermMode }
+  | { kind: 'open'; path: '/configuracoes/uso' }
   | null;
 
 // Decisão PURA de qual ação app-side um slash dispara (ou null = passa pro
@@ -70,6 +73,8 @@ export function classifySlash(raw: string): SlashAction {
   if (cmd === 'execute') return { kind: 'mode', mode: 'acceptEdits', ...rest };
   // Comandos que expandem num prompt elaborado e rodam em modo 'auto' (lê/grava
   // arquivos de memória sozinho). O onSend recebe modeOverride='auto'.
+  // Interactive-only CLI commands: headless `claude -p` cannot run them, so open the Deck's own view.
+  if (cmd === 'usage' || cmd === 'cost') return { kind: 'open', path: '/configuracoes/uso' };
   if (cmd === 'attcontext') return { kind: 'prompt', text: ATTCONTEXT_PROMPT, mode: 'auto' };
   if (cmd === 'importgpt') return { kind: 'prompt', text: IMPORTGPT_PROMPT, mode: 'auto' };
   return null;

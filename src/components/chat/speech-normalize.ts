@@ -59,3 +59,30 @@ export function normalizeDictation(text: string): string {
   if (!text) return text;
   return applyVocab(collapseElongation(dropFillers(text)));
 }
+
+// Spoken marks, longest first so "ponto e vírgula" never loses to "vírgula".
+const SPOKEN_MARKS: [string, string][] = [
+  ['ponto e vírgula', ';'], ['ponto de interrogação', '?'], ['ponto de exclamação', '!'],
+  ['dois pontos', ':'], ['ponto final', '.'], ['reticências', '…'], ['vírgula', ','],
+];
+const SPOKEN_RE = new RegExp(
+  `\\s*(?<!${LETTER})(${SPOKEN_MARKS.map(([w]) => w.replace(/ /g, '\\s+')).join('|')})(?!${LETTER})[,.]?(\\s+|$)`,
+  'giu',
+);
+const markOf = (spoken: string) => SPOKEN_MARKS.find(([w]) => w === spoken.toLowerCase().replace(/\s+/g, ' '))?.[1] ?? '';
+const SENTENCE_START_RE = /(^|[.!?…]\s+)(\p{Ll}[\p{Ll}\p{N}]*)(?![\p{L}\p{N}])/gu;
+const AFTER_MARK_RE = /([.!?…]\s+)(\p{Ll}[\p{Ll}\p{N}]*)(?![\p{L}\p{N}])/gu;
+const MIN_WORDS_FOR_PERIOD = 3;
+
+// The browser engine returns pt-BR with no punctuation at all, and Scribe's realtime
+// endpoint documents no punctuation option. Idempotent: text that already has
+// marks and capitals passes through unchanged.
+export function punctuateDictation(text: string, final = false, startsSentence = true): string {
+  if (!text) return text;
+  let out = text.replace(SPOKEN_RE, (_m, spoken: string, tail: string) => markOf(spoken) + (tail ? ' ' : ''));
+  out = out.replace(startsSentence ? SENTENCE_START_RE : AFTER_MARK_RE, (_m, lead: string, word: string) => lead + word[0].toUpperCase() + word.slice(1));
+  const body = out.trim();
+  const words = body.split(/\s+/).length;
+  if (final && words >= MIN_WORDS_FOR_PERIOD && /[\p{L}\p{N}]$/u.test(body) && !/^[/@!]/.test(body)) out = `${body}.`;
+  return out;
+}

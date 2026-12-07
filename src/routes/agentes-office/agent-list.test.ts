@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BotView } from '../equipe/team-view';
-import { agentMeta, agentRowsOf, copyInput, copyName, filterBySearch, filterBySector, filterByStatus, sectorChips, statusChips } from './agent-list';
+import { agentMeta, agentRowsOf, copyInput, copyName, filterBySearch, filterBySector, filterByStatus, sectorChips, sortByAttention, statusChips } from './agent-list';
 
 const view = (id: string, over: Partial<BotView['bot']> = {}, state: BotView['state'] = 'idle') => ({
   bot: { id, name: id, label: '', instructions: '', mascot: { shape: 'blob', color: '#3b82f6' }, profile: 'full', createdAt: 0, updatedAt: 0, ...over },
@@ -65,5 +65,11 @@ describe('agent-list', () => {
     expect(c).not.toHaveProperty('sessionId');
     expect(c).not.toHaveProperty('previousSessionIds');
     expect(c).not.toHaveProperty('source');
+  });
+
+  it('puts agents waiting on the person first, then working, then the rest, keeping order inside each group', () => {
+    const all = [view('idle1'), view('work1', {}, 'working'), view('wait1', {}, 'waiting'), view('think1', {}, 'thinking'), view('err1', {}, 'error'), view('wait2', {}, 'waiting')];
+    const ids = sortByAttention(agentRowsOf(all, all)).map((r) => r.view.bot.id);
+    expect(ids).toEqual(['wait1', 'wait2', 'work1', 'think1', 'idle1', 'err1']);
   });
 });

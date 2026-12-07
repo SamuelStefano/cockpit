@@ -12,6 +12,10 @@ import { triggerEgg, type EggTrigger } from '../game/egg-bus';
 import { appOrigin } from '../lib/origin';
 import { SECTION_ROUTE, settingsSections } from '../routes/configuracoes/sections';
 
+const LIBRARY_ROUTE: Route = '/biblioteca';
+// Reachable by URL and kept out of the plain route list of ⌘K: Base by the lean menu, the Biblioteca through its own tab commands.
+const PALETTE_HIDDEN: readonly Route[] = ['/base', LIBRARY_ROUTE];
+
 const SUDO_QUERY = 'sudo make me a sandwich';
 const HIDDEN_EGGS: EggTrigger[] = ['iddqd', 'matrix', 'konami'];
 
@@ -45,28 +49,30 @@ export function usePaletteCommands(args: PaletteCommandsArgs): Cmd[] {
     const setM = (m: PermMode) => () => { setMode(m); onClose(); };
     // Every route the header offers, from the same list (navFor): the palette used
     // to reach only 5 of them, so ⌘K could not open pontos, crons, canvas…
-    const nav_: Cmd[] = navFor(role).map((n) => ({
+    const nav_: Cmd[] = navFor(role).filter((n) => !PALETTE_HIDDEN.includes(n.to)).map((n) => ({
       id: `go-${n.to === '/' ? 'chat' : n.to.slice(1)}`,
       label: `Ir para ${n.label}`,
       icon: n.icon,
       group: 'Navegar',
       run: go(n.to),
     }));
-    // Skills, Conexões and Docs live inside Configurações now; ⌘K still jumps straight to them.
-    const inSettings = settingsSections(role, false).filter((s) => s.id === 'skills' || s.id === 'conexoes' || s.id === 'docs').map<Cmd>((s) => ({
+    // Conexões lives inside Configurações; Skills, Docs and Mais are the tabs of the Biblioteca. ⌘K jumps straight to each.
+    const inSettings = settingsSections(role, false).filter((s) => s.id === 'conexoes').map<Cmd>((s) => ({
       id: `go-${s.id}`, label: `Ir para ${s.label}`, icon: s.icon, group: 'Navegar', run: go(SECTION_ROUTE[s.id]),
     }));
     nav_.push(...inSettings);
+    if (navFor(role).some((n) => n.to === LIBRARY_ROUTE)) {
+      nav_.push(
+        { id: 'go-skills', label: 'Ir para Skills', hint: 'Biblioteca', icon: 'sparkles', group: 'Navegar', run: go(LIBRARY_ROUTE) },
+        { id: 'go-docs', label: 'Ir para Docs', hint: 'Biblioteca', icon: 'book', group: 'Navegar', run: go('/biblioteca/docs') },
+        { id: 'go-biblioteca-mais', label: 'Ir para Biblioteca · Mais', icon: 'book', group: 'Navegar', run: go('/biblioteca/mais') },
+      );
+    }
     const actions: Cmd[] = [
       { id: 'new', label: 'Nova conversa', icon: 'plus', group: 'Ações', run: () => { onNew(); onClose(); } },
       { id: 'focus', label: 'Focar campo de mensagem', hint: '↵', icon: 'pencil', group: 'Ações', run: () => { nav('/'); onFocusComposer(); onClose(); } },
       { id: 'help', label: 'Mostrar atalhos de teclado', hint: '?', icon: 'command', group: 'Ações', run: () => { onClose(); onShowHelp(); } },
     ];
-    if (arcade) {
-      actions.push(
-        { id: 'arcade', label: 'Abrir Arcade', icon: 'zap', group: 'Ações', run: go('/arcade') },
-      );
-    }
     // Shown only on the exact phrase (the filter would otherwise list it for "sudo").
     if (sudo) {
       actions.push({ id: 'sudo-sandwich', label: SUDO_QUERY, icon: 'terminal', group: 'Ações', run: () => { foundEgg('sudo'); toast('Feito. 🥪 Você não é root, mas o Bit abriu uma exceção.'); onClose(); } });

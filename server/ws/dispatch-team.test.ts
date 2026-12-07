@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { WebSocket } from 'ws';
 import type { ClientMsg, TeamBot } from '../../shared/protocol';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readPendingQuestions, setPendingQuestion } from '../team-pending';
@@ -14,6 +14,8 @@ const runs = vi.hoisted(() => ({
   orchestratorPaneTarget: vi.fn(() => undefined),
   fireCron: vi.fn(),
   drainParked: vi.fn(),
+  botLiveKey: vi.fn(() => undefined),
+  botLiveCount: vi.fn((_id: string) => 0),
 }));
 vi.mock('./runs', () => runs);
 const bc = vi.hoisted(() => ({ send: vi.fn(), broadcast: vi.fn() }));
@@ -23,6 +25,10 @@ const team = vi.hoisted(() => ({
   saveBot: vi.fn(async (): Promise<{ ok: true; bots: TeamBot[] } | { ok: false; error: string }> => ({ ok: true, bots: [] })),
   deleteBot: vi.fn(async (): Promise<TeamBot[]> => []),
   bindBotSession: vi.fn(),
+  rotateBotSession: vi.fn(async (_id: string, isBusy: (b: TeamBot) => boolean) => {
+    const bots = await team.getTeam();
+    return isBusy(bots[0]) ? { ok: false, error: 'bot ocupado' } : { ok: true, bots };
+  }),
 }));
 vi.mock('../team', () => team);
 vi.mock('../skills', () => ({ listSkills: vi.fn(async () => []), readSkill: vi.fn(), resolveSkillDeny: vi.fn(async () => []) }));
@@ -33,6 +39,7 @@ vi.mock('../canvas/cv-liveness', () => ({
   readBusyElsewhereSessionIds: vi.fn(async () => []), readBusyHeadlessElsewhereSessionIds: vi.fn(async () => []), readTmuxPaneSessionIds: vi.fn(async () => []), refreshLivenessSnapshot: vi.fn(),
 }));
 
+import { readBusyElsewhereSessionIds } from '../canvas/cv-liveness';
 import { handle } from './dispatch';
 
 const ws = {} as WebSocket;
@@ -98,16 +105,41 @@ describe('send into a bot thread', () => {
     expect(o.appendSystemPrompt).toContain('coordene');
   });
 
-  it('a draft key resumes the bound session, and the bot pins its model', async () => {
+  it('a draft key while the bot has a main session opens a parallel one: no resume, side, pinned model', async () => {
     team.getTeam.mockResolvedValueOnce([{ ...capo, sessionId: SID, model: 'sonnet' }]);
     await handle(ws, send({}), 'admin');
-    expect(runs.startRun.mock.calls[0][0]).toMatchObject({ resumeId: SID, model: 'sonnet', botId: 'capo1' });
+    const o = runs.startRun.mock.calls[0][0];
+    expect(o).toMatchObject({ resumeId: undefined, model: 'sonnet', botId: 'capo1', botSide: true });
+    expect(o.appendSystemPrompt).toContain('Você é capo');
+  });
+
+  it('the cap refuses a third conversation of the same bot', async () => {
+    runs.botLiveCount.mockReturnValueOnce(2);
+    team.getTeam.mockResolvedValueOnce([{ ...capo, sessionId: SID }]);
+    await handle(ws, send({}), 'admin');
+    expect(runs.startRun).not.toHaveBeenCalled();
+    expect(bc.send).toHaveBeenCalledWith(ws, expect.objectContaining({ t: 'error', message: expect.stringContaining('limite de 2') }));
   });
 
   it('a plain send into the bound session still speaks as the bot', async () => {
     team.getTeam.mockResolvedValueOnce([{ ...capo, sessionId: SID }]);
     await handle(ws, send({ sessionKey: SID, sessionId: SID }), 'admin');
     expect(runs.startRun.mock.calls[0][0]).toMatchObject({ sessionKey: SID, resumeId: SID, botId: 'capo1' });
+  });
+
+  it('after a rotation, the retired id a tab still holds is not resumed', async () => {
+    team.getTeam.mockResolvedValueOnce([{ ...capo, rotatedAt: 5, previousSessionIds: [SID] }]);
+    await handle(ws, send({ sessionKey: SID, sessionId: SID }), 'admin');
+    expect(runs.startRun.mock.calls[0][0]).toMatchObject({ botId: 'capo1', resumeId: undefined });
+  });
+
+  it('after a rotation, a parked message does not keep the retired id either', async () => {
+    team.getTeam.mockResolvedValueOnce([{ ...capo, rotatedAt: 5, previousSessionIds: [SID] }]);
+    await handle(ws, { t: 'queue-add', sessionKey: SID, sessionId: SID, text: 'depois' } as ClientMsg, 'admin');
+    const { loadParked } = await import('./parked');
+    const item = (loadParked()[SID] ?? []).at(-1);
+    expect(item).toMatchObject({ botId: 'capo1' });
+    expect(item?.resumeId).toBeUndefined();
   });
 
   it('a normal session gets no identity', async () => {
@@ -159,6 +191,29 @@ describe('student on the Equipe (fatia E)', () => {
     const { loadParked } = await import('./parked');
     const items = loadParked()['new-bot-capo1'] ?? [];
     expect(items.at(-1)).toMatchObject({ botId: 'capo1', profile: 'restricted' });
+  });
+});
+
+describe('team-rotate', () => {
+  const rotate = async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ho-'));
+    writeFileSync(join(dir, 'capo1.md'), 'state: x');
+    vi.stubEnv('COCKPIT_HANDOFFS', dir);
+    vi.stubEnv('COCKPIT_TEAM_LOG', join(dir, 'log.jsonl'));
+    team.getTeam.mockResolvedValue([{ ...capo, sessionId: SID }]);
+    try { await handle(ws, { t: 'team-rotate', botId: 'capo1' } as ClientMsg, 'admin'); }
+    finally { vi.unstubAllEnvs(); team.getTeam.mockResolvedValue([]); }
+  };
+
+  it('rotates an idle bot', async () => {
+    await rotate();
+    expect(bc.send).toHaveBeenCalledWith(ws, expect.objectContaining({ t: 'team-rotate-result', ok: true }));
+  });
+
+  it('refuses when the other Deck process is running the bot session', async () => {
+    vi.mocked(readBusyElsewhereSessionIds).mockResolvedValueOnce([SID]);
+    await rotate();
+    expect(bc.send).toHaveBeenCalledWith(ws, expect.objectContaining({ t: 'team-rotate-result', ok: false, error: 'bot ocupado' }));
   });
 });
 
