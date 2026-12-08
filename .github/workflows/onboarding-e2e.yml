@@ -28,6 +28,8 @@ jobs:
       - name: Run onboarding E2E (docker target)
         env:
           DECK_URL: ${{ inputs.deck_url || vars.DECK_URL }}
+          VITE_SUPABASE_URL: https://ikxtdssxmcgipyfpwmar.supabase.co
+          VITE_SUPABASE_ANON_KEY: sb_publishable_adszvBmAzerotXCIbzJolQ_4HUPgA3l
           DECK_E2E_EMAIL: ${{ secrets.DECK_E2E_EMAIL }}
           DECK_E2E_PASSWORD: ${{ secrets.DECK_E2E_PASSWORD }}
         run: node scripts/e2e-onboarding/run.mjs --target docker --out e2e-onboarding-runs
@@ -65,6 +67,8 @@ jobs:
         if: steps.gate.outputs.enabled == 'true'
         env:
           DECK_URL: ${{ inputs.deck_url || vars.DECK_URL }}
+          VITE_SUPABASE_URL: https://ikxtdssxmcgipyfpwmar.supabase.co
+          VITE_SUPABASE_ANON_KEY: sb_publishable_adszvBmAzerotXCIbzJolQ_4HUPgA3l
           DECK_E2E_EMAIL: ${{ secrets.DECK_E2E_EMAIL }}
           DECK_E2E_PASSWORD: ${{ secrets.DECK_E2E_PASSWORD }}
           E2E_MAX_LIFETIME_MIN: '45'
