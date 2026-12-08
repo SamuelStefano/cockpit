@@ -826,10 +826,12 @@ export function createRelay(cfg: RelayConfig) {
           return;
         }
       }
-      if (s.length <= AGENT_POWER_FRAME_MAX && maybeControlFrame(s, 'agent-power')) {
+      if (isAgentPowerFrame(s)) {
         let m: unknown = null;
-        try { m = JSON.parse(s); } catch { /* not ours */ }
-        if ((m as { t?: unknown } | null)?.t === 'agent-power') {
+        if (s.length <= CONTROL_FRAME_MAX) { try { m = JSON.parse(s); } catch { /* not ours */ } }
+        const t = s.length > CONTROL_FRAME_MAX ? 'agent-power' : (m as { t?: unknown } | null)?.t;
+        if (t === 'agent-power') {
+          if (s.length > AGENT_POWER_FRAME_MAX) { obs.event('agent_power', { box: obs.hid(st.agentId), ok: false, code: 'oversize', len: s.length }); return; }
           const report = parseAgentPowerReport(m);
           if (!report || !powerThrottle(st.agentId)) { obs.event('agent_power', { box: obs.hid(st.agentId), ok: false }); return; }
           agentPower.set(st.agentId, { report, at: nowMs() });
@@ -977,6 +979,13 @@ const DIAG_FRAME_MAX = 72 * 1024;
 export function maybeControlFrame(s: string, ...types: string[]): boolean {
   if (s.length > CONTROL_FRAME_MAX) return false;
   return types.some((t) => s.includes(`"${t}"`));
+}
+
+// Any size: an oversize report must be dropped here, never fall through to the tabs.
+// Past the control-frame size only the agent's own prefix is trusted, so a big
+// forwarded frame that merely mentions the type is never parsed.
+export function isAgentPowerFrame(s: string): boolean {
+  return maybeControlFrame(s, 'agent-power') || /^\{\s*"t"\s*:\s*"agent-power"/.test(s.slice(0, 40));
 }
 
 // new Date()/Date.now() ficam num único ponto pra não espalhar dependência de tempo.
