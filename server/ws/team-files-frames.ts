@@ -5,6 +5,7 @@ import { getTeam } from '../team';
 import { listBotFiles, readBotFile, writeBotFile } from '../team-files';
 import { botComputer } from '../team-computer';
 import { recordSave } from '../agents-repo/history';
+import { redactSecrets } from '../redact-secrets';
 import { send } from './broadcast';
 
 // Only a bot of this account's team: a leftover workspace of a deleted bot, or
@@ -57,6 +58,16 @@ export const STUDENT_BOT_CWD = 'workspace';
 // Student sees what the bot is doing (step, tool), never its pane, diff, command text
 // or where the workspace lives on the box (COCKPIT_BOTS_DIR can sit outside HOME).
 function studentView(c: BotComputer): BotComputer {
-  const live = c.live ? { at: c.live.at, status: c.live.status, step: c.live.step, stepIndex: c.live.stepIndex, stepTotal: c.live.stepTotal, tool: c.live.tool } : undefined;
+  const live = c.live ? { at: c.live.at, status: c.live.status, step: studentStep(c.live.step, c.cwd), stepIndex: c.live.stepIndex, stepTotal: c.live.stepTotal, tool: c.live.tool } : undefined;
   return { ...c, cwd: STUDENT_BOT_CWD, preview: [], ...(live ? { live } : {}) };
+}
+
+// The step is the bot's own free text: scrub it again here instead of trusting every
+// writer of the live record, and hide the workspace and home paths like `cwd`.
+export function studentStep(step: string | undefined, cwd: string, home = process.env.HOME ?? ''): string | undefined {
+  if (!step) return step;
+  const abs = home && cwd.startsWith('~/') ? `${home}${cwd.slice(1)}` : cwd;
+  let out = redactSecrets(step);
+  for (const p of [abs, cwd]) if (p) out = out.split(p).join(STUDENT_BOT_CWD);
+  return home ? out.split(home).join('~') : out;
 }

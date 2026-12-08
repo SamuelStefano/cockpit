@@ -13,7 +13,7 @@ vi.mock('../team', () => ({ getTeam: async () => [{ id: 'capo1' }] }));
 vi.mock('../team-computer', () => ({ botComputer: computer.fn }));
 vi.mock('../agents-repo/history', () => history);
 
-import { ownBotId, saveBotFile, sendBotComputer } from './team-files-frames';
+import { ownBotId, saveBotFile, sendBotComputer, studentStep } from './team-files-frames';
 
 const pane = {
   cwd: '~/bots/capo1/workspace',
@@ -31,6 +31,27 @@ describe('ownBotId', () => {
     expect(ownBotId(team, 'capo1')).toBe('capo1');
     expect(ownBotId(team, 'gone11')).toBeUndefined();
     expect(ownBotId(team, 42)).toBeUndefined();
+  });
+});
+
+describe('studentStep', () => {
+  it('masks a token-looking step', () => {
+    const out = studentStep('Pushing with ghp_abcdefghijklmnopqrstuvwxyz0123456789 now', '~/bots/capo1/workspace', '/home/u');
+    expect(out).not.toContain('ghp_');
+    expect(out).toContain('••••');
+  });
+
+  it('hides the workspace and home paths in a path-looking step', () => {
+    const cwd = '~/bots/capo1/workspace';
+    expect(studentStep('Editing /home/u/bots/capo1/workspace/src/a.ts', cwd, '/home/u')).toBe('Editing workspace/src/a.ts');
+    expect(studentStep('Editing ~/bots/capo1/workspace/src/a.ts', cwd, '/home/u')).toBe('Editing workspace/src/a.ts');
+    expect(studentStep('Reading /home/u/.config/x.json', cwd, '/home/u')).toBe('Reading ~/.config/x.json');
+    expect(studentStep('Editing /srv/deck-bots/capo1/workspace/b.ts', '/srv/deck-bots/capo1/workspace', '/home/u')).toBe('Editing workspace/b.ts');
+  });
+
+  it('keeps ordinary text and an empty step', () => {
+    expect(studentStep('Running the tests', '~/w', '/home/u')).toBe('Running the tests');
+    expect(studentStep(undefined, '~/w', '/home/u')).toBeUndefined();
   });
 });
 
@@ -75,6 +96,16 @@ describe('sendBotComputer preview policy', () => {
     await sendBotComputer(ws, 'capo1', 'student');
     const live = (sent.fn.mock.calls[0][1] as any).computer.live;
     expect(live).toEqual({ at: 1, status: 'running', step: 'Testing', stepIndex: 1, stepTotal: 2, tool: 'Edit' });
+  });
+
+  it('student step is scrubbed in the frame; admin keeps the raw live record', async () => {
+    const step = 'export TOKEN=abc123def456 && edit /srv/deck-bots/capo1/workspace/a.ts';
+    computer.fn.mockResolvedValue({ ...pane, cwd: '/srv/deck-bots/capo1/workspace', live: { at: 1, status: 'running', step, tool: 'Bash' } });
+    await sendBotComputer(ws, 'capo1', 'student');
+    await sendBotComputer(ws, 'capo1', 'admin');
+    const [student, admin] = sent.fn.mock.calls.map((c) => (c[1] as any).computer.live.step);
+    expect(student).toBe('export TOKEN=•••• && edit workspace/a.ts');
+    expect(admin).toBe(step);
   });
 
   it('unknown bot gets nothing', async () => {
