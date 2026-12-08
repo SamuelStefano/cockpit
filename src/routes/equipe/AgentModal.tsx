@@ -4,12 +4,14 @@ import type { WatchItem } from '../../../shared/team-watch';
 import { Modal } from '../../components/primitives/Modal';
 import { EmptyState } from '../../components/primitives/EmptyState';
 import { Badge } from '../../components/primitives/Badge';
+import { Button } from '../../components/primitives/Button';
 import type { WatchView } from './world/watch-state';
 
 interface AgentModalProps {
   bot: TeamBot;
   watch: WatchView;
   onClose: () => void;
+  onOpenFiles?: () => void;
 }
 
 function Item({ item }: { item: WatchItem }) {
@@ -33,7 +35,7 @@ function Item({ item }: { item: WatchItem }) {
   );
 }
 
-export function AgentModal({ bot, watch, onClose }: AgentModalProps) {
+export function AgentModal({ bot, watch, onClose, onOpenFiles }: AgentModalProps) {
   const scroller = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = scroller.current;
@@ -47,7 +49,7 @@ export function AgentModal({ bot, watch, onClose }: AgentModalProps) {
     return <ul className="flex flex-col gap-2">{watch.items.map((it) => <Item key={it.id} item={it} />)}</ul>;
   })();
   return (
-    <Modal open onClose={onClose} title={`${bot.name} ao vivo`} label={`Sessão de ${bot.name}`} maxWidth="max-w-2xl" fill>
+    <Modal open onClose={onClose} title={`${bot.name} ao vivo`} label={`Sessão de ${bot.name}`} maxWidth="max-w-2xl" fill footer={onOpenFiles && <Button variant="secondary" size="sm" icon="file" onClick={onOpenFiles}>Arquivos do agente</Button>}>
       <div ref={scroller} className="scroll-thin min-h-0 flex-1 overflow-y-auto px-4 py-3" aria-live="polite">{body}</div>
       {watch.message && watch.status === 'ready' && <p role="alert" className="border-t border-neutral-800 px-4 py-2 text-[12px] text-red-300">{watch.message}</p>}
     </Modal>

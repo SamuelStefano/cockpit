@@ -57,4 +57,13 @@ describe('NpcDialog', () => {
     rerender(<NpcDialog {...props} recording />);
     expect(screen.queryByText('Usar o computador')).toBeNull();
   });
+  it('offers the agent files shortcut only when the host provides it', () => {
+    const onOpenFiles = vi.fn();
+    const props = { bot, talk: { ...initialTalk, botId: 'a', snapshot: snap }, recording: false, following: false, side: 'bottom' as const, onSend: noop, onOpenPc: noop, onFollow: noop, onClose: noop };
+    const { rerender } = render(<NpcDialog {...props} />);
+    expect(screen.queryByText('Arquivos')).toBeNull();
+    rerender(<NpcDialog {...props} onOpenFiles={onOpenFiles} />);
+    fireEvent.click(screen.getByText('Arquivos'));
+    expect(onOpenFiles).toHaveBeenCalledOnce();
+  });
 });

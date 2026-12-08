@@ -326,6 +326,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
           bot={talkBot} talk={activeTalk} side={side} recording={ui.recording} following={followId === talkBot.id}
           onSend={(t) => (demo ? demoSend(talkBot.id, t) : onTalkSend?.(talkBot.id, t, ui.recording))}
           onOpenPc={() => { if (!demo) navigateTo(agentPath(talkBot.id, 'computador')); }}
+          onOpenFiles={demo ? undefined : () => navigateTo(agentPath(talkBot.id, 'arquivos'))}
           onWatch={onWatchOpen && !demo ? () => { setWatchId(talkBot.id); onWatchOpen(talkBot.id); } : undefined}
           onUseComputer={onNewChat && !demo ? () => { closeTalk(); onNewChat(); } : undefined}
           onFollow={() => setFollowId((f) => (f === talkBot.id ? null : talkBot.id))}
@@ -334,7 +335,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
       )}
       {round.open && !ui.recording && <RondaPanel view={round.view} count={round.count} actions={rondaActions} onDone={round.markDone} onClose={() => round.setOpen(false)} />}
       {carrierOpen && village.carrier && !ui.recording && <BlockedHopsCard carrier={village.carrier} onClose={() => setCarrierOpen(false)} />}
-      {watchId && watch && watchBot && !ui.recording && <AgentModal bot={watchBot} watch={watch} onClose={closeWatch} />}
+      {watchId && watch && watchBot && !ui.recording && <AgentModal bot={watchBot} watch={watch} onClose={closeWatch} onOpenFiles={demo ? undefined : () => navigateTo(agentPath(watchBot.id, 'arquivos'))} />}
       {ui.recording && (
         <button type="button" aria-label="Sair da gravação" className="absolute right-2 top-2 h-7 w-7 rounded-full border border-white/10 bg-white/5 text-[11px] text-white/40 opacity-30 hover:opacity-100" onClick={() => dispatch({ t: 'exit-recording' })}>×</button>
       )}
