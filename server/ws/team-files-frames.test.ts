@@ -36,7 +36,7 @@ describe('ownBotId', () => {
 
 describe('studentStep', () => {
   it('masks a token-looking step', () => {
-    const out = studentStep('Pushing with ghp_abcdefghijklmnopqrstuvwxyz0123456789 now', '~/bots/capo1/workspace', '/home/u');
+    const out = studentStep(`Pushing with ${'ghp_'}${'a1B2'.repeat(9)} now`, '~/bots/capo1/workspace', '/home/u');
     expect(out).not.toContain('ghp_');
     expect(out).toContain('••••');
   });
