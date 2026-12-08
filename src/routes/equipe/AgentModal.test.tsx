@@ -40,4 +40,12 @@ describe('AgentModal', () => {
     fireEvent.click(screen.getByRole('dialog').parentElement!);
     expect(onClose).toHaveBeenCalledTimes(2);
   });
+  it('shows the files shortcut only when the host provides it', () => {
+    const onOpenFiles = vi.fn();
+    const { rerender } = render(<AgentModal bot={bot} watch={view({})} onClose={() => {}} />);
+    expect(screen.queryByText('Arquivos do agente')).toBeNull();
+    rerender(<AgentModal bot={bot} watch={view({})} onClose={() => {}} onOpenFiles={onOpenFiles} />);
+    fireEvent.click(screen.getByText('Arquivos do agente'));
+    expect(onOpenFiles).toHaveBeenCalledOnce();
+  });
 });
