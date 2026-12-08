@@ -10,7 +10,15 @@ import { readTeamLogSince, teamLogFile } from './team-log';
 // file changed.
 let logCache: { file: string; offset: number; items: TeamMessage[] } | null = null;
 
-export async function readTeamLogCached(): Promise<TeamMessage[]> {
+let logRead: Promise<TeamMessage[]> | null = null;
+
+// Two overlapping reads would both start at the same offset and append the tail twice.
+export function readTeamLogCached(): Promise<TeamMessage[]> {
+  logRead ??= readTeamLogTail().finally(() => { logRead = null; });
+  return logRead;
+}
+
+async function readTeamLogTail(): Promise<TeamMessage[]> {
   const file = teamLogFile();
   if (!logCache || logCache.file !== file) logCache = { file, offset: 0, items: [] };
   const size = await stat(file).then((s) => s.size, () => 0);
@@ -36,5 +44,6 @@ export async function readTasksCached(): Promise<PlannerTask[]> {
 
 export function _resetTeamStateCache(): void {
   logCache = null;
+  logRead = null;
   tasksCache = null;
 }

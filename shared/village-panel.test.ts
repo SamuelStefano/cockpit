@@ -37,6 +37,12 @@ describe('village panel', () => {
     expect(build({ log: [msg(), msg({ ts: 150, status: 'delivered' })] }).houses[0].balloon).toBeNull();
   });
 
+  it('takes the newest send by time per agent, the later line on a tie', () => {
+    expect(build({ log: [msg({ ts: 150, status: 'delivered' }), msg({ ts: 120 })] }).houses[0].balloon).toBeNull();
+    expect(build({ log: [msg({ ts: 150, status: 'delivered' }), msg({ ts: 150 })] }).houses[0]).toMatchObject({ balloon: 'blocked', since: 150 });
+    expect(build({ log: [msg({ from: 'b', ts: 150 }), msg({ from: 'a', ts: 160, status: 'delivered' })] }).houses.map((h) => h.balloon)).toEqual([null, 'blocked']);
+  });
+
   it('exposes the held id and hides one already resent', () => {
     const p = build({ log: [msg({ id: 'mheld0001' }), msg({ id: 'mdone00001', text: 'team_task_done t1' })] });
     expect(p.blocked.items.map((h) => [h.id, h.resendable])).toEqual([['mheld0001', true], ['mdone00001', false]]);

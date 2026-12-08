@@ -1108,7 +1108,7 @@ export async function handle(ws: WebSocket, msg: ClientMsg, role?: Role, ctx: Ha
       if (role !== 'admin') return;
       const r = await resendHeldMessage(msg.id);
       if (!r.ok) { send(ws, { t: 'error', message: r.reason }); return; }
-      await sendVillagePanel(ws);
+      await sendVillagePanel(ws, true);
       return;
     }
     case 'planner-task-assign': {
@@ -1123,7 +1123,7 @@ export async function handle(ws: WebSocket, msg: ClientMsg, role?: Role, ctx: Ha
       });
       if (error) { send(ws, { t: 'error', message: error }); return; }
       emitPlannerMsg({ t: 'planner-board', tasks });
-      await sendVillagePanel(ws);
+      await sendVillagePanel(ws, true);
       return;
     }
     case 'team-state-get': {

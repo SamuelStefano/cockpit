@@ -1,15 +1,18 @@
 import type { WebSocket } from 'ws';
 import { buildVillagePanel, type VillagePanel } from '../../shared/village-panel';
 import { getTeam } from '../team';
-import { readTeamLog, readTeamPause } from '../team-log';
+import { readTeamPause } from '../team-log';
 import { readPendingQuestions } from '../team-pending';
-import { readTasksCached } from '../team-state-cache';
+import { readTasksCached, readTeamLogCached } from '../team-state-cache';
 import { readAlertMemory } from '../village/alert-store';
 import { send } from './broadcast';
 import { botLiveCount, botLiveKey } from './runs';
+import { sharedSnapshot } from './shared-snapshot';
+
+export const VILLAGE_PANEL_CACHE_MS = 1500;
 
 export async function villagePanelSnapshot(now = Date.now()): Promise<VillagePanel> {
-  const [team, log, tasks, memory] = await Promise.all([getTeam(), readTeamLog(), readTasksCached(), readAlertMemory()]);
+  const [team, log, tasks, memory] = await Promise.all([getTeam(), readTeamLogCached(), readTasksCached(), readAlertMemory()]);
   const sessions = new Map(team.map((b) => [b.id, b.sessionId]));
   return buildVillagePanel({
     agentIds: team.map((b) => b.id),
@@ -23,6 +26,14 @@ export async function villagePanelSnapshot(now = Date.now()): Promise<VillagePan
   });
 }
 
-export async function sendVillagePanel(ws: WebSocket): Promise<void> {
-  send(ws, { t: 'village-panel', panel: await villagePanelSnapshot() });
+const cachedPanel = sharedSnapshot(() => villagePanelSnapshot(), VILLAGE_PANEL_CACHE_MS);
+
+// `fresh` after an admin action: the answer must already show what it changed.
+export async function sendVillagePanel(ws: WebSocket, fresh = false): Promise<void> {
+  if (fresh) cachedPanel.invalidate();
+  send(ws, { t: 'village-panel', panel: await cachedPanel.get() });
+}
+
+export function _resetVillagePanelCache(): void {
+  cachedPanel.invalidate();
 }

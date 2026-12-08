@@ -63,13 +63,18 @@ export function buildVillagePanel(i: VillagePanelInput): VillagePanel {
   const blocked = i.log
     .filter((m) => m.status === 'blocked' && i.now - m.ts <= PANEL_BLOCKED_WINDOW_MS && known(m.from) && known(m.to) && !logged.has(resendIdOf(m.id)))
     .sort((a, b) => a.ts - b.ts);
+  // Only the latest send counts: one that went out afterwards clears the balloon.
+  const lastSent = new Map<string, TeamMessage>();
+  for (const m of i.log) {
+    const prev = lastSent.get(m.from);
+    if (!prev || m.ts >= prev.ts) lastSent.set(m.from, m);
+  }
   const houses = i.agentIds.map((agentId): PanelHouse => {
     const running = i.working(agentId);
     const house = (balloon: PanelBalloon | null, since: number | null): PanelHouse => ({ agentId, running, balloon, since });
     const askedAt = i.asking.get(agentId);
     if (askedAt !== undefined) return house('asking', askedAt);
-    // Only the latest send counts: one that went out afterwards clears the balloon.
-    const last = i.log.reduce<TeamMessage | undefined>((acc, m) => (m.from === agentId && (!acc || m.ts >= acc.ts) ? m : acc), undefined);
+    const last = lastSent.get(agentId);
     if (last?.status === 'blocked' && i.now - last.ts <= PANEL_BALLOON_WINDOW_MS) return house('blocked', last.ts);
     return house(running ? 'working' : null, null);
   });
