@@ -112,19 +112,26 @@ describe('GET /ops/stats', () => {
         ws.on('unexpected-response', (_q, r) => res(r.statusCode ?? 0));
         ws.on('error', () => res(0));
       });
-      const evs = relay.obs.recent().map((e) => e.ev);
+      const recent = relay.obs.recent();
+      const evs = recent.map((e) => e.ev);
       server?.close(); server = null;
-      return { status, evs };
+      return { status, evs, recent };
     };
     const warn = await open(false, 'https://unknown.example');
     expect(warn.status).toBe(101);
     expect(warn.evs).toContain('origin_unknown');
+    expect(warn.recent.find((e) => e.ev === 'origin_unknown')).toMatchObject({ host: 'unknown.example', scheme: 'https', path: '/ws' });
+    const otherScheme = await open(false, 'http://deck.devfellowship.com');
+    expect(otherScheme.recent.find((e) => e.ev === 'origin_unknown')).toMatchObject({ host: 'deck.devfellowship.com', scheme: 'http' });
+    const appScheme = await open(false, 'capacitor://localhost');
+    expect(appScheme.recent.find((e) => e.ev === 'origin_unknown')).toMatchObject({ host: 'localhost', scheme: 'capacitor' });
     const known = await open(true, 'deck://localhost');
     expect(known.status).toBe(101);
     expect(known.evs).not.toContain('origin_unknown');
     const rejected = await open(true, 'https://unknown.example');
     expect(rejected.status).toBe(403);
     expect(rejected.evs).toContain('origin_reject');
+    expect(rejected.recent.find((e) => e.ev === 'origin_reject')).toMatchObject({ host: 'unknown.example', scheme: 'https' });
   });
   it('records connection events without PII', async () => {
     const { base, relay } = await start();

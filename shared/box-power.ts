@@ -35,7 +35,9 @@ const CODES: readonly BoxPowerCode[] = ['ok', 'needs-confirm', 'in-flight', 'uns
 const REPORT_STATES = ['on', 'heavy-paused', 'off'] as const;
 const VIEW_STATES: readonly BoxPowerState[] = ['on', 'heavy-paused', 'off', 'unknown'];
 export const ON_COMMAND_MAX = 512;
-export const AGENT_POWER_FRAME_MAX = 1024;
+// A valid report always fits: JSON escaping at most doubles an onCommand (control
+// characters, the only longer escapes, are refused), plus ~110 bytes of fixed fields.
+export const AGENT_POWER_FRAME_MAX = 2048;
 // Control characters reach a terminal when the owner pastes the command; bidi
 // overrides make it read as something else.
 const UNSAFE = /[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩﻿]/;
