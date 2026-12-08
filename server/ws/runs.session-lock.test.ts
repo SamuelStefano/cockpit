@@ -32,7 +32,13 @@ vi.mock('./incidents', () => ({ recordIncident: vi.fn() }));
 vi.mock('./recover', () => ({ markRunLive: vi.fn(), clearRunLive: vi.fn(), takeOrphanRuns: vi.fn(() => []) }));
 vi.mock('../agents/acp-run', () => ({ runAgent: vi.fn(() => ({ kill: vi.fn(), send: vi.fn(() => false) })) }));
 
-import { writeFileSync, mkdirSync } from 'node:fs';
+import { writeFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { send } from './broadcast';
+
+const startOf = (pid: number): string => { const st = readFileSync(`/proc/${pid}/stat`, 'utf8'); return st.slice(st.lastIndexOf(')') + 2).split(' ')[19]; };
+const SID2 = '11111111-2222-4333-8444-555555555555';
+const SID3 = '22222222-2222-4333-8444-555555555555';
+const SID4 = '33333333-2222-4333-8444-555555555555';
 import { startRun } from './runs';
 import { threads } from './threads';
 import { run } from '../engine/claude';
@@ -46,8 +52,8 @@ describe('one --resume per session across Deck processes', () => {
 
   it('refuses a resume while another live process holds the session', () => {
     mkdirSync(join(dir, 'locks'), { recursive: true });
-    writeFileSync(join(dir, 'locks', `${SID}.lock`), JSON.stringify({ owner: process.ppid, token: 'other', since: 1 }));
-    expect(startRun({ ws: null, sessionKey: 'bot-dev', prompt: 'hi', resumeId: SID, botId: 'capo1' })).toBe('rejected');
+    writeFileSync(join(dir, 'locks', `${SID}.lock`), JSON.stringify({ owner: process.ppid, ownerStart: startOf(process.ppid), token: 'other', since: 1 }));
+    expect(startRun({ ws: null, sessionKey: 'bot-dev', prompt: 'hi', resumeId: SID, botId: 'capo1' })).toBe('locked');
     expect(run).not.toHaveBeenCalled();
     expect(threads.has('bot-dev')).toBe(false);
   });
@@ -64,5 +70,26 @@ describe('one --resume per session across Deck processes', () => {
     expect(after?.token).not.toBe(first);
     lastOnClose()();
     expect(readSessionLock(SID)).toBeUndefined();
+  });
+
+  it('refuses a second session key resuming the same session in this process', () => {
+    expect(startRun({ ws: null, sessionKey: 'k1', prompt: 'a', resumeId: SID2 })).not.toBe('locked');
+    expect(startRun({ ws: null, sessionKey: 'k2', prompt: 'b', resumeId: SID2 })).toBe('locked');
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it('replacing the same key hands the lock to the new run', () => {
+    startRun({ ws: null, sessionKey: 'k3', prompt: 'a', resumeId: SID3 });
+    expect(startRun({ ws: null, sessionKey: 'k3', prompt: 'b', resumeId: SID3 })).not.toBe('locked');
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+
+  it('a direct send into a locked session is parked and told so, not dropped', () => {
+    mkdirSync(join(dir, 'locks'), { recursive: true });
+    writeFileSync(join(dir, 'locks', `${SID4}.lock`), JSON.stringify({ owner: process.ppid, ownerStart: startOf(process.ppid), token: 'other', since: Date.now() }));
+    const ws = { send: vi.fn(), readyState: 1 } as never;
+    expect(startRun({ ws, sessionKey: SID4, prompt: 'hello', resumeId: SID4, msgId: 'm1' })).toBe('locked');
+    expect(run).not.toHaveBeenCalled();
+    expect(send).toHaveBeenCalledWith(ws, expect.objectContaining({ t: 'send-parked', msgId: 'm1', message: expect.stringContaining('fila') }));
   });
 });
