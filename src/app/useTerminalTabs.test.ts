@@ -30,6 +30,11 @@ describe('useTerminalTabs', () => {
     expect(result.current.attachable).toEqual(['term-200']);
   });
 
+  it('attachable não oferece o shell de um bot, que só abre por Assumir', () => {
+    const { result } = renderHook(() => useTerminalTabs(fakeTerm(), ['main', 'bot-iris1234', 'term-200']));
+    expect(result.current.attachable).toEqual(['term-200']);
+  });
+
   it('handleAddTerm acrescenta uma aba nova e a torna ativa', () => {
     const { result } = renderHook(() => useTerminalTabs(fakeTerm()));
     act(() => result.current.handleAddTerm());
