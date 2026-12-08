@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { acquireSessionLock, releaseSessionLock, setSessionLockChild, type AcquireResult } from './session-run-lock';
 import { endLive } from '../agent-live';
 import { recordWallEvent } from '../wall-events';
 import { emitTurnClosed } from '../canvas/turn-hooks';
@@ -868,6 +869,18 @@ export function startRun(o: StartRunOptions): 'pane' | 'rejected' | 'parked' | u
     }
     return 'rejected';
   }
+  const lockId = resumeId && !forkId ? resumeId : undefined;
+  let lockToken: string | undefined;
+  if (lockId) {
+    const lock = tryLockSession(lockId);
+    if ('heldBy' in lock) {
+      if (ws) send(ws, { t: 'error', sessionKey, message: SESSION_LOCKED });
+      console.error(`[runs] refused a second --resume of ${lockId}: held by pid ${lock.heldBy.owner}${lock.heldBy.child ? `/${lock.heldBy.child}` : ''}`);
+      return 'rejected';
+    }
+    lockToken = lock.token;
+  }
+  const unlock = () => { if (lockId && lockToken) releaseSessionLock(lockId, lockToken); };
   if (replacing) {
     const old = threads.get(sessionKey)!;
     // The replaced thread's onClose exits early (the map already holds the new
@@ -972,6 +985,7 @@ export function startRun(o: StartRunOptions): 'pane' | 'rejected' | 'parked' | u
       else recordIncident({ kind: 'run-error', sessionKey, sessionId: thread.sessionId, detail: message.slice(0, 400) });
     },
     onClose: () => {
+      unlock();
       // Se este thread já foi substituído por um run mais novo na mesma key
       // (re-send que matou o anterior), o onClose do antigo NÃO deve mandar um
       // 'done' prematuro nem apagar a entrada do novo run.
@@ -1124,6 +1138,7 @@ export function startRun(o: StartRunOptions): 'pane' | 'rejected' | 'parked' | u
     },
   }));
   if ('error' in started) {
+    unlock();
     if (threads.get(sessionKey) === thread) { threads.delete(sessionKey); scheduleTeamStatePush(); }
     endLive(thread.params.botId);
     if (holdsCold) releaseCold(sessionKey);
@@ -1136,6 +1151,17 @@ export function startRun(o: StartRunOptions): 'pane' | 'rejected' | 'parked' | u
     return;
   }
   thread.handle = started.handle;
+  if (lockId && lockToken) setSessionLockChild(lockId, lockToken, started.handle.pid);
+}
+
+export const SESSION_LOCKED = 'Esta sessão já tem um turno rodando em outro processo do Deck; o pedido espera ele terminar.';
+
+function tryLockSession(sessionId: string): AcquireResult {
+  try { return acquireSessionLock(sessionId); }
+  catch (e) {
+    console.error('[runs] session lock unavailable:', (e as Error).message);
+    return { token: '' };
+  }
 }
 
 export function cliHealable(t: Thread): boolean {
