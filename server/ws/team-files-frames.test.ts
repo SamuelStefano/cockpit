@@ -49,6 +49,12 @@ describe('studentStep', () => {
     expect(studentStep('Editing /srv/deck-bots/capo1/workspace/b.ts', '/srv/deck-bots/capo1/workspace', '/home/u')).toBe('Editing workspace/b.ts');
   });
 
+  it('hides any bots-root path, a trailing slash cwd and a home of one character', () => {
+    expect(studentStep('Reading /srv/deck-bots/other9/workspace/x.ts and /opt/b/y', '/srv/deck-bots/capo1/workspace/', '/home/u', '/srv/deck-bots')).toBe('Reading workspace and /opt/b/y');
+    expect(studentStep('Editing /srv/deck-bots/capo1/workspace/src/a.ts', '/srv/deck-bots/capo1/workspace/', '/home/u', '/srv/deck-bots')).toBe('Editing workspace/src/a.ts');
+    expect(studentStep('Running ls /tmp/x', '~/w', '/', '/srv/deck-bots')).toBe('Running ls /tmp/x');
+  });
+
   it('keeps ordinary text and an empty step', () => {
     expect(studentStep('Running the tests', '~/w', '/home/u')).toBe('Running the tests');
     expect(studentStep(undefined, '~/w', '/home/u')).toBeUndefined();

@@ -5,6 +5,9 @@ import { getTeam } from '../team';
 import { listBotFiles, readBotFile, writeBotFile } from '../team-files';
 import { botComputer } from '../team-computer';
 import { recordSave } from '../agents-repo/history';
+import { realpathSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { botsRoot } from '../engine/restricted-profile';
 import { redactSecrets } from '../redact-secrets';
 import { send } from './broadcast';
 
@@ -62,12 +65,25 @@ function studentView(c: BotComputer): BotComputer {
   return { ...c, cwd: STUDENT_BOT_CWD, preview: [], ...(live ? { live } : {}) };
 }
 
+const WORKSPACE_PATH_END = String.raw`(?:/[^\s'"\`)\]]*)?`;
+const escapeRe = (v: string) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+function pathForms(p: string): string[] {
+  if (!p) return [];
+  const resolved = resolve(p);
+  let real = resolved;
+  try { real = realpathSync(resolved); } catch { /* a path that does not exist has no symlink to follow */ }
+  return [...new Set([p.replace(/\/+$/, ''), resolved, real])].filter((x) => x.length > 1);
+}
+
 // The step is the bot's own free text: scrub it again here instead of trusting every
-// writer of the live record, and hide the workspace and home paths like `cwd`.
-export function studentStep(step: string | undefined, cwd: string, home = process.env.HOME ?? ''): string | undefined {
+// writer of the live record, and hide the workspace, the bots root and home paths like `cwd`.
+export function studentStep(step: string | undefined, cwd: string, home = process.env.HOME ?? '', botsDir = botsRoot()): string | undefined {
   if (!step) return step;
-  const abs = home && cwd.startsWith('~/') ? `${home}${cwd.slice(1)}` : cwd;
+  const homeDir = home.length > 1 ? home.replace(/\/+$/, '') : '';
+  const abs = homeDir && cwd.startsWith('~/') ? `${homeDir}${cwd.slice(1)}` : cwd;
   let out = redactSecrets(step);
-  for (const p of [abs, cwd]) if (p) out = out.split(p).join(STUDENT_BOT_CWD);
-  return home ? out.split(home).join('~') : out;
+  for (const p of [...pathForms(abs), cwd.replace(/\/+$/, '')].filter((x) => x.length > 1).sort((a, b) => b.length - a.length)) out = out.split(p).join(STUDENT_BOT_CWD);
+  for (const root of pathForms(botsDir)) out = out.replace(new RegExp(`${escapeRe(root)}${WORKSPACE_PATH_END}`, 'g'), STUDENT_BOT_CWD);
+  return homeDir ? out.split(homeDir).join('~') : out;
 }

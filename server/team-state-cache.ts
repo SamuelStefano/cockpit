@@ -25,7 +25,7 @@ async function readTeamLogTail(): Promise<TeamMessage[]> {
   // A file shorter than the offset rolled over to `.1`: the current file starts anew.
   if (size < logCache.offset) logCache = { file, offset: 0, items: [] };
   const { items, offset } = await readTeamLogSince(logCache.offset);
-  if (items.length) logCache.items = [...logCache.items, ...items];
+  if (items.length) logCache.items = Object.freeze([...logCache.items, ...items]) as TeamMessage[];
   logCache.offset = offset;
   return logCache.items;
 }
@@ -37,7 +37,7 @@ export async function readTasksCached(): Promise<PlannerTask[]> {
   const st = await stat(file).catch(() => null);
   const stamp = st ? `${st.mtimeMs}:${st.size}` : 'none';
   if (tasksCache && tasksCache.file === file && tasksCache.stamp === stamp) return tasksCache.tasks;
-  const tasks = await readTasks();
+  const tasks = Object.freeze(await readTasks()) as PlannerTask[];
   tasksCache = { file, stamp, tasks };
   return tasks;
 }
