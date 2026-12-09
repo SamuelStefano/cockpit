@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { accessSync, constants, existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { isBoxPowerAction, type AgentPowerReport, type BoxPowerAction, type BoxPowerResult } from '../shared/box-power';
+import { cleanOnCommand, isBoxPowerAction, type AgentPowerReport, type BoxPowerAction, type BoxPowerResult } from '../shared/box-power';
 import type { DeckPowerInfo } from '../shared/protocol';
 import { checkDeckOff } from './deck-power';
 
@@ -48,7 +48,8 @@ export function powerReport(d: BoxPowerDeps): AgentPowerReport {
     state: paused ? 'heavy-paused' : 'on',
     canPowerOff: !!info,
     canPauseHeavy: pc || d.heavyConfigured(),
-    onCommand: info?.onCommand ?? null,
+    // The relay refuses the whole report over a bad command: drop just the command.
+    onCommand: cleanOnCommand(info?.onCommand),
   };
 }
 
@@ -86,20 +87,28 @@ export async function setBoxPower(msg: Msg, d: BoxPowerDeps): Promise<BoxPowerRe
   }
 }
 
+// The relay keeps at most 20 reports a minute per box and sends no ack, so a sent
+// report is not a delivered one: the periodic check repeats an unchanged report at
+// this interval and a dropped one lands then.
+export const POWER_RESEND_MS = 5 * 60_000;
+
 let reporter: ((r: AgentPowerReport) => void) | null = null;
 let lastSent = '';
+let lastSentAt = 0;
 
 // Set by the relay agent (agent-main.ts) to its live relay socket; listen mode has none.
 export function setPowerReporter(fn: ((r: AgentPowerReport) => void) | null): void {
   reporter = fn;
   lastSent = '';
+  lastSentAt = 0;
 }
 
-export function reportPower(r: AgentPowerReport, onlyIfChanged = false): void {
+export function reportPower(r: AgentPowerReport, onlyIfChanged = false, now = Date.now()): void {
   const s = JSON.stringify(r);
-  if (onlyIfChanged && s === lastSent) return;
+  if (onlyIfChanged && s === lastSent && now - lastSentAt < POWER_RESEND_MS) return;
   if (!reporter) return;
   lastSent = s;
+  lastSentAt = now;
   reporter(r);
 }
 

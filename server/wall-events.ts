@@ -16,6 +16,11 @@ export function wallEvents(now = Date.now()): TeamWallEvent[] {
   return ring.filter((e) => now - e.at <= WALL_EVENT_TTL_MS);
 }
 
+// Changes with every recorded event: a cached wall keyed by it never hides a fresh one.
+export function wallEventSeq(): number {
+  return lastSeq;
+}
+
 export function _resetWallEvents(): void {
   ring = [];
   lastSeq = 0;

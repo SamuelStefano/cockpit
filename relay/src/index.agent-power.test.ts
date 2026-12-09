@@ -3,7 +3,8 @@ import { WebSocket } from 'ws';
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import { generateKeyPairSync, sign as edSign } from 'node:crypto';
-import { createRelay, type RelayStore } from './index';
+import { AGENT_POWER_FRAME_MAX, ON_COMMAND_MAX } from '../../shared/box-power';
+import { createRelay, isAgentPowerFrame, type RelayStore } from './index';
 
 let server: Server | null = null;
 const open: WebSocket[] = [];
@@ -50,7 +51,7 @@ async function relayFor(role: 'root' | 'fellow') {
     await new Promise<void>((r) => ws.on('open', () => r()));
     return { ws, frames };
   };
-  return { agent, browser };
+  return { agent, browser, obs: relay.obs };
 }
 
 const settle = () => new Promise((r) => setTimeout(r, 80));
@@ -96,6 +97,32 @@ describe('agent-power report', () => {
     expect(lastPower(b.frames)).toMatchObject({ state: 'on', canPowerOff: true, onCommand: ON });
   });
 
+  it('drops an oversize report, never forwards it, and counts it', async () => {
+    const r = await relayFor('root');
+    const b = await r.browser();
+    const a = await r.agent();
+    a.send(report({ pad: 'p'.repeat(AGENT_POWER_FRAME_MAX) }));
+    a.send(report({ pad: 'p'.repeat(10_000) }));
+    a.send(JSON.stringify({ state: 'on', pad: 'p'.repeat(AGENT_POWER_FRAME_MAX), t: 'agent-power' }));
+    await settle();
+    expect(b.frames.some((m) => m.t === 'agent-power')).toBe(false);
+    expect(lastPower(b.frames)).toEqual({ state: 'on', canPowerOff: false, canPauseHeavy: false, onCommand: null, at: null });
+    expect(r.obs.counters()['agent_power:oversize']).toBe(3);
+    expect(r.obs.recent().filter((e) => e.code === 'oversize').every((e) => typeof e.len === 'number' && e.box !== BOX)).toBe(true);
+  });
+
+  it('accepts a report with the longest command, every character escaped', async () => {
+    const r = await relayFor('root');
+    const b = await r.browser();
+    const a = await r.agent();
+    const onCommand = '\\"'.repeat(ON_COMMAND_MAX).slice(0, ON_COMMAND_MAX);
+    const frame = report({ onCommand });
+    expect(frame.length).toBeLessThanOrEqual(AGENT_POWER_FRAME_MAX);
+    a.send(frame);
+    await settle();
+    expect(lastPower(b.frames)).toMatchObject({ state: 'heavy-paused', onCommand });
+  });
+
   it('keeps an announced off after the box goes, and forgets it when it comes back', async () => {
     const r = await relayFor('root');
     const b = await r.browser();
@@ -134,5 +161,14 @@ describe('agent-power report', () => {
     await settle();
     expect(b.frames.some((m) => m.t === 'error' && m.denied === 'box-power-set')).toBe(true);
     expect(toAgent.some((s) => s.includes('box-power-set'))).toBe(false);
+  });
+});
+
+describe('isAgentPowerFrame', () => {
+  it('spots the type in a control-size frame and only the prefix past it', () => {
+    expect(isAgentPowerFrame(report())).toBe(true);
+    expect(isAgentPowerFrame(`{"t":"agent-power","pad":"${'p'.repeat(50_000)}"}`)).toBe(true);
+    expect(isAgentPowerFrame(`{"t":"log","text":"agent-power ${'p'.repeat(50_000)}"}`)).toBe(false);
+    expect(isAgentPowerFrame('{"t":"agent-caps","canBypass":true}')).toBe(false);
   });
 });

@@ -6,6 +6,9 @@ import type { TeamWall } from '../../../shared/team-wall';
 import { isRunning, MEETING_LIMITS, type MeetingInput, type TeamMeeting } from '../../../shared/team-meeting';
 import type { VillagePanel } from '../../../shared/village-panel';
 import { BlockedHopsCard } from './BlockedHopsCard';
+import { RondaPanel } from './RondaPanel';
+import type { RondaActions } from './RondaRowCard';
+import { useRonda } from './world/useRonda';
 import { MeetingPanel } from './MeetingPanel';
 import { NpcDialog } from './NpcDialog';
 import { WorldMinimap } from './WorldMinimap';
@@ -18,11 +21,13 @@ import { initialTalk, talkReducer, type TalkState } from './world/talk-state';
 import { navigateTo } from '../../lib/route-nav';
 import { agentPath } from '../../useRoute';
 import { demoMeeting, initialWorldUi, isDemo, parseInitialMode, worldUiReducer, type CameraMode } from './world/camera-mode';
-import { DEMO_BOTS, DEMO_ROLES, DEMO_COUNTS, DEMO_MEETING, DEMO_PROJECTS, demoMergedCounts, demoPanel, demoPanelMode, demoTeamState, demoWall } from './world/demo-data';
+import { DEMO_BOTS, DEMO_ROLES, DEMO_TASK_TITLES, DEMO_COUNTS, DEMO_MEETING, DEMO_PROJECTS, demoMergedCounts, demoPanel, demoPanelMode, demoTeamState, demoWall } from './world/demo-data';
 import { deriveWorld } from './world/world-state';
 import { useCelebrate } from './world/useCelebrate';
 import { useWallFeed } from './world/useWallFeed';
 import { useVillagePanelFeed } from './world/useVillagePanelFeed';
+import { RoundButton } from './RoundPanel';
+import type { VillageRoundApi } from '../../cockpit/useVillageRound';
 import { botNamer, panelModel, type ClockHold, type PanelFeed } from './world/world-panel';
 import { useWallCues } from './world/useWallCues';
 import { useWorldMute } from './world/useWorldMute';
@@ -31,6 +36,8 @@ import { WORLD_ERROR } from './world/world-map';
 import type { WorldHandle } from './world/world-scene';
 import { WORLD_V2_STORAGE_KEY, isWorldV2 } from './world/world-v2-layout';
 import { WORLD_SPEEDS, WORLD_SPEED_STORAGE_KEY, parseStoredSpeed, speedLabel } from './world/world-speed';
+
+export type TeamWorldRonda = Omit<RondaActions, 'bots'> & { taskTitles?: ReadonlyMap<string, string> };
 
 interface TeamWorldProps {
   state: TeamState | null;
@@ -57,6 +64,8 @@ interface TeamWorldProps {
   onTeamWallGet?: () => void;
   villagePanel?: VillagePanel | null;
   onVillagePanelGet?: () => void;
+  ronda?: TeamWorldRonda;
+  villageRound?: VillageRoundApi;
 }
 
 const DEMO_TEAM: TeamBot[] = DEMO_BOTS.map((b) => ({ id: b.id, name: b.name, label: DEMO_ROLES[b.id] ?? '', instructions: '', mascot: { shape: 'blob', color: '#3fd17f' }, profile: 'full', createdAt: 0, updatedAt: 0 }));
@@ -75,7 +84,7 @@ const chipOn = 'border-emerald-400/40 bg-emerald-500/20 text-emerald-200';
 
 // 2D team world: bots as NPCs on a plaza, projects as houses on a street. The
 // canvas only ever receives names, states and counts (see world-state.ts).
-export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeetingsGet, onMeetingStart, mergedCounts, teamMessages, paused = false, onPauseSet, talk, onTalkOpen, onTalkSend, onTalkClose, watch, onWatchOpen, onWatchClose, onNewChat, teamWall, onTeamWallGet, villagePanel = null, onVillagePanelGet }: TeamWorldProps) {
+export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeetingsGet, onMeetingStart, mergedCounts, teamMessages, paused = false, onPauseSet, talk, onTalkOpen, onTalkSend, onTalkClose, watch, onWatchOpen, onWatchClose, onNewChat, teamWall, onTeamWallGet, villagePanel = null, onVillagePanelGet, ronda, villageRound }: TeamWorldProps) {
   const demo = useMemo(() => isDemo(location.search), []);
   const v2 = useMemo(() => isWorldV2(location.search, storedV2()), []);
   const mapError = v2 ? null : WORLD_ERROR;
@@ -146,6 +155,12 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
     hold.current = next.hold;
     return next.model;
   }, [feed, demo, bots]);
+  const nameOf = useMemo(() => botNamer(demo ? DEMO_TEAM : bots), [demo, bots]);
+  const taskTitle = useMemo(() => (id: string) => (demo ? DEMO_TASK_TITLES[id] : ronda?.taskTitles?.get(id)), [demo, ronda?.taskTitles]);
+  const round = useRonda(feed, nameOf, taskTitle);
+  const rondaActions = useMemo((): RondaActions => (demo
+    ? { bots: DEMO_TEAM, questions: [] }
+    : { bots, questions: ronda?.questions ?? [], onAnswer: ronda?.onAnswer, onResume: ronda?.onResume, onResend: ronda?.onResend, onAssign: ronda?.onAssign }), [demo, bots, ronda]);
   const [carrierOpen, setCarrierOpen] = useState(false);
   useEffect(() => { world.current?.setPanel?.(village); }, [village, ready]);
   useEffect(() => { if (!village.carrier) setCarrierOpen(false); }, [village.carrier]);
@@ -279,7 +294,9 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
             {v2 && (
               <button type="button" className={`${chip} ${sound.muted ? chipOn : chipOff}`} aria-pressed={sound.muted} title="Tecla M" onClick={sound.toggle}>{sound.muted ? 'Som desligado' : 'Som ligado'}</button>
             )}
+            <button type="button" className={`${chip} ${round.open ? chipOn : chipOff}`} aria-pressed={round.open} onClick={() => round.setOpen(!round.open)}>{`Precisa de você${round.count !== null ? ` (${round.count})` : ''}`}</button>
             <button type="button" className={`${chip} ${panel ? chipOn : chipOff}`} aria-pressed={panel} onClick={() => setPanel((v) => !v)}>Reunião</button>
+            {villageRound && !demo && <RoundButton api={villageRound} className={`${chip} ${chipOff}`} />}
             <button type="button" className={`${chip} ${chipOff}`} aria-pressed={false} onClick={() => dispatch({ t: 'toggle-recording' })}>Gravação</button>
           </div>
           {v2 && <FishingHud chipClass={`${chip} ${chipOff}`} />}
@@ -309,14 +326,16 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
           bot={talkBot} talk={activeTalk} side={side} recording={ui.recording} following={followId === talkBot.id}
           onSend={(t) => (demo ? demoSend(talkBot.id, t) : onTalkSend?.(talkBot.id, t, ui.recording))}
           onOpenPc={() => { if (!demo) navigateTo(agentPath(talkBot.id, 'computador')); }}
+          onOpenFiles={demo ? undefined : () => navigateTo(agentPath(talkBot.id, 'arquivos'))}
           onWatch={onWatchOpen && !demo ? () => { setWatchId(talkBot.id); onWatchOpen(talkBot.id); } : undefined}
           onUseComputer={onNewChat && !demo ? () => { closeTalk(); onNewChat(); } : undefined}
           onFollow={() => setFollowId((f) => (f === talkBot.id ? null : talkBot.id))}
           onClose={closeTalk}
         />
       )}
+      {round.open && !ui.recording && <RondaPanel view={round.view} count={round.count} actions={rondaActions} onDone={round.markDone} onClose={() => round.setOpen(false)} />}
       {carrierOpen && village.carrier && !ui.recording && <BlockedHopsCard carrier={village.carrier} onClose={() => setCarrierOpen(false)} />}
-      {watchId && watch && watchBot && !ui.recording && <AgentModal bot={watchBot} watch={watch} onClose={closeWatch} />}
+      {watchId && watch && watchBot && !ui.recording && <AgentModal bot={watchBot} watch={watch} onClose={closeWatch} onOpenFiles={demo ? undefined : () => { closeWatch(); navigateTo(agentPath(watchBot.id, 'arquivos')); }} />}
       {ui.recording && (
         <button type="button" aria-label="Sair da gravação" className="absolute right-2 top-2 h-7 w-7 rounded-full border border-white/10 bg-white/5 text-[11px] text-white/40 opacity-30 hover:opacity-100" onClick={() => dispatch({ t: 'exit-recording' })}>×</button>
       )}

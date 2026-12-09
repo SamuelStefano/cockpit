@@ -18,15 +18,15 @@ const pr = (n: number, over: Partial<PrSummary> = {}): PrSummary => ({
 } as PrSummary);
 
 const frame = (s: Partial<SessionPrs>) => act(() => prsDispatch({ t: 'prs-session', session: { sessionId: 's1', createdUrls: [], mentionedUrls: [], ...s } } as never));
-const deps = { onAllPrs: vi.fn(), connected: true, onOpenSession: vi.fn(), onSendTo: vi.fn(() => true), onLaunchAgent: vi.fn(() => 'id') };
+const deps = { onAllPrs: vi.fn(), connected: true, canMerge: true, onOpenSession: vi.fn(), onSendTo: vi.fn(() => true), onLaunchAgent: vi.fn(() => 'id') };
 
-function Harness() {
+function Harness({ canMerge = true }: { canMerge?: boolean }) {
   const s = useChatPrs('s1', 0, true);
   return (
     <>
       <textarea aria-label="composer" defaultValue="" />
       <button onClick={() => s.setOpen(true)}>open</button>
-      {s.open && <ChatPrsPanel state={s} deps={deps} />}
+      {s.open && <ChatPrsPanel state={s} deps={{ ...deps, canMerge }} />}
     </>
   );
 }
@@ -205,6 +205,14 @@ describe('ChatPrsPanel navigation', () => {
     expect(screen.getByText('Esta PR será mergeada na base. Confirmar?')).toBeTruthy();
   });
 
+  it('a student sees no Mergear button even on a PR this chat created', () => {
+    render(<Harness canMerge={false} />);
+    frame({ prs: [pr(1)], createdUrls: [pr(1).url] });
+    open();
+    fireEvent.click(screen.getByText('PR 1'));
+    expect(screen.queryByText('Mergear')).toBeNull();
+  });
+
   it('back button closes the list screen', () => {
     render(<Harness />);
     frame({ prs: [pr(1)] });
@@ -304,7 +312,7 @@ describe('merge with typed confirmation', () => {
 describe('chat visual details', () => {
   const detail = { body: '', checkRuns: [{ name: 'ci', state: 'failure' }], comments: [], threads: [], commitCount: 2, commits: [], files: [] } as never;
   const panel = (wrapPaths: boolean) => render(
-    <PrDetailPanel pr={pr(1, { checks: 'failure', changedFiles: 3 })} entry={{ detail } as never} canMerge onRetry={vi.fn()} wrapPaths={wrapPaths} ciFirst={wrapPaths} {...deps} />,
+    <PrDetailPanel pr={pr(1, { checks: 'failure', changedFiles: 3 })} entry={{ detail } as never} onRetry={vi.fn()} wrapPaths={wrapPaths} ciFirst={wrapPaths} {...deps} canMerge />,
   );
 
   it('tabs are one scrollable line with the count beside the label and 44px targets', () => {

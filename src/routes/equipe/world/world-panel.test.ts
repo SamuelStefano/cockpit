@@ -3,7 +3,7 @@ import type { VillagePanel } from '../../../../shared/village-panel';
 import { botNamer, houseBalloons, panelModel, type PanelFeed } from './world-panel';
 
 const NOW = Date.UTC(2026, 11, 3, 18, 0);
-const base: VillagePanel = { clock: { now: NOW, timeZone: 'America/Sao_Paulo' }, pause: { paused: false, since: null, by: null }, blocked: { total: 0, items: [] }, houses: [{ agentId: 'ada', running: true, balloon: 'working', since: null }], openTasks: { total: 1, unowned: 0 }, alerts: [] };
+const base: VillagePanel = { clock: { now: NOW, timeZone: 'America/Sao_Paulo' }, pause: { paused: false, since: null, by: null }, blocked: { total: 0, items: [] }, houses: [{ agentId: 'ada', running: true, balloon: 'working', since: null }], openTasks: { total: 1, unowned: 0, unownedItems: [] }, alerts: [] };
 const live = (patch: Partial<VillagePanel> = {}, later = 0): PanelFeed => ({ status: 'live', panel: { ...base, ...patch }, receivedAt: 1000, now: 1000 + later });
 const name = botNamer([{ id: 'ada', name: 'Ada' }]);
 
@@ -43,7 +43,7 @@ describe('panelModel', () => {
   it('drops a leftover alert once someone runs, tasks close or only another alert is open', () => {
     const busy: VillagePanel['houses'] = [{ agentId: 'ada', running: true, balloon: 'asking', since: NOW }];
     expect(panelModel(live({ houses: busy, alerts: stopped }), name, null).model.clock.tone).toBe('running');
-    expect(panelModel(live({ houses: idle, alerts: stopped, openTasks: { total: 0, unowned: 0 } }), name, null).model.clock.tone).toBe('running');
+    expect(panelModel(live({ houses: idle, alerts: stopped, openTasks: { total: 0, unowned: 0, unownedItems: [] } }), name, null).model.clock.tone).toBe('running');
     expect(panelModel(live({ houses: idle, alerts: [{ kind: 'hop-held', owner: 'iris', since: NOW }] }), name, null).model.clock.tone).toBe('running');
   });
 
@@ -55,7 +55,7 @@ describe('panelModel', () => {
   });
 
   it('counts only hops held by pause, chain or budget, newest first, with names', () => {
-    const hop = { from: 'ada', to: 'village', hop: 1, at: NOW };
+    const hop = { id: 'mhop00001', from: 'ada', to: 'village', hop: 1, at: NOW, resendable: true };
     const { model } = panelModel(live({ blocked: { total: 3, items: [{ ...hop, cause: 'hops', at: NOW - 60_000 }, { ...hop, cause: 'other' }, { ...hop, to: 'gone', cause: 'budget' }] } }), name, null);
     expect(model.carrier?.count).toBe('2');
     expect(model.carrier?.rows.map((r) => [r.from, r.to, r.cause])).toEqual([['Ada', 'bot removido', 'teto de envios atingido'], ['Ada', 'Vila', 'cadeia de repasses longa demais']]);

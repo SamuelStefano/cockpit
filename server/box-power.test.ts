@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { AgentPowerReport } from '../shared/box-power';
-import { hasPcHeavy, pcHeavyBin, pcPausedFlag, powerReport, reportPower, runPcHeavy, setBoxPower, setPowerReporter, type BoxPowerDeps } from './box-power';
+import { AGENT_POWER_FRAME_MAX, ON_COMMAND_MAX, parseAgentPowerReport, type AgentPowerReport } from '../shared/box-power';
+import { hasPcHeavy, pcHeavyBin, pcPausedFlag, POWER_RESEND_MS, powerReport, reportPower, runPcHeavy, setBoxPower, setPowerReporter, type BoxPowerDeps } from './box-power';
 
 const INFO = { platform: 'wsl' as const, onCommand: 'wsl -- bash "/r/scripts/deck-power.sh" on' };
 
@@ -41,6 +41,25 @@ describe('powerReport', () => {
     expect(powerReport(deps({ heavyPaused: () => true }).d).state).toBe('heavy-paused');
     expect(powerReport(deps({ pc: true, pcPaused: true }).d)).toMatchObject({ state: 'heavy-paused', canPauseHeavy: true });
     expect(powerReport(deps({ pc: false, pcPaused: true }).d).state).toBe('on');
+  });
+});
+
+describe('powerReport frame size', () => {
+  const withCommand = (onCommand: string) => powerReport(deps({ info: () => ({ platform: 'windows', onCommand }), heavyPaused: () => true, heavyConfigured: () => true }).d);
+
+  it('keeps the longest valid command, every character escaped, under the relay limit', () => {
+    const r = withCommand('\\"'.repeat(ON_COMMAND_MAX).slice(0, ON_COMMAND_MAX));
+    expect(r.onCommand).toHaveLength(ON_COMMAND_MAX);
+    expect(JSON.stringify(r).length).toBeLessThanOrEqual(AGENT_POWER_FRAME_MAX);
+    expect(parseAgentPowerReport(JSON.parse(JSON.stringify(r)))).toEqual(r);
+  });
+
+  it('sends a too long or unsafe command as null so the rest of the report still lands', () => {
+    for (const bad of ['x'.repeat(ON_COMMAND_MAX + 1), 'evil\u001b]52;c;x\u0007']) {
+      const r = withCommand(bad);
+      expect(r.onCommand).toBeNull();
+      expect(parseAgentPowerReport(JSON.parse(JSON.stringify(r)))).toEqual(r);
+    }
   });
 });
 
@@ -158,5 +177,30 @@ describe('reportPower', () => {
     setPowerReporter((x) => sent.push(x));
     reportPower(r, true);
     expect(sent).toHaveLength(3);
+  });
+});
+
+describe('reportPower resend', () => {
+  afterEach(() => setPowerReporter(null));
+  it('repeats an unchanged report on the periodic check after the resend interval, so a dropped one lands', () => {
+    const sent: AgentPowerReport[] = [];
+    setPowerReporter((x) => sent.push(x));
+    const r = powerReport(deps().d);
+    reportPower(r, false, 1_000);
+    reportPower(r, true, 1_000 + POWER_RESEND_MS - 1);
+    expect(sent).toHaveLength(1);
+    reportPower(r, true, 1_000 + POWER_RESEND_MS);
+    expect(sent).toHaveLength(2);
+    reportPower(r, true, 1_000 + POWER_RESEND_MS + 30_000);
+    expect(sent).toHaveLength(2);
+  });
+
+  it('sends a changed report at once', () => {
+    const sent: AgentPowerReport[] = [];
+    setPowerReporter((x) => sent.push(x));
+    const r = powerReport(deps().d);
+    reportPower(r, false, 1_000);
+    reportPower({ ...r, state: 'heavy-paused' }, true, 1_001);
+    expect(sent.map((x) => x.state)).toEqual(['on', 'heavy-paused']);
   });
 });

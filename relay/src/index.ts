@@ -10,7 +10,7 @@ import { slidingWindow } from './throttle';
 import { createQrLogin, isQrKey } from './qrLogin';
 import { createObs } from './obs';
 import { OPS_PAGE } from './opsPage';
-import { parseCsvSet, clientIp, originAllowed, tokenFromSubprotocol, pickSubprotocol, rawLength, makeLimiter } from './guards';
+import { parseCsvSet, clientIp, originAllowed, wsOriginVerdict, tokenFromSubprotocol, pickSubprotocol, rawLength, makeLimiter } from './guards';
 import { parseRootEmails, canSeeAllAccounts, canGrantAdmin, canListAccounts, type AccountRole } from '../../shared/identity';
 import { isRootOnlyFrame } from '../../shared/root-frames';
 import { isBoxId, sanitizeBoxLabel, type BoxesFrame } from '../../shared/boxes';
@@ -79,8 +79,9 @@ export interface RelayConfig {
   rootEmails: string;     // CSV (COCKPIT_ROOT_EMAILS)
   // CSV of Supabase user ids (COCKPIT_ROOT_USER_IDS). Non-empty = root also needs sub in it.
   rootUserIds?: string;
-  // CSV of exact origins (DECK_ALLOWED_ORIGINS). Empty = any origin (legacy).
+  // CSV of exact origins (DECK_ALLOWED_ORIGINS). Empty = built-in WS list, log-only unless DECK_ORIGIN_ENFORCE=1.
   allowedOrigins?: string;
+  enforceDefaultOrigins?: boolean;
   maxSocketsPerIp?: number;     // DECK_MAX_SOCKETS_PER_IP, default 64
   maxTabsPerAccount?: number;   // DECK_MAX_TABS_PER_ACCOUNT, default 20 (per box)
   maxBoxesPerAccount?: number;  // DECK_MAX_BOXES_PER_ACCOUNT, default 10
@@ -135,6 +136,11 @@ export function createRelay(cfg: RelayConfig) {
   const originHost = (o: string | undefined): string => {
     if (!o) return 'none';
     try { return new URL(o).host.replace(/[^A-Za-z0-9.:-]/g, '?').slice(0, 60); } catch { return 'invalid'; }
+  };
+  // The host alone hides `http://deck…` or a new app scheme on `localhost`.
+  const originScheme = (o: string | undefined): string => {
+    const m = o ? /^([a-z][a-z0-9+.-]{0,23}):/i.exec(o) : null;
+    return m ? m[1].toLowerCase() : 'none';
   };
   const closeReason = (r: Buffer): string => r.toString('utf8').replace(/[^\x20-\x7e]/g, '?').slice(0, 40);
   const roots = parseRootEmails(cfg.rootEmails);
@@ -825,10 +831,12 @@ export function createRelay(cfg: RelayConfig) {
           return;
         }
       }
-      if (s.length <= AGENT_POWER_FRAME_MAX && maybeControlFrame(s, 'agent-power')) {
+      if (isAgentPowerFrame(s)) {
         let m: unknown = null;
-        try { m = JSON.parse(s); } catch { /* not ours */ }
-        if ((m as { t?: unknown } | null)?.t === 'agent-power') {
+        if (s.length <= CONTROL_FRAME_MAX) { try { m = JSON.parse(s); } catch { /* not ours */ } }
+        const t = s.length > CONTROL_FRAME_MAX ? 'agent-power' : (m as { t?: unknown } | null)?.t;
+        if (t === 'agent-power') {
+          if (s.length > AGENT_POWER_FRAME_MAX) { obs.event('agent_power', { box: obs.hid(st.agentId), ok: false, code: 'oversize', len: s.length }); return; }
           const report = parseAgentPowerReport(m);
           if (!report || !powerThrottle(st.agentId)) { obs.event('agent_power', { box: obs.hid(st.agentId), ok: false }); return; }
           agentPower.set(st.agentId, { report, at: nowMs() });
@@ -904,8 +912,10 @@ export function createRelay(cfg: RelayConfig) {
     if (!target) { obs.event('upgrade_not_found'); socket.destroy(); return; }
     // Browsers always send Origin; a cross-site page must not open a socket with the
     // user's token. Agents send none (allowed); a foreign Origin on /agent is rejected too.
-    if (!originAllowed(origins, req.headers.origin)) {
-      obs.event('origin_reject', { host: originHost(req.headers.origin), path });
+    const verdict = wsOriginVerdict(origins, req.headers.origin, cfg.enforceDefaultOrigins);
+    if (verdict === 'warn') obs.event('origin_unknown', { host: originHost(req.headers.origin), scheme: originScheme(req.headers.origin), path });
+    if (verdict === 'reject') {
+      obs.event('origin_reject', { host: originHost(req.headers.origin), scheme: originScheme(req.headers.origin), path });
       socket.end('HTTP/1.1 403 Forbidden\r\nconnection: close\r\ncontent-length: 0\r\n\r\n');
       return;
     }
@@ -974,6 +984,13 @@ const DIAG_FRAME_MAX = 72 * 1024;
 export function maybeControlFrame(s: string, ...types: string[]): boolean {
   if (s.length > CONTROL_FRAME_MAX) return false;
   return types.some((t) => s.includes(`"${t}"`));
+}
+
+// Any size: an oversize report must be dropped here, never fall through to the tabs.
+// Past the control-frame size only the agent's own prefix is trusted, so a big
+// forwarded frame that merely mentions the type is never parsed.
+export function isAgentPowerFrame(s: string): boolean {
+  return maybeControlFrame(s, 'agent-power') || /^\{\s*"t"\s*:\s*"agent-power"/.test(s.slice(0, 40));
 }
 
 // new Date()/Date.now() ficam num único ponto pra não espalhar dependência de tempo.
