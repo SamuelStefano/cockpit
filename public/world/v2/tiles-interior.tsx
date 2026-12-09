@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<tileset version="1.10" tiledversion="1.11.2" name="tiles-interior" tilewidth="32" tileheight="32" tilecount="448" columns="16">
- <image source="tiles-interior.png" width="512" height="896"/>
+<tileset version="1.10" tiledversion="1.11.2" name="tiles-interior" tilewidth="32" tileheight="32" tilecount="608" columns="16">
+ <image source="tiles-interior.png" width="512" height="1216"/>
  <tile id="0" type="floor_wood_h">
   <properties>
    <property name="surface" value="floor"/>
@@ -1518,6 +1518,673 @@
  <tile id="435" type="screen">
   <properties>
    <property name="layer" value="wall"/>
+  </properties>
+ </tile>
+ <tile id="448" type="floor_concrete">
+  <properties>
+   <property name="surface" value="floor"/>
+  </properties>
+ </tile>
+ <tile id="449" type="floor_parquet">
+  <properties>
+   <property name="surface" value="floor"/>
+  </properties>
+ </tile>
+ <tile id="450" type="floor_stone">
+  <properties>
+   <property name="surface" value="floor"/>
+  </properties>
+ </tile>
+ <tile id="451" type="floor_raised">
+  <properties>
+   <property name="surface" value="floor"/>
+  </properties>
+ </tile>
+ <tile id="452" type="floor_studio">
+  <properties>
+   <property name="surface" value="floor"/>
+  </properties>
+ </tile>
+ <tile id="453" type="floor_marble">
+  <properties>
+   <property name="surface" value="floor"/>
+  </properties>
+ </tile>
+ <tile id="464" type="wall_brick_l">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="465" type="wall_brick_m">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="466" type="wall_brick_r">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="467" type="wall_brick_s">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="468" type="wall_night_l">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="469" type="wall_night_m">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="470" type="wall_night_r">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="471" type="wall_night_s">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="472" type="wall_rose_l">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="473" type="wall_rose_m">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="474" type="wall_rose_r">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="475" type="wall_rose_s">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="476" type="wall_foam_l">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="477" type="wall_foam_m">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="478" type="wall_foam_r">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="479" type="wall_foam_s">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="480" type="wall_brick_l">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="481" type="wall_brick_m">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="482" type="wall_brick_r">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="483" type="wall_brick_s">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="484" type="wall_night_l">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="485" type="wall_night_m">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="486" type="wall_night_r">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="487" type="wall_night_s">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="488" type="wall_rose_l">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="489" type="wall_rose_m">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="490" type="wall_rose_r">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="491" type="wall_rose_s">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="492" type="wall_foam_l">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="493" type="wall_foam_m">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="494" type="wall_foam_r">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="495" type="wall_foam_s">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="496" type="workbench">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="497" type="workbench">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="498" type="workbench_shadow">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="499" type="workbench_shadow">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="500" type="pegboard">
+  <properties>
+   <property name="layer" value="wall"/>
+  </properties>
+ </tile>
+ <tile id="501" type="toolbox">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="502" type="toolbox_shadow">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="503" type="bug_jars">
+  <properties>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="504" type="bug_jars_shadow">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="505" type="gold_bars">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="506" type="gold_bars_shadow">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="507" type="safe">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="508" type="safe_shadow">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="509" type="money_bags">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="510" type="money_bags_shadow">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="511" type="mic_stand">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="512" type="teller_counter">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="513" type="teller_counter">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="514" type="teller_counter_shadow">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="515" type="teller_counter_shadow">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="516" type="mic_stand_shadow">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="517" type="on_air">
+  <properties>
+   <property name="layer" value="wall"/>
+  </properties>
+ </tile>
+ <tile id="518" type="vinyl_shelf">
+  <properties>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="519" type="bug_jars">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="520" type="bug_jars_shadow">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="521" type="mixing_desk">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="522" type="mixing_desk">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="523" type="mixing_desk_shadow">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="524" type="mixing_desk_shadow">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="525" type="vinyl_shelf_shadow">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="526" type="speaker">
+  <properties>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="527" type="speaker_shadow">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="528" type="reading_table">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="529" type="reading_table">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="530" type="reading_table_shadow">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="531" type="reading_table_shadow">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="532" type="globe">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="533" type="globe_shadow">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="534" type="vinyl_shelf">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="535" type="book_pile">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="536" type="book_pile_shadow">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="537" type="camera_tripod">
+  <properties>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="538" type="camera_tripod_shadow">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="539" type="softbox">
+  <properties>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="540" type="softbox_shadow">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="541" type="vinyl_shelf_shadow">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="542" type="speaker">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="543" type="speaker_shadow">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="544" type="poster_film">
+  <properties>
+   <property name="layer" value="wall"/>
+  </properties>
+ </tile>
+ <tile id="545" type="cctv_wall">
+  <properties>
+   <property name="layer" value="wall"/>
+  </properties>
+ </tile>
+ <tile id="546" type="cctv_wall">
+  <properties>
+   <property name="layer" value="wall"/>
+  </properties>
+ </tile>
+ <tile id="547" type="locker">
+  <properties>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="548" type="locker_shadow">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="549" type="radar_console">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="550" type="radar_console">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="551" type="radar_console_shadow">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="552" type="radar_console_shadow">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="553" type="camera_tripod">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="554" type="camera_tripod_shadow">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="555" type="softbox">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="556" type="softbox_shadow">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="557" type="map_wall">
+  <properties>
+   <property name="layer" value="wall"/>
+  </properties>
+ </tile>
+ <tile id="558" type="map_wall">
+  <properties>
+   <property name="layer" value="wall"/>
+  </properties>
+ </tile>
+ <tile id="559" type="planter">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="560" type="planter_shadow">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="561" type="watering_can">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+   <property name="surface" value="water"/>
+  </properties>
+ </tile>
+ <tile id="562" type="watering_can_shadow">
+  <properties>
+   <property name="overlay" value="shadow"/>
+   <property name="surface" value="water"/>
+  </properties>
+ </tile>
+ <tile id="563" type="locker">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="564" type="locker_shadow">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="565" type="chalkboard">
+  <properties>
+   <property name="layer" value="wall"/>
+  </properties>
+ </tile>
+ <tile id="566" type="chalkboard">
+  <properties>
+   <property name="layer" value="wall"/>
+  </properties>
+ </tile>
+ <tile id="567" type="beanbag_green">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="568" type="beanbag_green_shadow">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="569" type="beanbag_pink">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="570" type="beanbag_pink_shadow">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="571" type="beanbag_yellow">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="572" type="beanbag_yellow_shadow">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="573" type="arcade">
+  <properties>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="574" type="arcade_shadow">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="575" type="coffee_machine">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="576" type="coffee_machine_shadow">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="577" type="flag_stand">
+  <properties>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="578" type="flag_stand_shadow">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="579" type="bust">
+  <properties>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="580" type="bust_shadow">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="581" type="ac_unit">
+  <properties>
+   <property name="layer" value="wall"/>
+  </properties>
+ </tile>
+ <tile id="582" type="ups">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="583" type="ups_shadow">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="584" type="cable_tray">
+  <properties>
+   <property name="layer" value="wall"/>
+  </properties>
+ </tile>
+ <tile id="589" type="arcade">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="590" type="arcade_shadow">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="593" type="flag_stand">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="594" type="flag_stand_shadow">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="595" type="bust">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="596" type="bust_shadow">
+  <properties>
+   <property name="overlay" value="shadow"/>
   </properties>
  </tile>
 </tileset>

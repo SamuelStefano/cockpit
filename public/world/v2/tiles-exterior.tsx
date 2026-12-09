@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<tileset version="1.10" tiledversion="1.11.2" name="tiles-exterior" tilewidth="32" tileheight="32" tilecount="736" columns="16">
- <image source="tiles-exterior.png" width="512" height="1472"/>
+<tileset version="1.10" tiledversion="1.11.2" name="tiles-exterior" tilewidth="32" tileheight="32" tilecount="848" columns="16">
+ <image source="tiles-exterior.png" width="512" height="1696"/>
  <tile id="0" type="grass_0">
   <properties>
    <property name="surface" value="grass"/>
@@ -3839,6 +3839,508 @@
  <tile id="724" type="parking_line">
   <properties>
    <property name="surface" value="paved"/>
+  </properties>
+ </tile>
+ <tile id="736" type="wall_stone_l">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="737" type="wall_stone_m">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="738" type="wall_stone_r">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="739" type="wall_stone_s">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="740" type="wall_timber_l">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="741" type="wall_timber_m">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="742" type="wall_timber_r">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="743" type="wall_timber_s">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="744" type="wall_navy_l">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="745" type="wall_navy_m">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="746" type="wall_navy_r">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="747" type="wall_navy_s">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="748" type="wall_mint_l">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="749" type="wall_mint_m">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="750" type="wall_mint_r">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="751" type="wall_mint_s">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="752" type="wall_stone_l">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="753" type="wall_stone_m">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="754" type="wall_stone_r">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="755" type="wall_stone_s">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="756" type="wall_timber_l">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="757" type="wall_timber_m">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="758" type="wall_timber_r">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="759" type="wall_timber_s">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="760" type="wall_navy_l">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="761" type="wall_navy_m">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="762" type="wall_navy_r">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="763" type="wall_navy_s">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="764" type="wall_mint_l">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="765" type="wall_mint_m">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="766" type="wall_mint_r">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="767" type="wall_mint_s">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="768" type="roof_slate_top_m_chimney">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="769" type="roof_slate_eave_m_chimney">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="770" type="roof_slate_top_m_dish">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="771" type="roof_slate_eave_m_dish">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="772" type="roof_slate_top_m_vent">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="773" type="roof_slate_eave_m_vent">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="774" type="roof_slate_top_m_solar">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="775" type="roof_slate_eave_m_solar">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="776" type="roof_slate_top_m_antenna">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="777" type="roof_slate_eave_m_antenna">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="778" type="roof_slate_top_m_skylight">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="779" type="roof_slate_eave_m_skylight">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="780" type="roof_terra_top_m_chimney">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="781" type="roof_terra_eave_m_chimney">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="782" type="roof_terra_top_m_dormer">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="783" type="roof_terra_eave_m_dormer">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="784" type="roof_terra_top_m_vane">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="785" type="roof_terra_eave_m_vane">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="786" type="roof_terra_top_m_skylight">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="787" type="roof_terra_eave_m_skylight">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="788" type="roof_green_top_m_chimney">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="789" type="roof_green_eave_m_chimney">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="790" type="roof_green_top_m_dormer">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="791" type="roof_green_eave_m_dormer">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="792" type="roof_green_top_m_solar">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="793" type="roof_green_eave_m_solar">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="794" type="roof_brown_top_m_chimney">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="795" type="roof_brown_eave_m_chimney">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="796" type="roof_brown_top_m_dormer">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="797" type="roof_brown_eave_m_dormer">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="798" type="roof_brown_top_m_vane">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="799" type="roof_brown_eave_m_vane">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="800" type="bike">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="801" type="yard_shadow_bike">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="802" type="flag_pole">
+  <properties>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="803" type="yard_shadow_flag_pole">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="804" type="board_bug">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="805" type="yard_shadow_board_bug">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="806" type="board_coffee">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="807" type="yard_shadow_board_coffee">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="808" type="board_menu">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="809" type="yard_shadow_board_menu">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="810" type="bin_green">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="811" type="yard_shadow_bin_green">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="812" type="topiary">
+  <properties>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="813" type="yard_shadow_topiary">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="814" type="bird_house">
+  <properties>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="815" type="yard_shadow_bird_house">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="816" type="lantern_post">
+  <properties>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="817" type="yard_shadow_lantern_post">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="818" type="flag_pole">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="819" type="yard_shadow_flag_pole">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="820" type="box_stack">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="821" type="yard_shadow_box_stack">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="822" type="pot_red">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="823" type="yard_shadow_pot_red">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="828" type="topiary">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="829" type="yard_shadow_topiary">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="830" type="bird_house">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="831" type="yard_shadow_bird_house">
+  <properties>
+   <property name="overlay" value="shadow"/>
+  </properties>
+ </tile>
+ <tile id="832" type="lantern_post">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="833" type="yard_shadow_lantern_post">
+  <properties>
+   <property name="overlay" value="shadow"/>
   </properties>
  </tile>
  <wangsets>

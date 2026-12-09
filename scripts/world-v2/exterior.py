@@ -18,6 +18,7 @@ import terrain as tr  # noqa: E402
 import nature as nt  # noqa: E402
 import props as pr  # noqa: E402
 import buildings as bd  # noqa: E402
+import themed  # noqa: E402
 
 BLOCK = {"block": True}
 ABOVE = {"layer": "above"}
@@ -218,6 +219,7 @@ def build():
     for s in ("n", "s", "e", "w"):
         A.add("road_line_" + s, tr.road_line(s))
     A.add("parking_line", tr.parking_line())
+    themed.add_exterior(A)
     return A
 
 

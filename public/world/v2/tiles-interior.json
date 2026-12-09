@@ -2,7 +2,7 @@
  "tilewidth": 32,
  "tileheight": 32,
  "columns": 16,
- "rows": 28,
+ "rows": 38,
  "items": {
   "floor_wood_h": {
    "w": 1,
@@ -1760,6 +1760,1248 @@
      433,
      434,
      435
+    ]
+   ],
+   "props": {
+    "layer": "wall"
+   }
+  },
+  "floor_concrete": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     448
+    ]
+   ]
+  },
+  "floor_parquet": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     449
+    ]
+   ]
+  },
+  "floor_stone": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     450
+    ]
+   ]
+  },
+  "floor_raised": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     451
+    ]
+   ]
+  },
+  "floor_studio": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     452
+    ]
+   ]
+  },
+  "floor_marble": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     453
+    ]
+   ]
+  },
+  "wall_brick_l": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     464
+    ],
+    [
+     480
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "wall_brick_m": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     465
+    ],
+    [
+     481
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "wall_brick_r": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     466
+    ],
+    [
+     482
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "wall_brick_s": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     467
+    ],
+    [
+     483
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "wall_night_l": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     468
+    ],
+    [
+     484
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "wall_night_m": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     469
+    ],
+    [
+     485
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "wall_night_r": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     470
+    ],
+    [
+     486
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "wall_night_s": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     471
+    ],
+    [
+     487
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "wall_rose_l": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     472
+    ],
+    [
+     488
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "wall_rose_m": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     473
+    ],
+    [
+     489
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "wall_rose_r": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     474
+    ],
+    [
+     490
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "wall_rose_s": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     475
+    ],
+    [
+     491
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "wall_foam_l": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     476
+    ],
+    [
+     492
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "wall_foam_m": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     477
+    ],
+    [
+     493
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "wall_foam_r": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     478
+    ],
+    [
+     494
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "wall_foam_s": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     479
+    ],
+    [
+     495
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "workbench": {
+   "w": 2,
+   "h": 1,
+   "ids": [
+    [
+     496,
+     497
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "workbench_shadow": {
+   "w": 2,
+   "h": 1,
+   "ids": [
+    [
+     498,
+     499
+    ]
+   ],
+   "props": {
+    "overlay": "shadow"
+   },
+   "layer_of": "workbench",
+   "offset": [
+    0,
+    0
+   ]
+  },
+  "pegboard": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     500
+    ]
+   ],
+   "props": {
+    "layer": "wall"
+   }
+  },
+  "toolbox": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     501
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "toolbox_shadow": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     502
+    ]
+   ],
+   "props": {
+    "overlay": "shadow"
+   },
+   "layer_of": "toolbox",
+   "offset": [
+    0,
+    0
+   ]
+  },
+  "bug_jars": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     503
+    ],
+    [
+     519
+    ]
+   ]
+  },
+  "bug_jars_shadow": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     504
+    ],
+    [
+     520
+    ]
+   ],
+   "props": {
+    "overlay": "shadow"
+   },
+   "layer_of": "bug_jars",
+   "offset": [
+    0,
+    0
+   ]
+  },
+  "gold_bars": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     505
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "gold_bars_shadow": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     506
+    ]
+   ],
+   "props": {
+    "overlay": "shadow"
+   },
+   "layer_of": "gold_bars",
+   "offset": [
+    0,
+    0
+   ]
+  },
+  "safe": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     507
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "safe_shadow": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     508
+    ]
+   ],
+   "props": {
+    "overlay": "shadow"
+   },
+   "layer_of": "safe",
+   "offset": [
+    0,
+    0
+   ]
+  },
+  "money_bags": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     509
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "money_bags_shadow": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     510
+    ]
+   ],
+   "props": {
+    "overlay": "shadow"
+   },
+   "layer_of": "money_bags",
+   "offset": [
+    0,
+    0
+   ]
+  },
+  "teller_counter": {
+   "w": 2,
+   "h": 1,
+   "ids": [
+    [
+     512,
+     513
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "teller_counter_shadow": {
+   "w": 2,
+   "h": 1,
+   "ids": [
+    [
+     514,
+     515
+    ]
+   ],
+   "props": {
+    "overlay": "shadow"
+   },
+   "layer_of": "teller_counter",
+   "offset": [
+    0,
+    0
+   ]
+  },
+  "mic_stand": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     511
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "mic_stand_shadow": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     516
+    ]
+   ],
+   "props": {
+    "overlay": "shadow"
+   },
+   "layer_of": "mic_stand",
+   "offset": [
+    0,
+    0
+   ]
+  },
+  "on_air": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     517
+    ]
+   ],
+   "props": {
+    "layer": "wall"
+   }
+  },
+  "mixing_desk": {
+   "w": 2,
+   "h": 1,
+   "ids": [
+    [
+     521,
+     522
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "mixing_desk_shadow": {
+   "w": 2,
+   "h": 1,
+   "ids": [
+    [
+     523,
+     524
+    ]
+   ],
+   "props": {
+    "overlay": "shadow"
+   },
+   "layer_of": "mixing_desk",
+   "offset": [
+    0,
+    0
+   ]
+  },
+  "vinyl_shelf": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     518
+    ],
+    [
+     534
+    ]
+   ]
+  },
+  "vinyl_shelf_shadow": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     525
+    ],
+    [
+     541
+    ]
+   ],
+   "props": {
+    "overlay": "shadow"
+   },
+   "layer_of": "vinyl_shelf",
+   "offset": [
+    0,
+    0
+   ]
+  },
+  "speaker": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     526
+    ],
+    [
+     542
+    ]
+   ]
+  },
+  "speaker_shadow": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     527
+    ],
+    [
+     543
+    ]
+   ],
+   "props": {
+    "overlay": "shadow"
+   },
+   "layer_of": "speaker",
+   "offset": [
+    0,
+    0
+   ]
+  },
+  "reading_table": {
+   "w": 2,
+   "h": 1,
+   "ids": [
+    [
+     528,
+     529
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "reading_table_shadow": {
+   "w": 2,
+   "h": 1,
+   "ids": [
+    [
+     530,
+     531
+    ]
+   ],
+   "props": {
+    "overlay": "shadow"
+   },
+   "layer_of": "reading_table",
+   "offset": [
+    0,
+    0
+   ]
+  },
+  "globe": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     532
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "globe_shadow": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     533
+    ]
+   ],
+   "props": {
+    "overlay": "shadow"
+   },
+   "layer_of": "globe",
+   "offset": [
+    0,
+    0
+   ]
+  },
+  "book_pile": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     535
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "book_pile_shadow": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     536
+    ]
+   ],
+   "props": {
+    "overlay": "shadow"
+   },
+   "layer_of": "book_pile",
+   "offset": [
+    0,
+    0
+   ]
+  },
+  "camera_tripod": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     537
+    ],
+    [
+     553
+    ]
+   ]
+  },
+  "camera_tripod_shadow": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     538
+    ],
+    [
+     554
+    ]
+   ],
+   "props": {
+    "overlay": "shadow"
+   },
+   "layer_of": "camera_tripod",
+   "offset": [
+    0,
+    0
+   ]
+  },
+  "softbox": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     539
+    ],
+    [
+     555
+    ]
+   ]
+  },
+  "softbox_shadow": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     540
+    ],
+    [
+     556
+    ]
+   ],
+   "props": {
+    "overlay": "shadow"
+   },
+   "layer_of": "softbox",
+   "offset": [
+    0,
+    0
+   ]
+  },
+  "poster_film": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     544
+    ]
+   ],
+   "props": {
+    "layer": "wall"
+   }
+  },
+  "cctv_wall": {
+   "w": 2,
+   "h": 1,
+   "ids": [
+    [
+     545,
+     546
+    ]
+   ],
+   "props": {
+    "layer": "wall"
+   }
+  },
+  "locker": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     547
+    ],
+    [
+     563
+    ]
+   ]
+  },
+  "locker_shadow": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     548
+    ],
+    [
+     564
+    ]
+   ],
+   "props": {
+    "overlay": "shadow"
+   },
+   "layer_of": "locker",
+   "offset": [
+    0,
+    0
+   ]
+  },
+  "radar_console": {
+   "w": 2,
+   "h": 1,
+   "ids": [
+    [
+     549,
+     550
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "radar_console_shadow": {
+   "w": 2,
+   "h": 1,
+   "ids": [
+    [
+     551,
+     552
+    ]
+   ],
+   "props": {
+    "overlay": "shadow"
+   },
+   "layer_of": "radar_console",
+   "offset": [
+    0,
+    0
+   ]
+  },
+  "map_wall": {
+   "w": 2,
+   "h": 1,
+   "ids": [
+    [
+     557,
+     558
+    ]
+   ],
+   "props": {
+    "layer": "wall"
+   }
+  },
+  "planter": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     559
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "planter_shadow": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     560
+    ]
+   ],
+   "props": {
+    "overlay": "shadow"
+   },
+   "layer_of": "planter",
+   "offset": [
+    0,
+    0
+   ]
+  },
+  "watering_can": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     561
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "watering_can_shadow": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     562
+    ]
+   ],
+   "props": {
+    "overlay": "shadow"
+   },
+   "layer_of": "watering_can",
+   "offset": [
+    0,
+    0
+   ]
+  },
+  "chalkboard": {
+   "w": 2,
+   "h": 1,
+   "ids": [
+    [
+     565,
+     566
+    ]
+   ],
+   "props": {
+    "layer": "wall"
+   }
+  },
+  "beanbag_green": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     567
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "beanbag_green_shadow": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     568
+    ]
+   ],
+   "props": {
+    "overlay": "shadow"
+   },
+   "layer_of": "beanbag_green",
+   "offset": [
+    0,
+    0
+   ]
+  },
+  "beanbag_pink": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     569
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "beanbag_pink_shadow": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     570
+    ]
+   ],
+   "props": {
+    "overlay": "shadow"
+   },
+   "layer_of": "beanbag_pink",
+   "offset": [
+    0,
+    0
+   ]
+  },
+  "beanbag_yellow": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     571
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "beanbag_yellow_shadow": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     572
+    ]
+   ],
+   "props": {
+    "overlay": "shadow"
+   },
+   "layer_of": "beanbag_yellow",
+   "offset": [
+    0,
+    0
+   ]
+  },
+  "arcade": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     573
+    ],
+    [
+     589
+    ]
+   ]
+  },
+  "arcade_shadow": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     574
+    ],
+    [
+     590
+    ]
+   ],
+   "props": {
+    "overlay": "shadow"
+   },
+   "layer_of": "arcade",
+   "offset": [
+    0,
+    0
+   ]
+  },
+  "coffee_machine": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     575
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "coffee_machine_shadow": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     576
+    ]
+   ],
+   "props": {
+    "overlay": "shadow"
+   },
+   "layer_of": "coffee_machine",
+   "offset": [
+    0,
+    0
+   ]
+  },
+  "flag_stand": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     577
+    ],
+    [
+     593
+    ]
+   ]
+  },
+  "flag_stand_shadow": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     578
+    ],
+    [
+     594
+    ]
+   ],
+   "props": {
+    "overlay": "shadow"
+   },
+   "layer_of": "flag_stand",
+   "offset": [
+    0,
+    0
+   ]
+  },
+  "bust": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     579
+    ],
+    [
+     595
+    ]
+   ]
+  },
+  "bust_shadow": {
+   "w": 1,
+   "h": 2,
+   "ids": [
+    [
+     580
+    ],
+    [
+     596
+    ]
+   ],
+   "props": {
+    "overlay": "shadow"
+   },
+   "layer_of": "bust",
+   "offset": [
+    0,
+    0
+   ]
+  },
+  "ac_unit": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     581
+    ]
+   ],
+   "props": {
+    "layer": "wall"
+   }
+  },
+  "ups": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     582
+    ]
+   ],
+   "props": {
+    "block": true
+   }
+  },
+  "ups_shadow": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     583
+    ]
+   ],
+   "props": {
+    "overlay": "shadow"
+   },
+   "layer_of": "ups",
+   "offset": [
+    0,
+    0
+   ]
+  },
+  "cable_tray": {
+   "w": 1,
+   "h": 1,
+   "ids": [
+    [
+     584
     ]
    ],
    "props": {
