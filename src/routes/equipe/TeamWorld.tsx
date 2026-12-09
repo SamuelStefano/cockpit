@@ -7,6 +7,8 @@ import { isRunning, MEETING_LIMITS, type MeetingInput, type TeamMeeting } from '
 import type { VillagePanel } from '../../../shared/village-panel';
 import { BlockedHopsCard } from './BlockedHopsCard';
 import { RondaPanel } from './RondaPanel';
+import { RondaMobile } from './RondaMobile';
+import { useCoarse } from '../../components/primitives/useCoarse';
 import type { RondaActions } from './RondaRowCard';
 import { useRonda } from './world/useRonda';
 import { MeetingPanel } from './MeetingPanel';
@@ -85,6 +87,7 @@ const chipOn = 'border-emerald-400/40 bg-emerald-500/20 text-emerald-200';
 // 2D team world: bots as NPCs on a plaza, projects as houses on a street. The
 // canvas only ever receives names, states and counts (see world-state.ts).
 export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeetingsGet, onMeetingStart, mergedCounts, teamMessages, paused = false, onPauseSet, talk, onTalkOpen, onTalkSend, onTalkClose, watch, onWatchOpen, onWatchClose, onNewChat, teamWall, onTeamWallGet, villagePanel = null, onVillagePanelGet, ronda, villageRound }: TeamWorldProps) {
+  const mobile = useCoarse();
   const demo = useMemo(() => isDemo(location.search), []);
   const v2 = useMemo(() => isWorldV2(location.search, storedV2()), []);
   const mapError = v2 ? null : WORLD_ERROR;
@@ -180,7 +183,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
 
   useEffect(() => {
     const el = host.current;
-    if (!el || mapError) return;
+    if (!el || mapError || mobile) return;
     let dead = false;
     let ro: ResizeObserver | null = null;
     loadFactory(v2).then(async ({ create, loadFont }) => {
@@ -220,7 +223,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
       ro.observe(el);
     }).catch(() => { if (!dead) setFailed(true); });
     return () => { dead = true; setWallVisible(false); ro?.disconnect(); world.current?.destroy(); world.current = null; };
-  }, [demo, v2, mapError]);
+  }, [demo, v2, mapError, mobile]);
 
   useEffect(() => { world.current?.update(view); }, [view]);
   useEffect(() => { world.current?.setWall?.(wallItems); }, [wallItems, ready]);
@@ -264,6 +267,8 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [ui.recording]);
+
+  if (mobile) return <RondaMobile view={round.view} count={round.count} actions={rondaActions} onDone={round.markDone} focusKey={new URLSearchParams(location.search).get('ronda')} />;
 
   const wrap = ui.recording ? 'fixed inset-0 z-[70] bg-[#0a0908]' : 'relative min-h-[420px] flex-1 overflow-hidden rounded-xl border border-white/10 bg-[#0a0908]';
   return (
