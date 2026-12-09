@@ -1,6 +1,6 @@
 import { Button } from '../../components/primitives';
 import type { TeamPendingQuestion } from '../../../shared/protocol';
-import type { RondaRow } from './world/ronda-view';
+import { meetingFromItem, type RondaRow } from './world/ronda-view';
 import { RondaAnswer } from './RondaAnswer';
 import { RondaAssign } from './RondaAssign';
 
@@ -11,6 +11,7 @@ export interface RondaActions {
   onResume?: () => void;
   onResend?: (msgId: string) => void;
   onAssign?: (taskId: string, botId: string) => void;
+  onConvene?: (draft: { participants: string[]; question: string }) => void;
 }
 
 export function RondaRowCard({ row, actions, onDone }: { row: RondaRow; actions: RondaActions; onDone: () => void }) {
@@ -23,6 +24,9 @@ export function RondaRowCard({ row, actions, onDone }: { row: RondaRow; actions:
           <div className="truncate font-medium">{row.title}</div>
           <div className="text-neutral-400">{row.detail} · {row.age}</div>
         </div>
+        {actions.onConvene && (
+          <Button size="xs" variant="secondary" onClick={() => { actions.onConvene?.(meetingFromItem(item, row.title)); onDone(); }}>Convocar reunião</Button>
+        )}
         {row.action === 'resend' && item.kind === 'hop' && actions.onResend && (
           <Button size="xs" variant="secondary" onClick={() => { actions.onResend?.(item.msgId); onDone(); }}>Liberar</Button>
         )}

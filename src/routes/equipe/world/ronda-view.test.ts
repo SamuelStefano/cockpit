@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { VillagePanel } from '../../../../shared/village-panel';
-import { ageText, rondaView } from './ronda-view';
+import { ageText, meetingFromItem, rondaView } from './ronda-view';
 
 const NOW = 100 * 3_600_000;
 const panel: VillagePanel = {
@@ -34,5 +34,14 @@ describe('rondaView', () => {
 
   it('formats ages', () => {
     expect(ageText(10_000)).toBe('agora');
+  });
+});
+
+describe('meetingFromItem', () => {
+  it('maps items to participants and question', () => {
+    expect(meetingFromItem({ kind: 'question', key: 'q:a', agentId: 'a', since: 1 }, 'T')).toEqual({ participants: ['a'], question: 'T' });
+    expect(meetingFromItem({ kind: 'hop', key: 'h:1', msgId: '1', from: 'a', to: 'b', cause: 'paused' as never, resendable: true, since: 1 }, 'T').participants).toEqual(['a', 'b']);
+    expect(meetingFromItem({ kind: 'hop', key: 'h:1', msgId: '1', from: 'a', to: 'a', cause: 'paused' as never, resendable: true, since: 1 }, 'T').participants).toEqual(['a']);
+    expect(meetingFromItem({ kind: 'pause', key: 'pause', by: null, since: 1 }, 'T').participants).toEqual([]);
   });
 });

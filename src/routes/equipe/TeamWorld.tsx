@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { TeamBot } from '../../../shared/protocol';
 import type { TeamState } from '../../../shared/team-state';
 import type { TeamMessage } from '../../../shared/team-messages';
@@ -103,6 +103,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
   const [panel, setPanel] = useState(false);
   const [miniOpen, setMiniOpen] = useState(true);
   const [picked, setPicked] = useState<string[]>([]);
+  const [draft, setDraft] = useState({ question: '', n: 0 });
   const [demoTalk, dispatchDemo] = useReducer(talkReducer, initialTalk);
   const [side, setSide] = useState<'top' | 'bottom'>('bottom');
   const [talkId, setTalkId] = useState<string | null>(null);
@@ -158,9 +159,15 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
   const nameOf = useMemo(() => botNamer(demo ? DEMO_TEAM : bots), [demo, bots]);
   const taskTitle = useMemo(() => (id: string) => (demo ? DEMO_TASK_TITLES[id] : ronda?.taskTitles?.get(id)), [demo, ronda?.taskTitles]);
   const round = useRonda(feed, nameOf, taskTitle);
+  const convene = useCallback((d: { participants: string[]; question: string }) => {
+    setPicked(d.participants.slice(0, MEETING_LIMITS.maxParticipants));
+    setDraft((p) => ({ question: d.question, n: p.n + 1 }));
+    setPanel(true);
+    round.setOpen(false);
+  }, [round]);
   const rondaActions = useMemo((): RondaActions => (demo
     ? { bots: DEMO_TEAM, questions: [] }
-    : { bots, questions: ronda?.questions ?? [], onAnswer: ronda?.onAnswer, onResume: ronda?.onResume, onResend: ronda?.onResend, onAssign: ronda?.onAssign }), [demo, bots, ronda]);
+    : { bots, questions: ronda?.questions ?? [], onAnswer: ronda?.onAnswer, onResume: ronda?.onResume, onResend: ronda?.onResend, onAssign: ronda?.onAssign, onConvene: convene }), [demo, bots, ronda, convene]);
   const [carrierOpen, setCarrierOpen] = useState(false);
   useEffect(() => { world.current?.setPanel?.(village); }, [village, ready]);
   useEffect(() => { if (!village.carrier) setCarrierOpen(false); }, [village.carrier]);
@@ -302,6 +309,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
           {v2 && <FishingHud chipClass={`${chip} ${chipOff}`} />}
           {panel && (
             <MeetingPanel
+              key={draft.n} initialQuestion={draft.question}
               bots={demo ? DEMO_TEAM : bots} running={!!meeting} picked={picked} onPick={setPicked} onClose={() => setPanel(false)}
               onStart={(i) => { if (demo) setDemoMeet(true); else onMeetingStart(i); }}
             />

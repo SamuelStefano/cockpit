@@ -7,6 +7,7 @@ interface MeetingPanelProps {
   bots: TeamBot[];
   running: boolean;
   picked: string[];
+  initialQuestion?: string;
   onPick: (ids: string[]) => void;
   onStart: (input: MeetingInput) => void;
   onClose: () => void;
@@ -15,8 +16,8 @@ interface MeetingPanelProps {
 const btn = 'rounded-md border px-3 py-1.5 text-xs font-medium disabled:opacity-40 pointer-coarse:min-h-11';
 
 // Convocar = the same `team-meeting-start` frame `deckctl meeting start` sends.
-export function MeetingPanel({ bots, running, picked, onPick, onStart, onClose }: MeetingPanelProps) {
-  const [question, setQuestion] = useState('');
+export function MeetingPanel({ bots, running, picked, initialQuestion = '', onPick, onStart, onClose }: MeetingPanelProps) {
+  const [question, setQuestion] = useState(initialQuestion);
   const [note, setNote] = useState<string | null>(null);
   const eligible = useMemo(() => bots.filter((b) => !botBlock(b)), [bots]);
   const moderatorId = picked.includes(defaultModeratorId(eligible)) ? defaultModeratorId(eligible) : (picked[0] ?? '');
