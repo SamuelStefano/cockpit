@@ -51,3 +51,36 @@ describe('vercel.json static pages', () => {
     }
   });
 });
+
+describe('app CSP hosts (vercel.json and deploy/web/nginx.conf)', () => {
+  const vercelCsp = value(rules.find((r) => r.source === '/((?!sandbox/).*)')!, 'Content-Security-Policy');
+  const nginxCsp = /set \$csp "([^"]+)"/.exec(readFileSync(resolve(__dirname, '../../deploy/web/nginx.conf'), 'utf8'))![1];
+  const directive = (csp: string, name: string) => (csp.split(';').map((d) => d.trim()).find((d) => d.startsWith(`${name} `)) ?? '').split(/\s+/).slice(1);
+
+  it.each([['vercel', vercelCsp], ['nginx', nginxCsp]])('%s: connect-src lists every WebSocket host, no bare wss:', (_, csp) => {
+    const connect = directive(csp, 'connect-src');
+    expect(connect).not.toContain('wss:');
+    expect(connect).not.toContain('https:');
+    for (const host of ['wss://deck-relay.devfellowship.com', 'https://deck-relay.devfellowship.com', 'wss://deck-relay.163-176-220-63.sslip.io', 'wss://api.elevenlabs.io', 'wss://ikxtdssxmcgipyfpwmar.supabase.co']) {
+      expect(connect).toContain(host);
+    }
+  });
+
+  it.each([['vercel', vercelCsp], ['nginx', nginxCsp]])('%s: images only from the app, data: and blob:', (_, csp) => {
+    expect(directive(csp, 'img-src')).toEqual(["'self'", 'data:', 'blob:']);
+  });
+
+  it.each([['vercel', vercelCsp], ['nginx', nginxCsp]])('%s: frames keep https: for sandbox previews but drop data:', (_, csp) => {
+    expect(directive(csp, 'frame-src')).toEqual(["'self'", 'blob:', 'https:']);
+  });
+
+  it('the hosts the client dials are in the CSP', async () => {
+    const { DEFAULT_RELAY_WS } = await import('../cockpit/session');
+    const scribe = readFileSync(resolve(__dirname, '../components/chat/call/scribe-capture.ts'), 'utf8');
+    const scribeOrigin = new URL(/SCRIBE_URL = '([^']+)'/.exec(scribe)![1]).origin;
+    for (const csp of [vercelCsp, nginxCsp]) {
+      expect(directive(csp, 'connect-src')).toContain(new URL(DEFAULT_RELAY_WS).origin);
+      expect(directive(csp, 'connect-src')).toContain(scribeOrigin);
+    }
+  });
+});

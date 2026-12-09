@@ -10,7 +10,7 @@ export function UsedByStack({ ids, bots }: { ids: string[]; bots: TeamBot[] }) {
       {users.slice(0, 3).map((b, i) => (
         <span key={b.id} className={`rounded-full ring-2 ring-neutral-900 ${i ? '-ml-1.5' : ''}`}><Mascot mascot={b.mascot} size={22} name={b.name} /></span>
       ))}
-      <span className="ml-2 text-[12px] text-neutral-500">{users.length > 3 ? users.length : usedByLabel(users.length)}</span>
+      <span className="ml-2 whitespace-nowrap text-[12px] text-neutral-500">{users.length > 3 ? users.length : usedByLabel(users.length)}</span>
     </span>
   );
 }

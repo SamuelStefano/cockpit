@@ -251,4 +251,16 @@ describe('meeting frames', () => {
     expect(frame.items[0].answers[0].text).toBe('');
     delete process.env.COCKPIT_TEAM_MEETINGS;
   });
+  it('drops ronda unblock frames from a student before touching anything', async () => {
+    await handle(ws, { t: 'team-message-resend', id: 'mheld0001' }, 'student');
+    await handle(ws, { t: 'planner-task-assign', id: 't1', botId: 'capo1' }, 'student');
+    expect(bc.send).not.toHaveBeenCalled();
+    expect(bc.broadcast).not.toHaveBeenCalled();
+    expect(team.getTeam).not.toHaveBeenCalled();
+  });
+
+  it('refuses an invalid assign from an admin', async () => {
+    await handle(ws, { t: 'planner-task-assign', id: 't1', botId: '../x' }, 'admin');
+    expect(bc.send).toHaveBeenCalledWith(ws, { t: 'error', message: 'task inválida' });
+  });
 });

@@ -2,11 +2,14 @@
 // agent; its id is the relay's agent id. The relay owns this metadata and sends
 // it to the account's tabs as a `boxes` frame; boxes themselves never see it.
 
+import type { BoxPower } from './box-power';
+
 export interface BoxInfo {
   id: string;
   label: string;
   online: boolean;
   lastSeen: string | null;
+  power?: BoxPower;
 }
 
 export interface BoxesFrame {

@@ -2,6 +2,8 @@
 // REGRA (squad L3): types-only — zero import de node:*/fs. O bundle do browser
 // importa este arquivo.
 
+import type { Blocker } from './blockers';
+import type { BoxPowerAction, BoxPowerResult } from './box-power';
 import type { AreaBudget, AreaId, CanvasBoard, CanvasCard, CanvasFlow, CanvasFlowRun, CanvasGraph, CanvasPos, CardPlain, CardStatus, OrchestratorActivity, OrchestratorInfo, SessionPeek, TermStats } from './canvas';
 import type { DepartmentId } from './departments';
 import type { AreaUsage } from './canvas-budget';
@@ -517,6 +519,7 @@ export interface BotFile { path: string; size: number; mtime: number }
 // Aba Computador: não há VM por bot — o computador é esta máquina, e o que é do
 // bot é o workspace. `preview` = últimas linhas do terminal dele, já sem bytes de
 // controle; vazio quando o terminal ainda não existe ou o caller não é admin.
+// `cwd`: caminho na box só para admin; student recebe o rótulo 'workspace'.
 export interface BotComputer {
   cwd: string;
   files: number;
@@ -886,6 +889,10 @@ export type ClientMsg =
   | { t: 'cron-save'; cron: Cron }
   | { t: 'cron-delete'; id: string }
   | { t: 'cron-run'; id: string }
+  | { t: 'blocker-get' }
+  | { t: 'blocker-add'; reqId: string; owner: string; text: string }
+  | { t: 'blocker-done'; reqId: string; id: string }
+  | { t: 'blocker-push-subscribe'; endpoint: string }
   | { t: 'team-get' }
   | { t: 'team-save'; bot: TeamBotInput }
   | { t: 'team-delete'; id: string }
@@ -926,6 +933,8 @@ export type ClientMsg =
   | { t: 'team-computer-get'; botId: string }
   | { t: 'team-wall-get' }
   | { t: 'village-panel-get' }
+  | { t: 'team-message-resend'; id: string }
+  | { t: 'planner-task-assign'; id: string; botId: string }
   | { t: 'skill-list' }
   | { t: 'versions-list'; kind: VersionKind; id: string }
   | { t: 'versions-diff'; kind: VersionKind; id: string; from: string; to: string }
@@ -963,6 +972,8 @@ export type ClientMsg =
   | { t: 'admin-cli-update' }
   | { t: 'admin-deck-restart'; mode: 'idle' | 'now' }
   | { t: 'admin-deck-off'; force?: boolean }
+  // Owner-only, sent over a connection that targets the box itself (shared/box-power.ts).
+  | { t: 'box-power-set'; action: BoxPowerAction; confirm?: true; force?: true }
   // External ACP agents (shared/agents.ts). Admin-only by authorize's default-deny;
   // a custom command is a subprocess the box will spawn: root-only (relay) on the
   // owner's own box (engine), validated in server/agents/custom-agent.ts.
@@ -1156,6 +1167,8 @@ export type ServerMsg =
   | { t: 'team-meeting'; item: TeamMeeting }
   | { t: 'heavy'; executor: ExecutorState; jobs: HeavyJob[] }
   | { t: 'team-pending'; items: TeamPendingQuestion[] }
+  | { t: 'blockers'; items: Blocker[]; failed?: boolean; pushKey?: string }
+  | { t: 'blocker-result'; reqId: string; ok: boolean; id?: string; created?: boolean; recovered?: string; error?: string }
   | { t: 'team-files'; botId: string; items: BotFile[]; error?: string }
   | { t: 'team-file'; botId: string; path: string; mime?: string; size?: number; mtime?: number; dataB64?: string; error?: string }
   | { t: 'deliverables'; items: BotFile[]; error?: string }
@@ -1256,6 +1269,7 @@ export type ServerMsg =
   | { t: 'usage-stats'; stats: UsageStats }
   | { t: 'health'; health: AdminHealth }
   | { t: 'admin-op'; ok: boolean; message: string }
+  | BoxPowerResult
   | { t: 'mcps'; state: McpsState }
   | { t: 'connections'; items: Connection[] }
   | { t: 'provider-probe'; result: ProbeResult }

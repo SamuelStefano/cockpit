@@ -27,6 +27,7 @@ the agent that runs on the user's machine and dials OUT to the relay (no open po
 | chats, agents, skills, contexts, model/effort | `references/sessions-and-models.md` |
 | scheduled prompts, private secrets/scripts | `references/crons-and-drops.md` |
 | the personal Kanban in the header, `deckctl task`, ref and tag | `references/kanban.md` |
+| a bot is blocked waiting on the person, the "Precisa de você" strip, `deckctl blocker` | `references/sessions-and-models.md` |
 | something is broken or offline | `references/troubleshooting.md` |
 
 Read only the file for the topic. For a first-time setup, follow this order: machine →

@@ -5,6 +5,10 @@ import { getTeam } from '../team';
 import { listBotFiles, readBotFile, writeBotFile } from '../team-files';
 import { botComputer } from '../team-computer';
 import { recordSave } from '../agents-repo/history';
+import { realpathSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { botsRoot } from '../engine/restricted-profile';
+import { redactSecrets } from '../redact-secrets';
 import { send } from './broadcast';
 
 // Only a bot of this account's team: a leftover workspace of a deleted bot, or
@@ -52,8 +56,34 @@ export async function sendBotComputer(ws: WebSocket, botId: unknown, role: Role 
   else send(ws, { t: 'team-computer', botId: echo, computer: role === 'admin' ? r : studentView(r) });
 }
 
-// Student sees what the bot is doing (step, tool), never its pane, diff or command text.
+export const STUDENT_BOT_CWD = 'workspace';
+
+// Student sees what the bot is doing (step, tool), never its pane, diff, command text
+// or where the workspace lives on the box (COCKPIT_BOTS_DIR can sit outside HOME).
 function studentView(c: BotComputer): BotComputer {
-  const live = c.live ? { at: c.live.at, status: c.live.status, step: c.live.step, stepIndex: c.live.stepIndex, stepTotal: c.live.stepTotal, tool: c.live.tool } : undefined;
-  return { ...c, preview: [], ...(live ? { live } : {}) };
+  const live = c.live ? { at: c.live.at, status: c.live.status, step: studentStep(c.live.step, c.cwd), stepIndex: c.live.stepIndex, stepTotal: c.live.stepTotal, tool: c.live.tool } : undefined;
+  return { ...c, cwd: STUDENT_BOT_CWD, preview: [], ...(live ? { live } : {}) };
+}
+
+const WORKSPACE_PATH_END = String.raw`(?:/[^\s'"\`)\]]*)?`;
+const escapeRe = (v: string) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+function pathForms(p: string): string[] {
+  if (!p) return [];
+  const resolved = resolve(p);
+  let real = resolved;
+  try { real = realpathSync(resolved); } catch { /* a path that does not exist has no symlink to follow */ }
+  return [...new Set([p.replace(/\/+$/, ''), resolved, real])].filter((x) => x.length > 1);
+}
+
+// The step is the bot's own free text: scrub it again here instead of trusting every
+// writer of the live record, and hide the workspace, the bots root and home paths like `cwd`.
+export function studentStep(step: string | undefined, cwd: string, home = process.env.HOME ?? '', botsDir = botsRoot()): string | undefined {
+  if (!step) return step;
+  const homeDir = home.length > 1 ? home.replace(/\/+$/, '') : '';
+  const abs = homeDir && cwd.startsWith('~/') ? `${homeDir}${cwd.slice(1)}` : cwd;
+  let out = redactSecrets(step);
+  for (const p of [...pathForms(abs), cwd.replace(/\/+$/, '')].filter((x) => x.length > 1).sort((a, b) => b.length - a.length)) out = out.split(p).join(STUDENT_BOT_CWD);
+  for (const root of pathForms(botsDir)) out = out.replace(new RegExp(`${escapeRe(root)}${WORKSPACE_PATH_END}`, 'g'), STUDENT_BOT_CWD);
+  return homeDir ? out.split(homeDir).join('~') : out;
 }

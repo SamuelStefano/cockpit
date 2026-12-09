@@ -9,6 +9,8 @@ export interface VillagePanelApi {
   villagePanel: VillagePanel | null;
   // Pull only: whoever shows the panel polls while it is visible.
   onVillagePanelGet: () => void;
+  onHopResend: (id: string) => void;
+  onTaskAssign: (id: string, botId: string) => void;
 }
 
 export function useVillagePanel(send: (m: ClientMsg) => boolean): { api: VillagePanelApi; onMsg: (msg: ServerMsg) => boolean } {
@@ -24,5 +26,7 @@ export function useVillagePanel(send: (m: ClientMsg) => boolean): { api: Village
     return true;
   }, []);
   const onVillagePanelGet = useCallback(() => { send({ t: 'village-panel-get' }); }, [send]);
-  return { api: { villagePanel, onVillagePanelGet }, onMsg };
+  const onHopResend = useCallback((id: string) => { send({ t: 'team-message-resend', id }); }, [send]);
+  const onTaskAssign = useCallback((id: string, botId: string) => { send({ t: 'planner-task-assign', id, botId }); }, [send]);
+  return { api: { villagePanel, onVillagePanelGet, onHopResend, onTaskAssign }, onMsg };
 }

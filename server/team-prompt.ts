@@ -10,7 +10,13 @@ import { handoffPromptBlock } from './team-rotate';
 
 const MAX_IDENTITY_BYTES = 16 * 1024;
 
-const EXECUTOR_RULE = (name: string) => `Trabalho pesado (suíte de testes, build, e2e, render) nunca roda nesta máquina. Rode no executor: \`deckctl heavy run <repo> <branch> --as ${/\s/.test(name) ? JSON.stringify(name) : name} --wait -- <comando>\`. Se o executor estiver desligado, o job espera na fila: avise o humano em vez de rodar localmente.`;
+const shellName = (name: string) => (/\s/.test(name) ? JSON.stringify(name) : name);
+
+const EXECUTOR_RULE = (name: string) => `Trabalho pesado (suíte de testes, build, e2e, render) nunca roda nesta máquina. Rode no executor: \`deckctl heavy run <repo> <branch> --as ${shellName(name)} --wait -- <comando>\`. Se o executor estiver desligado, o job espera na fila: avise o humano em vez de rodar localmente.`;
+
+const BLOCKER_RULE = (name: string) => `Travou esperando o humano: \`deckctl blocker add "<o que ele precisa fazer>" --owner ${shellName(name)}\` (curto, sem segredos); resolvido: \`deckctl blocker done <id>\`.`;
+
+const PC_RULE = 'Nunca faça ssh no PC da pessoa na mão; trabalho pesado lá só via `deckctl heavy run`.';
 
 // The Deck only serves a bot's files from its own workspace, and a `full` bot may
 // run somewhere else: "save in your working directory" left its images unreadable.
@@ -52,6 +58,7 @@ export function buildBotIdentity(bot: TeamBot, team: TeamBot[], memories?: Memor
     for (const b of team) lines.push(rosterLine(b, byId, team));
     lines.push('', 'Tarefas: as que você é dona aparecem em `team_tasks`. Quando o trabalho de uma delas deixa a sua área, passe-a com `team_handoff`, preenchendo os quatro campos (feito, falta, por que troca de mão, ponto da troca) junto com quem vai receber; ele vira o dono e você segue como consultor.');
   }
+  if (bot.profile === 'full') lines.push('', BLOCKER_RULE(bot.name), PC_RULE);
   if (executorOn && bot.profile === 'full') lines.push('', EXECUTOR_RULE(bot.name));
   const text = lines.join('\n');
   const bytes = new TextEncoder().encode(text);

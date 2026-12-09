@@ -4,7 +4,7 @@ import { buildVillagePanel, type VillagePanelInput } from './village-panel';
 
 const panel = (now: number, over: Partial<VillagePanelInput> = {}) => buildVillagePanel({
   agentIds: ['a'], pause: { paused: false, since: null, by: null }, log: [], asking: new Map(), working: () => false,
-  tasks: [{ column: 'today' }], alerts: [], now, ...over,
+  tasks: [{ id: 't0', createdAt: 0, column: 'today' }], alerts: [], now, ...over,
 });
 
 describe('village alerts', () => {
@@ -32,7 +32,7 @@ describe('village alerts', () => {
   });
 
   it('counts open tasks without backlog and done, unowned included', () => {
-    const p = panel(0, { tasks: [{ column: 'today' }, { column: 'week', ownerBotId: 'a' }, { column: 'backlog' }, { column: 'done' }] });
-    expect(p.openTasks).toEqual({ total: 2, unowned: 1 });
+    const p = panel(0, { tasks: [{ id: 't1', createdAt: 5, column: 'today' }, { id: 't2', createdAt: 1, column: 'week', ownerBotId: 'a' }, { id: 't3', createdAt: 1, column: 'backlog' }, { id: 't4', createdAt: 1, column: 'done' }] });
+    expect(p.openTasks).toEqual({ total: 2, unowned: 1, unownedItems: [{ id: 't1', since: 5 }] });
   });
 });

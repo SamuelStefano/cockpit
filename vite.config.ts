@@ -26,6 +26,7 @@ export default defineConfig({
       registerType: 'autoUpdate',
       workbox: {
         globPatterns: [],
+        importScripts: ['push-sw.js'],
         navigateFallback: null,
         runtimeCaching: [],
         cleanupOutdatedCaches: true,

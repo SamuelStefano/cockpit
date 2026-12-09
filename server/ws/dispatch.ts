@@ -31,6 +31,7 @@ import { refreshAgentSource, removeAgentSource } from '../agent-source';
 import { agentBuilderTurn } from '../engine/triage';
 import { sendMeetings, startMeetingFrame } from './team-meeting-frames';
 import { cancelHeavyFrame, switchHeavyFrame, runHeavyFrame, sendHeavy } from './heavy-frames';
+import { boxPowerFrame } from './box-power-frames';
 import { cleanBuildRequest } from './agent-build';
 import { parseTtsText, synthesize, mintSttToken } from '../tts';
 import { sendTeamMessages, sendTeamPaused, setTeamPause } from './team-frames';
@@ -39,9 +40,12 @@ import { refuseReady, sendVillage, sendVillagePlan, setVillageConfig } from './v
 import { sendTeamState } from './team-state-frames';
 import { sendTeamWall } from './team-wall-frames';
 import { sendVillagePanel } from './village-panel-frames';
+import { resendHeldMessage } from './ronda-frames';
+import { assignOwner } from '../../shared/ronda';
 import { sendTalk, sendTalkMessage } from './team-talk';
 import { sendWatch, stopWatch } from './team-watch';
 import { clearBotQuestion, sendTeamPending } from './team-pending-frames';
+import { handleBlockerFrame } from './blocker-frames';
 import { sendSessionFile } from './session-file-frames';
 import { sendDeliverable, sendDeliverables } from './deliverables-frames';
 import { saveBotFile, sendBotComputer, sendBotFile, sendBotFiles } from './team-files-frames';
@@ -410,7 +414,7 @@ export async function handle(ws: WebSocket, msg: ClientMsg, role?: Role, ctx: Ha
     // at all (linking itself is local-only); dflUpdatedAt is stamped from the
     // task's own updated_at so the FIRST conflict check has a real baseline.
     case 'dfl-task-link': {
-      if (msg.confirm !== true) { send(ws, { t: 'dfl-task-write', reqId: msg.reqId, ok: false, message: 'confirmação obrigatória' }); return; }
+      if ((msg.confirm as unknown) !== true) { send(ws, { t: 'dfl-task-write', reqId: msg.reqId, ok: false, message: 'confirmação obrigatória' }); return; }
       const cardId = String(msg.cardId ?? '');
       const taskId = String(msg.taskId ?? '');
       const board0 = await readBoard();
@@ -438,7 +442,7 @@ export async function handle(ws: WebSocket, msg: ClientMsg, role?: Role, ctx: Ha
     // (findDeliveryInSnapshot), not each id trusted independently.
     case 'dfl-task-create-link': {
       if (!CONFIG.localOnly) { send(ws, { t: 'dfl-task-write', reqId: msg.reqId, ok: false, message: 'escrita DFL só no loopback' }); return; }
-      if (msg.confirm !== true) { send(ws, { t: 'dfl-task-write', reqId: msg.reqId, ok: false, message: 'confirmação obrigatória' }); return; }
+      if ((msg.confirm as unknown) !== true) { send(ws, { t: 'dfl-task-write', reqId: msg.reqId, ok: false, message: 'confirmação obrigatória' }); return; }
       const cardId = String(msg.cardId ?? '');
       const board0 = await readBoard();
       const cardBefore = board0.cards.find((c) => c.id === cardId);
@@ -1023,6 +1027,13 @@ export async function handle(ws: WebSocket, msg: ClientMsg, role?: Role, ctx: Ha
       send(ws, { t: 'crons', items: visibleCrons(await deleteCron(msg.id), role) });
       return;
     }
+    case 'blocker-get':
+    case 'blocker-add':
+    case 'blocker-done':
+    case 'blocker-push-subscribe': {
+      handleBlockerFrame(ws, msg);
+      return;
+    }
     case 'team-get': {
       send(ws, { t: 'team', bots: await getTeam() });
       sendTeamPaused(ws);
@@ -1093,6 +1104,28 @@ export async function handle(ws: WebSocket, msg: ClientMsg, role?: Role, ctx: Ha
       await sendVillagePanel(ws);
       return;
     }
+    case 'team-message-resend': {
+      if (role !== 'admin') return;
+      const r = await resendHeldMessage(msg.id);
+      if (!r.ok) { send(ws, { t: 'error', message: r.reason }); return; }
+      await sendVillagePanel(ws, true);
+      return;
+    }
+    case 'planner-task-assign': {
+      if (role !== 'admin') return;
+      if (typeof msg.id !== 'string' || msg.id.length > 64 || typeof msg.botId !== 'string' || !/^[a-z0-9]{4,24}$/.test(msg.botId)) { send(ws, { t: 'error', message: 'task inválida' }); return; }
+      const teamIds = (await getTeam()).map((b) => b.id);
+      let error: string | undefined;
+      const tasks = await updateTasks((list) => {
+        const r = assignOwner(list, msg.id, msg.botId, teamIds, Date.now());
+        if (!r.ok) { error = r.reason; return list; }
+        return r.tasks;
+      });
+      if (error) { send(ws, { t: 'error', message: error }); return; }
+      emitPlannerMsg({ t: 'planner-board', tasks });
+      await sendVillagePanel(ws, true);
+      return;
+    }
     case 'team-state-get': {
       await sendTeamState(ws, msg, role);
       return;
@@ -1140,6 +1173,10 @@ export async function handle(ws: WebSocket, msg: ClientMsg, role?: Role, ctx: Ha
     }
     case 'heavy-switch': {
       await switchHeavyFrame(ws, msg.paused);
+      return;
+    }
+    case 'box-power-set': {
+      await boxPowerFrame(ws, msg);
       return;
     }
     case 'heavy-cancel': {

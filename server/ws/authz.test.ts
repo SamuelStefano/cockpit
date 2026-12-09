@@ -57,6 +57,14 @@ describe('authorize', () => {
     expect(authorize('admin', 'totally-new-msg' as never)).toBe(true);
   });
 
+  it('blocker text and push registration are for the owner/admin only', () => {
+    for (const t of ['blocker-get', 'blocker-add', 'blocker-done', 'blocker-push-subscribe'] as const) {
+      expect(authorize('student', t)).toBe(false);
+      expect(authorize('student', t, false, true)).toBe(false);
+      expect(authorize('admin', t)).toBe(true);
+    }
+  });
+
   it('drop privado é admin-only: student negado nos 4 frames', () => {
     for (const t of ['drop-put', 'drop-list', 'drop-open', 'drop-rm'] as const) {
       expect(authorize('student', t)).toBe(false);
@@ -110,7 +118,7 @@ describe('authorize', () => {
       'points-dfl-get', 'points-dfl-sync', 'points-dfl-change', 'points-dfl-invoice',
       'pontos-agent-tasks', 'drafts-get', 'drafts-op',
       'admin-env-set', 'admin-env-unset', 'admin-mcp-add', 'admin-mcp-remove',
-      'admin-cli-install', 'admin-cli-update', 'admin-deck-restart', 'admin-deck-off', 'heavy-switch',
+      'admin-cli-install', 'admin-cli-update', 'admin-deck-restart', 'admin-deck-off', 'heavy-switch', 'box-power-set',
       'agent-add-custom', 'agent-probe-draft', 'provider-probe',
       'claude-import-scan', 'claude-import-apply',
       'versions-restore', 'team-ws-repos-get', 'team-ws-connect',
@@ -208,10 +216,24 @@ describe('own box frames', () => {
     }
   });
 
-  it('every account reads and merges PRs with its own box gh login', () => {
-    for (const t of ['prs-get', 'prs-detail-get', 'prs-diff-get', 'prs-session-get', 'prs-merge'] as const) {
+  it('every account reads PRs with the box gh login', () => {
+    for (const t of ['prs-get', 'prs-detail-get', 'prs-diff-get', 'prs-session-get'] as const) {
       expect(ROOT_ONLY.has(t)).toBe(false);
       expect(authorize('student', t)).toBe(true);
+      expect(authorize('admin', t)).toBe(true);
+    }
+  });
+
+  it('only admin merges a PR with the box gh login', () => {
+    expect(ROOT_ONLY.has('prs-merge')).toBe(false);
+    expect(authorize('student', 'prs-merge')).toBe(false);
+    expect(authorize('student', 'prs-merge', false, true)).toBe(false);
+    expect(authorize('admin', 'prs-merge')).toBe(true);
+  });
+
+  it('student cannot unblock the village round: answer, resume, resend, assign stay admin', () => {
+    for (const t of ['team-talk-send', 'team-pause-set', 'team-message-resend', 'planner-task-assign', 'planner-task-save'] as const) {
+      expect(authorize('student', t)).toBe(false);
       expect(authorize('admin', t)).toBe(true);
     }
   });

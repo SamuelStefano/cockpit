@@ -44,6 +44,15 @@ describe('boxStore', () => {
     const f = parseBoxes({ boxes: [{ id: 'nope', label: 'x' }, { id: A, label: 'a‮b', online: true }] })!;
     expect(f.boxes).toHaveLength(1);
     expect(f.boxes[0].label).toBe('a b');
+    expect(f.boxes[0].power).toBeUndefined();
+  });
+  it('re-validates the power of each box', () => {
+    const f = parseBoxes({ boxes: [
+      { id: A, label: 'a', power: { state: 'off', canPowerOff: 'yes', canPauseHeavy: true, onCommand: 'x\u001b', at: 5 } },
+      { id: B, label: 'b', power: { state: 'boom' } },
+    ] })!;
+    expect(f.boxes[0].power).toEqual({ state: 'off', canPowerOff: false, canPauseHeavy: true, onCommand: null, at: 5 });
+    expect(f.boxes[1].power).toBeUndefined();
   });
   it('current box prefers the saved one', () => {
     boxStore.applyFrame(frame({ box: B }) as unknown as Record<string, unknown>);

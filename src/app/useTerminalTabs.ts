@@ -23,11 +23,13 @@ export function useTerminalTabs(term: TermApi, discoveredTerms: string[] = [], l
   // Sessões tmux vivas no servidor que ainda não estão abertas como aba aqui:
   // permite reanexar (as "branches" persistentes da VPS, visíveis de outro device).
   // `w-*` panes follow a session transcript for the canvas; they are not shells.
-  const attachable = discoveredTerms.filter((id) => !id.startsWith('w-') && !terminals.some((t) => t.id === id));
+  // `bot-*` sessions are a bot's workspace shell: the server only opens them through
+  // Assumir (term-open with botId), so a bare attach would be answered with term-exit.
+  const attachable = discoveredTerms.filter((id) => !id.startsWith('w-') && !id.startsWith('bot-') && !terminals.some((t) => t.id === id));
 
   // Aba com sessão VIVA no servidor. Era `terminals[0]`, que existe sempre (a semente
   // 'main'), então o ponto verde de "tem terminal rodando" ficava aceso pra sempre.
-  const runningTerm = terminals.find((t) => discoveredTerms.includes(t.id));
+  const runningTerm = terminals.find((t) => !t.id.startsWith('bot-') && discoveredTerms.includes(t.id));
 
   const attachExisting = (id: string) => {
     // Sessão descoberta no servidor pode ser `term-NNN` acima do contador atual;

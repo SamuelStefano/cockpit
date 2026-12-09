@@ -1,5 +1,6 @@
 import { isBoxId, sanitizeBoxLabel, type BoxInfo, type BoxesFrame } from '../../shared/boxes';
 import type { ClientMsg } from '../../shared/protocol';
+import { parseBoxPower } from '../../shared/box-power';
 import { loadPref, savePref, removePref } from '../lib/persist';
 import { toast } from '../components/primitives/toast-bus';
 
@@ -33,11 +34,13 @@ export function parseBoxes(m: Record<string, unknown>): BoxesFrame | null {
   for (const raw of m.boxes.slice(0, MAX_BOXES)) {
     const b = raw as Partial<BoxInfo> | null;
     if (!b || !isBoxId(b.id)) continue;
+    const power = parseBoxPower(b.power);
     boxes.push({
       id: b.id.toLowerCase(),
       label: sanitizeBoxLabel(b.label),
       online: b.online === true,
       lastSeen: typeof b.lastSeen === 'string' ? b.lastSeen : null,
+      ...(power ? { power } : {}),
     });
   }
   const id = (v: unknown) => (isBoxId(v) ? v.toLowerCase() : null);

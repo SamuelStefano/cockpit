@@ -32,7 +32,7 @@ export function MobileChatsHeader({ views, onOpenAgent, onTeam }: MobileChatsHea
         </div>
       )}
       {pending > 0 && onTeam && (
-        <button type="button" onClick={onTeam} className={`flex h-9 w-full items-center gap-2 rounded-lg bg-orange-500/10 px-2.5 text-left text-[13px] text-orange-200 ${tokens.focusRing}`}>
+        <button type="button" onClick={onTeam} className={`flex min-h-11 w-full items-center gap-2 rounded-lg bg-orange-500/10 px-2.5 text-left text-[13px] text-orange-200 ${tokens.focusRing}`}>
           <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-orange-500" />
           <span className="min-w-0 flex-1 truncate">{requestsLabel(pending)}</span>
           <Icon name="chevronRight" size={14} />

@@ -1,5 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BoxPowerSwitch } from './BoxPowerSwitch';
 import type { BoxPower } from './box-power-view';
 
@@ -10,6 +11,8 @@ const setup = (power: Partial<BoxPower> = {}, inFlight = 0) => {
   const main = screen.getByRole('button', { name: /Energia de PC/ });
   return { main, onPauseHeavy, onDeckOff };
 };
+
+afterEach(cleanup);
 
 describe('BoxPowerSwitch', () => {
   it('shows the state and stays locked for a non-owner', () => {
