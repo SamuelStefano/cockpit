@@ -369,15 +369,6 @@ export function isTypingTarget(el: { tagName?: string; isContentEditable?: boole
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable === true;
 }
 
-export function isWorldV2(search: string, stored: string | null | undefined): boolean {
-  const q = new URLSearchParams(search).get('v2');
-  if (q === '1') return true;
-  if (q === '0') return false;
-  return stored !== '0';
-}
-
-export const WORLD_V2_STORAGE_KEY = 'deck.world.v2';
-
 export function gaitAnim(meta: BotsMeta, running: boolean): { anim: BotAnim; scale: number } {
   if (!running) return { anim: 'walk', scale: 1 };
   return meta.animations.run ? { anim: 'run', scale: 1 } : { anim: 'walk', scale: 1.6 };

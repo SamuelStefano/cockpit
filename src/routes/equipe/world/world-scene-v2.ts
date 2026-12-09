@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { stepSpeed, clampSpeed, avatarStep, gaitScale, playerTicks } from './world-speed';
 import { DUST_ANCHOR, DUST_FPS, DUST_FRAME, DUST_FRAMES, DUST_POOL, dustAllowed, dustTick, lookahead, surfaceOfProps, stickRuns } from './world-run';
-import type { WorldHandle, WorldOptions } from './world-scene';
+import type { WorldHandle, WorldOptions } from './world-handle';
 import type { NpcView, WorldView } from './world-state';
 import { isDepartmentId, departmentById, type DepartmentId } from '../../../../shared/departments';
 import type { MinimapSnapshot } from './world-minimap';
@@ -249,11 +249,11 @@ class WorldSceneV2 extends Phaser.Scene {
     this.buildWall();
     this.buildPanel();
     this.buildDust();
-    this.buildTraffic();
+    if (this.opts.passeio) this.buildTraffic();
     this.buildAvatar();
     this.buildCars();
     this.buildActions();
-    this.buildFishing();
+    if (this.opts.passeio) this.buildFishing();
     this.bindInput();
     this.buildFps();
     this.audio = createVillageAudio();
