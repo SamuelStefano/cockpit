@@ -116,4 +116,37 @@ describe('ChatWithFilePanel', () => {
     fireEvent.click(screen.getAllByTitle('Abrir arquivo')[0]);
     expect(screen.getByText('arquivo sensível')).toBeTruthy();
   });
+
+  it('opens an html markdown link with preview and code, and expands on desktop', () => {
+    const get = vi.fn();
+    render(
+      <ChatWithFilePanel sessionId="s1" files={{ data: { [sessionFileKey('s1', 'out/a.html')]: text('<p>x</p>') }, get }} isMobile={false}>
+        <Markdown md="[a.html](out/a.html)" />
+      </ChatWithFilePanel>,
+    );
+    fireEvent.click(screen.getByText('a.html'));
+    expect(get).toHaveBeenCalledWith('s1', 'out/a.html');
+    expect(screen.getByText('Rodar')).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Código' })).toBeTruthy();
+    const panel = screen.getByRole('complementary');
+    fireEvent.click(screen.getByLabelText('Ampliar'));
+    expect(panel.className).toContain('fixed inset-0');
+    fireEvent.keyDown(panel, { key: 'Escape' });
+    expect(panel.className).not.toContain('fixed');
+    fireEvent.keyDown(panel, { key: 'Escape' });
+    expect(screen.queryByRole('complementary')).toBeNull();
+  });
+
+  it('keeps a way out of the full-screen sheet while an html file is open on a phone', () => {
+    render(
+      <ChatWithFilePanel sessionId="s1" files={{ data: { [sessionFileKey('s1', 'a.html')]: text('<p>x</p>') }, get: vi.fn() }} isMobile>
+        <Markdown md="[page](a.html)" />
+      </ChatWithFilePanel>,
+    );
+    fireEvent.click(screen.getByText('page'));
+    fireEvent.click(screen.getByText('Rodar'));
+    expect(screen.queryByLabelText('Ampliar')).toBeNull();
+    fireEvent.click(screen.getByLabelText('Voltar pro chat'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
 });
