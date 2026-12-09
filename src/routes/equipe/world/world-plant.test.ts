@@ -15,3 +15,16 @@ describe('power plant', () => {
     expect(hitPlant({ x: PLANT.x, y: PLANT.y + 30 })).toBe(false);
   });
 });
+
+describe('plant footprint', () => {
+  it('overlaps no house and blocks its own tiles', async () => {
+    const { WORLD, isBlocked } = await import('./world-map');
+    const { PLANT_TILES } = await import('./world-plant');
+    for (const h of WORLD.houses) {
+      const apart = h.x + h.w <= PLANT_TILES.x0 || h.x > PLANT_TILES.x1 || h.y + h.h <= PLANT_TILES.y0 || h.y > PLANT_TILES.y1;
+      expect(apart, h.id).toBe(true);
+    }
+    expect(isBlocked(PLANT_TILES.x0, PLANT_TILES.y0)).toBe(true);
+    expect(isBlocked(WORLD.avatarSpawn.x, WORLD.avatarSpawn.y)).toBe(false);
+  });
+});

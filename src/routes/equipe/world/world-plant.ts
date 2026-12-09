@@ -5,6 +5,9 @@ export const PLANT: Pt = { x: 1776, y: 1022 };
 const HALF_W = 34;
 const HEIGHT = 76;
 
+const T = 16;
+export const PLANT_TILES = { x0: Math.floor((PLANT.x - HALF_W) / T), x1: Math.floor((PLANT.x + HALF_W) / T), y0: Math.floor((PLANT.y - HEIGHT) / T), y1: Math.floor((PLANT.y + 8) / T) };
+
 export interface PlantBox {
   name: string;
   power: BoxPower;

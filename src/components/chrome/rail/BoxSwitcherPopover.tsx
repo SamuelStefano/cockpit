@@ -4,7 +4,7 @@ import { boxLabel } from '../../../cockpit/boxes-store';
 import { Button, tokens } from '../../primitives';
 import { BoxDot } from '../../sessions/BoxDot';
 import { BoxPowerSwitch } from '../../power/BoxPowerSwitch';
-import type { BoxPower } from '../../power/box-power-view';
+import { hasPowerControls, type BoxPower } from '../../power/box-power-view';
 
 interface BoxSwitcherPopoverProps {
   boxes: BoxInfo[];
@@ -41,7 +41,7 @@ export function BoxSwitcherPopover({ boxes, active, unread, onSelect, onHealth, 
                   <span aria-label={`${count} ${u.red ? 'pedem você' : 'novas'}`} className={`h-4.25 min-w-4.25 rounded-full px-1 text-center text-[10px] font-semibold leading-4.25 ${u.red ? 'bg-red-500 text-white' : 'bg-neutral-100 text-neutral-900'}`}>{count}</span>
                 )}
               </button>
-              {power && onPauseHeavy && onDeckOff && (
+              {hasPowerControls(power) && onPauseHeavy && onDeckOff && (
                 <div className="px-2 pb-2 pt-1">
                   <BoxPowerSwitch name={boxLabel(b)} power={power} onPauseHeavy={(paused) => onPauseHeavy(b.id, paused)} onDeckOff={(force) => onDeckOff(b.id, force)} inFlight={inFlightOf?.(b.id)} onDismissInFlight={() => onDismissInFlight?.(b.id)} />
                 </div>

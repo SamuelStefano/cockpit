@@ -1,5 +1,6 @@
 // Pure layout of the team world, read from the Tiled map in public/world/world.tmj.
 // No Phaser here, so it is unit-testable.
+import { PLANT_TILES } from './world-plant';
 import worldRaw from '../../../../public/world/world.tmj?raw';
 import { isDepartmentId, type DepartmentId } from '../../../../shared/departments';
 
@@ -238,6 +239,8 @@ export function parseWorldMap(m: TiledMap): WorldMap {
   for (const t of trees) blocked.add(key(t.x, t.y, W));
   const flowerBeds = rects('flowerbed').map((o): Bed => ({ x: tileX(o), y: tileY(o), w: Math.round(o.width / TILE), h: Math.round(o.height / TILE) }));
   for (const b of flowerBeds) for (let x = 0; x < b.w; x++) for (let y = 0; y < b.h; y++) blocked.add(key(b.x + x, b.y + y, W));
+
+  for (let x = PLANT_TILES.x0; x <= PLANT_TILES.x1; x++) for (let y = PLANT_TILES.y0; y <= PLANT_TILES.y1; y++) blocked.add(key(x, y, W));
 
   const street = rects('street')[0]!;
   const plaza = rects('plaza')[0]!;

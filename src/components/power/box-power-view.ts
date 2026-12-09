@@ -18,3 +18,5 @@ export const POWER_TONE: Record<BoxPowerState, string> = {
 };
 
 export const canOpenPower = (p: BoxPower): boolean => p.state === 'off' || p.canPowerOff || p.canPauseHeavy;
+
+export const hasPowerControls = (p: BoxPower | undefined): p is BoxPower => !!p && (p.canPowerOff || p.canPauseHeavy || p.onCommand !== null);
