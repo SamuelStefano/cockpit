@@ -28,6 +28,8 @@ import { useWallFeed } from './world/useWallFeed';
 import { useVillagePanelFeed } from './world/useVillagePanelFeed';
 import { RoundButton } from './RoundPanel';
 import type { VillageRoundApi } from '../../cockpit/useVillageRound';
+import { itemHouse } from './world/house-health';
+import type { RondaView } from './world/ronda-view';
 import { botNamer, panelModel, type ClockHold, type PanelFeed } from './world/world-panel';
 import { useWallCues } from './world/useWallCues';
 import { useWorldMute } from './world/useWorldMute';
@@ -158,6 +160,14 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
   const nameOf = useMemo(() => botNamer(demo ? DEMO_TEAM : bots), [demo, bots]);
   const taskTitle = useMemo(() => (id: string) => (demo ? DEMO_TASK_TITLES[id] : ronda?.taskTitles?.get(id)), [demo, ronda?.taskTitles]);
   const round = useRonda(feed, nameOf, taskTitle);
+  const [houseFilter, setHouseFilter] = useState<string | null>(null);
+  const rondaItems = useMemo(() => (round.view.status === 'live' ? round.view.rows.map((r) => r.item) : []), [round.view]);
+  useEffect(() => { world.current?.setRonda?.(rondaItems); }, [rondaItems, ready, view.npcs]);
+  const shownView = useMemo((): RondaView => {
+    const houseOf = world.current?.houseOf?.();
+    if (!houseFilter || !houseOf || round.view.status !== 'live') return round.view;
+    return { status: 'live', rows: round.view.rows.filter((r) => itemHouse(r.item, houseOf) === houseFilter) };
+  }, [round.view, houseFilter, ready, view.npcs]);
   const rondaActions = useMemo((): RondaActions => (demo
     ? { bots: DEMO_TEAM, questions: [] }
     : { bots, questions: ronda?.questions ?? [], onAnswer: ronda?.onAnswer, onResume: ronda?.onResume, onResend: ronda?.onResend, onAssign: ronda?.onAssign }), [demo, bots, ronda]);
@@ -201,6 +211,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
           }
           onTalkOpenRef.current?.(id, recordingRef.current);
         },
+        onOpenHouseRonda: (house) => { if (demo) return; setHouseFilter(house); round.setOpen(true); },
         onOpenHouse: (department) => { if (demo) return; savePref('canvas.mode', 'kanban'); navigateTo(`/canvas?dept=${department}`); },
         onUsePc: () => {
           if (recordingRef.current) return;
@@ -333,7 +344,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
           onClose={closeTalk}
         />
       )}
-      {round.open && !ui.recording && <RondaPanel view={round.view} count={round.count} actions={rondaActions} onDone={round.markDone} onClose={() => round.setOpen(false)} />}
+      {round.open && !ui.recording && <RondaPanel view={shownView} count={houseFilter && shownView.status === 'live' ? shownView.rows.length : round.count} filter={houseFilter ? { label: `Projeto: ${houseFilter}`, onClear: () => setHouseFilter(null) } : undefined} actions={rondaActions} onDone={round.markDone} onClose={() => round.setOpen(false)} />}
       {carrierOpen && village.carrier && !ui.recording && <BlockedHopsCard carrier={village.carrier} onClose={() => setCarrierOpen(false)} />}
       {watchId && watch && watchBot && !ui.recording && <AgentModal bot={watchBot} watch={watch} onClose={closeWatch} onOpenFiles={demo ? undefined : () => { closeWatch(); navigateTo(agentPath(watchBot.id, 'arquivos')); }} />}
       {ui.recording && (

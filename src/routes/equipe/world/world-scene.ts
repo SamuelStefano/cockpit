@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
 import type { PanelModel } from './world-panel';
+import type { HouseOf } from './house-health';
+import type { RondaItem } from '../../../../shared/ronda';
 import type { DepartmentId } from '../../../../shared/departments';
 import type { TeamWallItem } from '../../../../shared/team-wall';
 import type { MinimapSnapshot } from './world-minimap';
@@ -78,6 +80,7 @@ export interface WorldOptions {
   onOpenBot: (id: string) => void;
   onToggleBot: (id: string) => void;
   onOpenHouse?: (department: DepartmentId) => void;
+  onOpenHouseRonda?: (house: string) => void;
   onUsePc?: () => void;
   onReady?: () => void;
   onSpeedChange?: (speed: number) => void;
@@ -103,6 +106,8 @@ export interface WorldHandle {
   minimap?: () => MinimapSnapshot;
   setWall?: (items: readonly TeamWallItem[]) => void;
   setPanel?: (model: PanelModel) => void;
+  setRonda?: (items: readonly RondaItem[]) => void;
+  houseOf?: () => HouseOf;
   refresh: () => void;
   destroy: () => void;
 }
