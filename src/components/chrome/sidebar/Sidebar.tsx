@@ -4,9 +4,9 @@ import { IconButton, Tooltip, type ConnState } from '../../primitives';
 import { Bit } from '../../bit/Bit';
 import { useLogoBit } from '../../bit/useLogoBit';
 import { BIT_STATE_LABEL, type BitState } from '../../bit/bit-state';
-import { comboLabel } from '../../../lib/platform';
 import type { Route } from '../../../useRoute';
 import type { NavRole } from '../nav-routes';
+import { PaletteButton } from '../PaletteButton';
 import { SidebarFooter, type AccountProps } from './SidebarFooter';
 import { canOpenSettings, sidebarNav } from './sidebar-nav';
 import { useSidebarCollapsed } from './useSidebarCollapsed';
@@ -33,7 +33,6 @@ export function Sidebar({ route, nav, role, navCounts, onNew, onPalette, bitStat
   const { collapsed, toggle } = useSidebarCollapsed();
   const expanded = drawer ? true : !collapsed;
   const animating = useWidthTransition(expanded);
-  const k = comboLabel(['⌘', 'K']);
   const toggleLabel = drawer ? 'Fechar menu' : expanded ? 'Recolher barra lateral' : 'Expandir barra lateral';
   const list = expanded && sessions;
   const logo = useLogoBit(bitState);
@@ -62,7 +61,7 @@ export function Sidebar({ route, nav, role, navCounts, onNew, onPalette, bitStat
         {expanded && <span className="flex-1" />}
         {!drawer && !expanded && <IconButton icon="squarePen" label="Nova conversa" side="right" onClick={onNew} />}
         {expanded && <IconButton icon="squarePen" label="Nova conversa" side="bottom" onClick={onNew} />}
-        <IconButton icon="search" label={`Comandos (${k})`} tip={`Buscar · ${k}`} side={expanded ? 'bottom' : 'right'} onClick={onPalette} />
+        {!(drawer && sessions) && <PaletteButton side={expanded ? 'bottom' : 'right'} onClick={onPalette} />}
         {(expanded || drawer) && <IconButton icon={drawer ? 'x' : 'panelLeft'} label={drawer ? 'Fechar menu' : toggleLabel} side="bottom" aria-expanded={expanded} onClick={drawer ? drawer.onClose : toggle} />}
       </div>
 

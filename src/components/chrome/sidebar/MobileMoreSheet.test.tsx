@@ -1,34 +1,33 @@
 // @vitest-environment jsdom
-import { render, screen, cleanup, fireEvent } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MobileMoreSheet } from './MobileMoreSheet';
 
 afterEach(cleanup);
 
-const base = { route: '/agentes' as const, pending: 2, conn: 'connected' as const, account: {}, onNavigate: vi.fn(), onSearch: vi.fn(), onClose: vi.fn() };
+const base = { route: '/agentes' as const, conn: 'connected' as const, account: {}, onNavigate: vi.fn(), onClose: vi.fn() };
+
+const menu = () => within(screen.getByRole('navigation', { name: 'Rotas' })).getAllByRole('button').map((b) => b.getAttribute('aria-label'));
 
 describe('MobileMoreSheet', () => {
-  it('lists Equipe with its count, Explorar, Buscar and Configurações for an admin', () => {
+  it('holds the account menu only: no Equipe, Explorar, Buscar or Configurações rows', () => {
     render(<MobileMoreSheet {...base} role="admin" />);
-    expect(screen.getByRole('button', { name: 'Equipe' })).toBeTruthy();
-    expect(screen.getByTitle('2 esperando você')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Explorar' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Buscar' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Configurações' })).toBeTruthy();
+    for (const name of ['Equipe', 'Explorar', 'Biblioteca', 'Buscar', 'Configurações']) expect(screen.queryByRole('button', { name })).toBeNull();
   });
-  it('hides what a student cannot open', () => {
-    render(<MobileMoreSheet {...base} role="student" />);
-    expect(screen.queryByRole('button', { name: 'Equipe' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Explorar' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Configurações' })).toBeTruthy();
+  it('lists each role its own account-menu routes', () => {
+    for (const [role, names] of [['root', ['Pull requests', 'Pontos', 'Graph']], ['admin', ['Pull requests']], ['student', ['Pull requests']]] as const) {
+      render(<MobileMoreSheet {...base} role={role} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Perfil' }));
+      expect(menu()).toEqual(names);
+      cleanup();
+    }
   });
   it('navigates and closes', () => {
-    const onNavigate = vi.fn(); const onClose = vi.fn(); const onSearch = vi.fn();
-    render(<MobileMoreSheet {...base} role="root" onNavigate={onNavigate} onClose={onClose} onSearch={onSearch} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Equipe' }));
-    expect(onNavigate).toHaveBeenCalledWith('/equipe');
-    fireEvent.click(screen.getByRole('button', { name: 'Buscar' }));
-    expect(onSearch).toHaveBeenCalledOnce();
-    expect(onClose).toHaveBeenCalledTimes(2);
+    const onNavigate = vi.fn(); const onClose = vi.fn();
+    render(<MobileMoreSheet {...base} role="root" onNavigate={onNavigate} onClose={onClose} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Perfil' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pull requests' }));
+    expect(onNavigate).toHaveBeenCalledWith('/prs');
+    expect(onClose).toHaveBeenCalled();
   });
 });

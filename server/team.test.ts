@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { getTeam, saveBot, deleteBot, bindBotSession } from './team';
+import { getTeam, saveBot, deleteBot, bindBotSession, bindBotSideSession } from './team';
 import type { TeamBotInput } from '../shared/protocol';
 
 const bot = (id: string, over: Partial<TeamBotInput> = {}): TeamBotInput => ({
@@ -68,6 +68,18 @@ describe('team store', () => {
     expect(await bindBotSession('ghost', SID)).toBeNull();
     await saveBot({ ...bot('capo1'), sessionId: 'forged' } as TeamBotInput);
     expect((await getTeam())[0].sessionId).toBe(SID);
+  });
+
+  it('a parallel conversation is recorded as extra and never replaces the main session', async () => {
+    await saveBot(bot('capo1'));
+    await bindBotSession('capo1', SID);
+    const SIDE = '22222222-2222-2222-2222-222222222222';
+    expect(await bindBotSideSession('capo1', SIDE)).not.toBeNull();
+    expect(await bindBotSideSession('capo1', SIDE)).toBeNull();
+    expect(await bindBotSideSession('capo1', SID)).toBeNull();
+    const [b] = await getTeam();
+    expect(b.sessionId).toBe(SID);
+    expect(b.extraSessionIds).toEqual([SIDE]);
   });
 
   it('concurrent saves never lose a write', async () => {

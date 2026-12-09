@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeDictation as n } from './speech-normalize';
+import { normalizeDictation as n, punctuateDictation } from './speech-normalize';
 
 describe('vocabulary', () => {
   it.each(['xat', 'tchat', 'tchát', 'chét', 'chéti', 'chéte', 'xét', 'chati', 'chet'])('maps %s to chat', (v) => {
@@ -46,5 +46,38 @@ describe('fillers', () => {
   });
   it('handles empty input', () => {
     expect(n('')).toBe('');
+  });
+});
+
+describe('punctuateDictation', () => {
+  it('turns spoken marks into symbols and spaces them', () => {
+    expect(punctuateDictation('oi vírgula tudo bem ponto final')).toBe('Oi, tudo bem.');
+    expect(punctuateDictation('você vem ponto de interrogação')).toBe('Você vem?');
+    expect(punctuateDictation('primeiro ponto e vírgula segundo')).toBe('Primeiro; segundo');
+    expect(punctuateDictation('atenção dois pontos cuidado')).toBe('Atenção: cuidado');
+  });
+  it('capitalizes the start and each sentence', () => {
+    expect(punctuateDictation('abra o deck. agora feche! ok?')).toBe('Abra o deck. Agora feche! Ok?');
+  });
+  it('keeps words that already carry capitals or digits intact', () => {
+    expect(punctuateDictation('iPhone chegou. node.js roda')).toBe('iPhone chegou. Node.js roda');
+    expect(punctuateDictation('PR 12 aprovada')).toBe('PR 12 aprovada');
+  });
+  it('closes a final sentence only when it is final, long enough and not a command', () => {
+    expect(punctuateDictation('abra o deck agora', true)).toBe('Abra o deck agora.');
+    expect(punctuateDictation('abra o deck agora', false)).toBe('Abra o deck agora');
+    expect(punctuateDictation('sim claro', true)).toBe('Sim claro');
+    expect(punctuateDictation('/usage de hoje agora', true)).toBe('/usage de hoje agora');
+    expect(punctuateDictation('Já tem ponto.', true)).toBe('Já tem ponto.');
+  });
+  it('is idempotent and leaves ordinary uses of "ponto" alone', () => {
+    const once = punctuateDictation('o ponto de vista é bom', true);
+    expect(once).toBe('O ponto de vista é bom.');
+    expect(punctuateDictation(once, true)).toBe(once);
+    expect(punctuateDictation('')).toBe('');
+  });
+  it('does not capitalize the first word when it continues a typed phrase', () => {
+    expect(punctuateDictation('isso mesmo. depois vem', false, false)).toBe('isso mesmo. Depois vem');
+    expect(punctuateDictation('isso mesmo', false, true)).toBe('Isso mesmo');
   });
 });

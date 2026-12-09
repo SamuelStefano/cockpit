@@ -1,4 +1,8 @@
 import Phaser from 'phaser';
+import type { PanelModel } from './world-panel';
+import type { DepartmentId } from '../../../../shared/departments';
+import type { TeamWallItem } from '../../../../shared/team-wall';
+import type { MinimapSnapshot } from './world-minimap';
 import {
   AVATAR_SPAWN, FLOWER_BEDS, HOUSES, MAP_H, MAP_W, PLAZA, ROAD, STREET, TILE, TREES, WORLD,
   doorTiles, findPath, parseColor, inf, isBlocked, tf, tileCenter, toTile, type Face, type HouseDef, type Point, type Sheet,
@@ -73,19 +77,32 @@ export interface WorldOptions {
   coarse: boolean;
   onOpenBot: (id: string) => void;
   onToggleBot: (id: string) => void;
+  onOpenHouse?: (department: DepartmentId) => void;
+  onUsePc?: () => void;
   onReady?: () => void;
+  onSpeedChange?: (speed: number) => void;
+  onWallVisible?: (visible: boolean) => void;
+  onOpenCarrier?: () => void;
 }
 
 export interface WorldHandle {
   update: (view: WorldView) => void;
   setMode: (mode: CameraMode) => void;
   setRecording: (recording: boolean) => void;
+  setSpeed?: (speed: number) => void;
+  getSpeed?: () => number;
   setSelection: (selecting: boolean, ids: string[]) => void;
   follow: (id: string | null) => void;
   screenPos: (id: string) => { x: number; y: number; w: number; h: number } | null;
   celebrate: (id: string) => void;
   // Virtual stick, each axis in -1..1; (0, 0) releases it.
   setStick: (x: number, y: number) => void;
+  callCar?: () => void;
+  flyTo?: (id: string) => void;
+  scrollTo?: (x: number, y: number) => void;
+  minimap?: () => MinimapSnapshot;
+  setWall?: (items: readonly TeamWallItem[]) => void;
+  setPanel?: (model: PanelModel) => void;
   refresh: () => void;
   destroy: () => void;
 }

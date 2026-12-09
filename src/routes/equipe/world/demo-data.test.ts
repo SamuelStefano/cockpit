@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { demoDoing, demoMergedCounts, demoTeamState } from './demo-data';
+import { demoDoing, demoMergedCounts, demoTeamState, DEMO_BOTS, demoWall } from './demo-data';
 import { mergedDiff } from './world-celebrate';
 
 describe('demoMergedCounts', () => {
@@ -23,5 +23,12 @@ describe('demoDoing', () => {
   it('flags the bot in the demo state', () => {
     const doing = demoTeamState(0, 2).bots.filter((b) => b.doing);
     expect(doing.map((b) => b.id)).toEqual(['luffy']);
+  });
+});
+
+describe('demoWall', () => {
+  it('gives one monitor per demo bot and changes the working steps over time', () => {
+    expect(demoWall(0)).toHaveLength(DEMO_BOTS.length);
+    expect(demoWall(1).map((i) => i.ultimoPasso)).not.toEqual(demoWall(0).map((i) => i.ultimoPasso));
   });
 });

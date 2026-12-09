@@ -53,6 +53,58 @@ service's environment. Without it, the same flags exist on `npx tsx server/agent
 
 These commands only touch the local trust list; the relay cannot add a device.
 
+## Turning a Windows or WSL machine off
+
+Off means off: it stays that way after a reboot, and nothing is uninstalled.
+
+- In the app: Configurações, Máquina, **Desligar o Deck nesta máquina** (owner only). The box
+  goes offline; turning it back on can only be done on the machine.
+- On the machine: `deckctl machine off|on|status` (`--dry-run` prints the plan).
+- WSL, without deckctl: `bash ~/.deck-src/scripts/deck-power.sh off`, then in Windows
+  `wsl --shutdown` (the script never runs it). Back on, from PowerShell:
+  `wsl -- bash ~/.deck-src/scripts/deck-power.sh on`.
+- Native Windows: `powershell -NoProfile -ExecutionPolicy Bypass -File "$HOME\.deck-src\scripts\deck-power.ps1" off` (or `on`, `status`).
+
+`off` disables the `DeckWslKeepAlive*` and `deck-agent` tasks, the systemd units or the nohup
+loop and the optional vps-guard schedule (outside WSL the guard is kept unless
+`deck-power.sh off --force`), and writes the markers `~/.deck-agent/off` and
+`%UserProfile%\.deck-off`. A step that needs sudo or administrator is listed as `FALTOU` with
+the exact command. Running the install line again also turns the machine back on.
+
+Optional, to limit WSL memory, the person edits `%UserProfile%\.wslconfig` themselves (the Deck
+never writes it), with 4GB or a quarter of the PC's RAM:
+
+```
+[wsl2]
+memory=4GB
+
+[experimental]
+autoMemoryReclaim=gradual
+```
+
+### A heavy executor on that PC
+
+If `~/.cockpit/executor.json` on the Deck machine reaches the PC by ssh and calls `wsl`, every
+job would boot WSL again. Guard BOTH `probe` and `run`: the remote Windows command (cmd) must
+check the marker before any `wsl` call:
+
+```
+if exist "%USERPROFILE%\.deck-off" (exit /b 75) else wsl -d Ubuntu -- <command>
+```
+
+Exit code 75 from the probe means "turned off by the owner" (a job exiting 75 only counts if
+the probe, re-run right after, also exits 75). The Deck then switches the PC off by itself and
+keeps the jobs queued. While off for this reason it runs only the probe, once a minute, and
+resumes the queue by itself when the probe succeeds (after `deck-power on`). The probe must
+therefore be guarded too, and succeed only when the PC can take work.
+
+### Pausing the PC from the Deck
+
+The owner has **PC disponível para trabalho pesado** in the executor tab, or
+`deckctl heavy pause|resume|status`. Paused means no ssh at all: a running job finishes,
+nothing new starts, new jobs wait in the queue and nothing runs on the Deck machine instead.
+The owner's pause is never probed, wins over the automatic one and only the owner lifts it.
+
 ## Updates
 
 The agent updates itself: about 1 minute after boot and every ~10 minutes it fetches

@@ -387,6 +387,9 @@ def facade(w, b, by, F, door_x):
         for r in range(roof_rows):
             row = "eave" if r == roof_rows - 1 else "top"
             w.put("ext", "roof_%s_%s_%s" % (roof, row, p), x + i, by + r, "furniture_high")
+            # the side walls go on under the roof: walk behind it indoors, never out through its ends
+            if p != "m":
+                w.put("int", "cap_left" if p == "l" else "cap_right", x + i, by + r, "walls")
         X = x + i
         if X == door_x:
             w.put("ext", "wall_%s_%s" % (wall, p), X, wy, "ground2", route=False)
@@ -521,11 +524,12 @@ def house_obj(w, b, homes):
 
 def zone_roads(w):
     roads = [
-        ("Avenida Central", "road", 46, 21, 4, 1),
-        ("Avenida Central (sul)", "road", 46, 38, 4, 18),
+        ("Avenida Central", "path", 46, 21, 4, 1),
+        ("Avenida Central (sul)", "road", 46, 39, 4, 16),
         ("Rua da Montanha", "road", 31, 10, 34, 2),
-        ("Rua Leste-Oeste", "street", 2, 29, 91, 3),
-        ("Rua dos Projetos", "road", 2, 47, 80, 3),
+        ("Rua Leste-Oeste (oeste)", "street", 2, 29, 38, 3),
+        ("Rua Leste-Oeste (leste)", "street", 57, 29, 36, 3),
+        ("Rua dos Projetos", "road", 2, 47, 74, 3),
         ("Travessa Engenharia", "road", 31, 12, 2, 17),
         ("Travessa Growth", "road", 63, 12, 2, 17),
         ("Beco dos Projetos", "road", 17, 32, 2, 15),
@@ -534,7 +538,7 @@ def zone_roads(w):
     for name, kind, x, y, rw, rh in roads:
         w.paint(x, y, x + rw - 1, y + rh - 1, "D", inset=True)
         w.rect_obj(name, x, y, rw, rh, kind=kind)
-        w.zone(name, "road", x, y, rw, rh)
+        w.zone(name, "path" if kind == "path" else "road", x, y, rw, rh)
 
 
 def zone_plaza(w):
@@ -544,46 +548,68 @@ def zone_plaza(w):
     w.zone("Praça Central", "plaza", px, py, pw, ph)
 
 
+SALA_AT = (43, 26)
+SEG_AT = (52, 39)
+FOUNTAIN_AT = (54, 23)
+
+
+WALL_WINGS = (("left", "wall_wing_left", 43), ("right", "wall_wing_right", 50))
+WALL_BASE_Y = 24
+
+
+def monitor_wall(w):
+    for wing, name, x in WALL_WINGS:
+        it = ITEMS_XT[name]
+        y = WALL_BASE_Y - it["h"] + 1
+        w.put("xt", name, x, y, "furniture_low")
+        w.reserved.update({(x + i, y + j) for i in range(it["w"]) for j in range(it["h"])})
+        sx, sy, sw, sh = it["screen"]
+        w.obj("wall-screen-" + wing, x * T + sx, y * T + sy, sw, sh, kind="wall-screen", wing=wing)
+
+
 def plaza_detail(w):
-    for y in range(27, 34):
-        for x in range(45, 52):
-            if abs(x - 48) + abs(y - 30) <= 4:
+    fx, fy = FOUNTAIN_AT
+    cx, cy = fx + 1, fy + 1
+    for y in range(22, 38):
+        for x in range(40, 57):
+            if abs(x - cx) + abs(y - cy) <= 3 and (x, y) not in w.reserved:
                 set_ground(w, x, y, "ext", "plaza_checker")
-    w.put("ext", "fountain", 47, 29, "furniture_low")
-    w.put("ext", "fountain_shadow", 47, 31, "ground2")
-    w.rect_obj("fountain", 47, 29, 3, 3, kind="fountain")
-    w.point_obj("bug-spot", 48, 30, kind="bug-spot")
-    w.point_obj("plaza-spawn-avatar", 48, 34, kind="plaza-spawn", role="avatar")
-    w.point_obj("plaza-spawn-center", 48, 30, kind="plaza-spawn", role="center", rx=6, ry=4)
-    # board (quadro): cork board on a short fence, two standing spots in front
-    w.put("int", "corkboard", 42, 27, "furniture_high")
-    w.put("ext", "fence_h_l", 42, 28, "furniture_low")
-    w.put("ext", "fence_h_r", 43, 28, "furniture_low")
-    w.put("ext", "shadow_wide", 42, 28, "ground2")
-    w.rect_obj("quadro", 42, 27, 2, 2, kind="board", id="quadro", label="Quadro", door="bottom",
+    w.put("ext", "fountain", fx, fy, "furniture_low")
+    w.put("ext", "fountain_shadow", fx, fy + 2, "ground2")
+    w.rect_obj("fountain", fx, fy, 3, 3, kind="fountain")
+    w.point_obj("bug-spot", cx, cy, kind="bug-spot")
+    w.point_obj("plaza-spawn-avatar", 48, 36, kind="plaza-spawn", role="avatar")
+    w.point_obj("plaza-spawn-center", 48, 24, kind="plaza-spawn", role="center", rx=6, ry=2)
+    w.put("int", "corkboard", 41, 23, "furniture_high")
+    w.put("ext", "fence_h_l", 41, 24, "furniture_low")
+    w.put("ext", "fence_h_r", 42, 24, "furniture_low")
+    w.put("ext", "shadow_wide", 41, 24, "ground2")
+    w.rect_obj("quadro", 41, 23, 2, 2, kind="board", id="quadro", label="Quadro", door="bottom",
                tint="#fff0d9a8", icon="int:corkboard")
-    for s, xx in enumerate((42, 43)):
-        w.point_obj("quadro-spot-%d" % s, xx, 29, room="quadro", seat=s, face="up")
-    # shop (loja): market stall with an awning
+    for s, xx in enumerate((41, 42)):
+        w.point_obj("quadro-spot-%d" % s, xx, 25, room="quadro", seat=s, face="up")
     for i, p in enumerate("lmr"):
-        w.put("ext", "awning_red_" + p, 52 + i, 26, "furniture_high")
-    w.put("int", "shop_counter", 52, 27, "furniture_low")
-    w.put("int", "shop_counter_shadow", 52, 27, "ground2")
-    item(w, "barrel", 55, 28, "ext")
-    item(w, "crate_stack", 55, 26, "ext")
-    w.rect_obj("loja", 52, 26, 3, 3, kind="shop", id="loja", label="Loja", door="bottom", tint="#ffc85050",
+        w.put("ext", "awning_red_" + p, 53 + i, 32, "furniture_high")
+    w.put("int", "shop_counter", 53, 33, "furniture_low")
+    w.put("int", "shop_counter_shadow", 53, 33, "ground2")
+    item(w, "barrel", 56, 34, "ext")
+    item(w, "crate_stack", 56, 32, "ext")
+    w.rect_obj("loja", 53, 32, 3, 3, kind="shop", id="loja", label="Loja", door="bottom", tint="#ffc85050",
                icon="ext:sign_cup")
-    for s, xx in enumerate((52, 54)):
-        w.point_obj("loja-spot-%d" % s, xx, 29, room="loja", seat=s, face="up")
-    for x, y in ((41, 23), (55, 23), (41, 35), (55, 35)):
+    for s, xx in enumerate((53, 55)):
+        w.point_obj("loja-spot-%d" % s, xx, 35, room="loja", seat=s, face="up")
+    for x, y in ((41, 27), (53, 27), (42, 35), (51, 35)):
         lamp(w, x, y)
-    for x in (43, 51):
-        bench(w, x, 24, "down")
-    for x in (42, 45, 50, 53):
-        bench(w, x, 33 if x in (42, 53) else 35, "up")
-    for x in (44, 51):
-        w.put("ext", "flower_box", x, 33, "furniture_low")
-        w.put("ext", "shadow_wide", x, 33, "ground2", soft=True)
+    monitor_wall(w)
+    for x in (40, 54):
+        bench(w, x, 36, "down")
+    bench(w, 41, 33, "up")
+    bench(w, 55, 27, "down")
+    for x in (45, 50):
+        bench(w, x, 35, "up")
+    for x in (43, 52):
+        w.put("ext", "flower_box", x, 36, "furniture_low")
+        w.put("ext", "shadow_wide", x, 36, "ground2", soft=True)
     for x, y in ((40, 22), (56, 22), (40, 37), (56, 37)):
         w.put("ext", "flower_pot", x, y, "furniture_low")
 
@@ -647,25 +673,28 @@ def zone_prefeitura(w, homes):
 
 
 def zone_sala(w):
-    b = building(w, {"id": "sala", "kind": "meeting", "label": "Sala de Reunião", "x": 50, "y": 38, "w": 10,
-                     "h": 9, "door": "west", "door_y": 43, "band": None, "iwall": "sky",
+    bx, by = SALA_AT
+    b = building(w, {"id": "sala", "kind": "meeting", "label": "Sala de Reunião", "x": bx, "y": by, "w": 10,
+                     "h": 9, "door": "west", "door_y": by + 5, "band": None, "iwall": "sky",
                      "floor": lambda i, j: "carpet_green" if 2 <= i <= 6 and 3 <= j <= 7 else "floor_wood_light",
                      "tint": "#ffb88a6a", "icon": "int:meeting_round_8"})
     wall_decor(w, b, 1, "whiteboard")
     wall_decor(w, b, 4, "clock")
     wall_decor(w, b, 6, "window_g")
     wall_decor(w, b, 7, "corkboard")
-    w.put("int", "meeting_round_8", 52, 41, "furniture_low")
-    w.put("int", "meeting_round_8_shadow", 52, 41, "ground2")
+    w.put("int", "meeting_round_8", bx + 2, by + 3, "furniture_low")
+    w.put("int", "meeting_round_8_shadow", bx + 2, by + 3, "ground2")
     seats = [(2, 0, "down"), (1, 0, "down"), (3, 0, "down"), (0, 2, "right"), (4, 2, "left"), (1, 4, "up"),
              (2, 4, "up"), (3, 4, "up")]
     for s, (i, j, face) in enumerate(seats):
-        w.point_obj("sala-chair-%d" % s, 52 + i, 41 + j, room="sala", seat=s, face=face,
+        w.point_obj("sala-chair-%d" % s, bx + 2 + i, by + 3 + j, room="sala", seat=s, face=face,
                     **({"role": "moderator"} if s == 0 else {}))
-    item(w, "plant_monstera", 58, 44)
-    item(w, "plant_ficus", 51, 39)
-    item(w, "lamp_floor", 58, 39)
-    w.put("int", "glow_floor_lamp", 57, 38, "lights", soft=True)
+    for s, (i, j, face) in enumerate([(1, 4, "right"), (1, 6, "right"), (7, 4, "left"), (7, 6, "left")]):
+        w.point_obj("sala-spot-%d" % s, bx + i, by + j, kind="spot", room="sala", seat=8 + s, face=face)
+    item(w, "plant_monstera", bx + 8, by + 6)
+    item(w, "plant_ficus", bx + 1, by + 1)
+    item(w, "lamp_floor", bx + 8, by + 1)
+    w.put("int", "glow_floor_lamp", bx + 7, by, "lights", soft=True)
     house_obj(w, b, {})
 
 
@@ -739,16 +768,26 @@ def zone_engenharia(w, homes):
     rug(w, "rug_rect", 24, 37)
     house_obj(w, itera, homes)
 
-    seg = building(w, {"id": "seguranca", "label": "Segurança", "x": 32, "y": 33, "w": 7, "h": 8, "door": "top",
-                       "door_x": 35, "band": "north", "wall": "cream", "roof": "slate", "roof_rows": 1,
-                       "landmark": "security", "lm_x": 34, "floor": "floor_checker_bw",
+
+def zone_seguranca(w, homes):
+    sx, sy = SEG_AT
+    seg = building(w, {"id": "seguranca", "label": "Segurança", "x": sx, "y": sy, "w": 7, "h": 8, "door": "top",
+                       "door_x": sx + 3, "band": "north", "wall": "cream", "roof": "slate", "roof_rows": 1,
+                       "landmark": "security", "lm_x": sx + 2, "floor": "floor_checker_bw",
                        "department": "engineering", "tint": "#ff4a6fa5", "icon": "ext:security"})
-    w.put("ext", "siren", 35, 32, "furniture_high")
-    w.put("ext", "siren_glow", 35, 32, "lights")
-    seat_desks(w, seg, homes, [(33, 36), (33, 38)])
-    item(w, "vault_door", 36, 36)
-    item(w, "server_rack", 37, 38)
+    w.put("ext", "siren", sx + 3, sy - 1, "furniture_high")
+    w.put("ext", "siren_glow", sx + 3, sy - 1, "lights")
+    seat_desks(w, seg, homes, [(sx + 1, sy + 3), (sx + 1, sy + 5)])
+    item(w, "vault_door", sx + 4, sy + 3)
+    item(w, "server_rack", sx + 5, sy + 5)
     house_obj(w, seg, homes)
+
+
+def seguranca_road(w):
+    x, y = 50, 38
+    w.paint(x, y, x + 7, y, "D")
+    w.rect_obj("Rua da Segurança", x, y, 8, 1, kind="path")
+    w.zone("Rua da Segurança", "path", x, y, 8, 1)
 
 
 def zone_growth(w, homes):
@@ -955,7 +994,7 @@ def zone_bosque(w):
         x0 = x - 1 if name == "Estrada do Bosque" else x
         w.paint(x0, y, x + rw - 1, y + rh - 1, "D", inset=True)
         w.rect_obj(name, x, y, rw, rh, kind=kind)
-        w.zone(name, "road", x, y, rw, rh)
+        w.zone(name, kind, x, y, rw, rh)
     w.paint(px, 12, px + 1, 13, "D")
     w.paint(111, 33, 112, 36, "D")
     w.paint(30, 67, 31, 69, "D")
@@ -1106,6 +1145,27 @@ BOSQUE_TARGETS = [("lake pier", (111, 19)), ("lake picnic", (109, 31)), ("lake s
                   ("south trail east", (75, 70))]
 
 
+DISTRICTS = [
+    ("direcao", "Direção", "direction", "#ffd96c4a", (40, 12, 17, 26), (42, 21)),
+    ("engenharia", "Engenharia", "engineering", "#ff6fa8dc", (2, 14, 30, 30), (30, 27)),
+    ("bairro-seguranca", "Segurança", "security", "#ff4a6fa5", (50, 38, 10, 9), (50, 40)),
+    ("growth", "Growth", "growth", "#fff08a24", (61, 14, 32, 32), (61, 27)),
+    ("financas", "Finanças", "finance", "#ff9ccf6a", (2, 50, 19, 12), (19, 50)),
+    ("operacoes-servidores", "Operações · Servidores", "operations", "#ff6c8ebf", (28, 0, 40, 10), (43, 8)),
+    ("operacoes-biblioteca", "Operações · Biblioteca", "operations", "#ffa970d8", (22, 50, 20, 12), (24, 50)),
+]
+
+
+def districts(w):
+    for did, label, sector, color, (x, y, dw, dh), (sx, sy) in DISTRICTS:
+        w.rect_obj("district-" + did, x, y, dw, dh, kind="district", id=did, label=label, sector=sector,
+                   color=color)
+        w.put("ext", "signpost", sx, sy, "furniture_low")
+        w.put("ext", "shadow_pole", sx, sy + 1, "ground2", soft=True)
+        w.reserved.update({(sx, sy), (sx, sy + 1)})
+        w.obj("%s-sign" % did, sx * T, sy * T, T, 2 * T, kind="sign", district=did, label=label.upper())
+
+
 # ---------------------------------------------------------------- decoration
 
 def scatter(w):
@@ -1131,10 +1191,10 @@ def neighbourhood_trees(w, full):
     base = [(36, 14, "round"), (38, 18, "autumn"), (57, 14, "round"), (59, 18, "autumn"), (34, 23, "round"),
             (60, 23, "round"), (36, 26, "pine"), (59, 26, "pine")]
     extra = [(3, 18, "round"), (3, 23, "autumn"), (17, 21, "round"), (13, 13, "pine"), (23, 12, "autumn"),
-             (8, 13, "round"), (40, 42, "round"), (43, 40, "autumn"), (2, 38, "pine"), (2, 33, "round"),
+             (8, 13, "round"), (34, 39, "round"), (43, 39, "autumn"), (2, 38, "pine"), (2, 33, "round"),
              (90, 22, "round"), (79, 21, "pine"), (66, 12, "round"), (79, 13, "autumn"), (88, 13, "round"),
              (39, 51, "round"), (21, 52, "autumn"), (2, 52, "round"), (2, 56, "pine"), (43, 52, "pine"),
-             (74, 51, "autumn"), (90, 31, "pine"), (60, 44, "round"), (74, 44, "autumn")]
+             (74, 51, "autumn"), (90, 31, "pine"), (60, 44, "round"), (76, 44, "autumn")]
     for x, y, v in base + (extra if full else []):
         jittered_tree(w, x, y, v, 23)
     for x, y in ((38, 23), (58, 24), (44, 18), (52, 20)):
@@ -1152,6 +1212,165 @@ def stub(w, b):
             if k:
                 break
         w.paint(x, y, x, y, "D")
+
+
+# ---------------------------------------------------------------- streets
+
+PARKING = (38, 43, 8, 4)
+PARKED = (("hatch", 39, 45), ("taxi", 41, 45), ("van", 43, 45))
+
+
+def zone_parking(w):
+    x, y, pw, ph = PARKING
+    for j in range(y, y + ph):
+        for i in range(x, x + pw):
+            w.clear(i, j, ("ground2", "furniture_low"))
+            w.reserved.add((i, j))
+    w.rect_obj("estacionamento", x, y, pw, ph, kind="parking")
+    w.zone("Estacionamento", "parking", x, y, pw, ph)
+    for k, (model, cx, cy) in enumerate(PARKED):
+        w.obj("car-%d" % k, cx * T, cy * T, point=True, kind="parked-car", model=model, face="up")
+
+
+def zone_rects(w, kind):
+    return [(x, y, zw, zh) for _, k, x, y, zw, zh in w.zones if k == kind]
+
+
+def asphalt(w):
+    """swaps the ground under every road for asphalt, with lane lines, crosswalks and a kerbed sidewalk"""
+    roads = zone_rects(w, "road")
+    cells = {(i, j) for x, y, rw, rh in roads + zone_rects(w, "parking")
+             for j in range(y, y + rh) for i in range(x, x + rw)}
+    paint = {c: "road" for c in cells}
+    horiz = [r for r in roads if r[2] >= r[3]]
+    vert = [r for r in roads if r[2] < r[3]]
+    junction, walks = set(), {}
+    for hx, hy, hw, hh in horiz:
+        for vx, vy, vw, vh in vert:
+            if vx < hx or vx + vw > hx + hw or vy > hy + hh or vy + vh < hy:
+                continue
+            junction |= {(i, j) for i in range(vx, vx + vw) for j in range(hy, hy + hh)}
+            arms = []
+            for row in (hy - 1, hy + hh):
+                if vy <= row < vy + vh:
+                    arms.append([((i, row), "crosswalk_v") for i in range(vx, vx + vw)])
+            for col in (vx - 1, vx + vw):
+                if hx <= col < hx + hw:
+                    arms.append([((col, j), "crosswalk_h") for j in range(hy, hy + hh)])
+            if len(arms) >= 3:
+                for arm in arms:
+                    walks.update(arm)
+    for x, y, rw, rh in roads:
+        flat = rw >= rh
+        width = rh if flat else rw
+        for j in range(y, y + rh):
+            for i in range(x, x + rw):
+                if (i, j) in junction:
+                    continue
+                k = j - y if flat else i - x
+                if width % 2 and k == width // 2:
+                    paint[(i, j)] = "road_lane_h" if flat else "road_lane_v"
+                elif not width % 2 and k in (width // 2 - 1, width // 2):
+                    first = k == width // 2 - 1
+                    paint[(i, j)] = "road_line_" + (("s" if first else "n") if flat else ("e" if first else "w"))
+    paint.update({c: n for c, n in walks.items() if c in cells and c not in junction})
+    for x, y, pw, ph in zone_rects(w, "parking"):
+        paint.update({(i, j): "parking_line" for i in range(x, x + pw, 2) for j in range(y + 1, y + ph - 1)})
+    for (i, j), name in paint.items():
+        set_ground(w, i, j, "ext", name)
+        g = w.L["ground2"][j][i]
+        if g and props_of(g).get("overlay") != "shadow":
+            w.clear(i, j, ("ground2",))
+    soft = {w.gid("ext", n) for n in ("dirt", "grass_0", "grass_1", "grass_2", "grass_3")}
+    soft |= {w.gid("ext", "auto_grass_path", k % 4, k // 4) for k in range(16)}
+    ring = {(i + di, j + dj) for i, j in cells for di in (-1, 0, 1) for dj in (-1, 0, 1)} - cells
+    for i, j in ring:
+        if not (0 <= i < W and 0 <= j < H) or w.L["ground"][j][i] not in soft:
+            continue
+        sides = "".join(s for s, c in (("n", (i, j - 1)), ("s", (i, j + 1))) if c in cells)[:1]
+        sides += "".join(s for s, c in (("e", (i + 1, j)), ("w", (i - 1, j))) if c in cells)[:1]
+        set_ground(w, i, j, "ext", "sidewalk_curb_" + sides if sides else "sidewalk")
+        g = w.L["ground2"][j][i]
+        if g and props_of(g).get("overlay") != "shadow":
+            w.clear(i, j, ("ground2",))
+
+
+# ---------------------------------------------------------------- readable signs
+
+STREET_PLATES = (
+    ((30, 28), "Rua Leste-Oeste × Travessa Engenharia", "Norte: Rua da Montanha\nLeste: Praça Central"),
+    ((65, 28), "Rua Leste-Oeste × Travessa Growth", "Norte: Rua da Montanha\nOeste: Praça Central"),
+    ((51, 50), "Rua dos Projetos × Avenida Central", "Norte: Praça Central\nOeste: Banco e Biblioteca"),
+    ((16, 46), "Rua dos Projetos × Beco dos Projetos", "Norte: Rua Leste-Oeste\nOeste: Banco\nLeste: Biblioteca"),
+    ((75, 46), "Rua dos Projetos × Beco do Jardim", "Norte: Rua Leste-Oeste\nLeste: Feira, jardim e Porto"),
+    ((30, 8), "Rua da Montanha", "Leste: Cabine dos Servidores\nSul: Travessa Engenharia"),
+    ((94, 27), "Estrada do Bosque", "Leste: Bosque e Lago\nOeste: Rua Leste-Oeste"),
+)
+
+PLACE_SIGNS = (
+    ((45, 22), "Prefeitura", "Entrada ao norte, pela Avenida Central."),
+    ((42, 37), "Sala de Reunião", "Na Praça Central. A porta fica a oeste."),
+    ((50, 8), "Cabine dos Servidores", "Torres box1 a box5 na montanha."),
+    ((25, 50), "Biblioteca", "Entrada pela Rua dos Projetos."),
+    ((19, 50), "Banco", "Entrada pela Rua dos Projetos."),
+    ((22, 28), "Casa Deck", "Entrada pela Rua Leste-Oeste."),
+    ((31, 33), "Casa Itera", "Entrada pela Rua Leste-Oeste."),
+    ((10, 28), "Oficina QA", "Entrada pela Rua Leste-Oeste."),
+    ((79, 27), "Estúdio", "Entrada pela Rua Leste-Oeste."),
+    ((82, 48), "Porto", "Píer dos deploys, ao sul."),
+    ((36, 42), "Estacionamento", "Chegue perto de um carro e aperte E."),
+)
+
+PATH_SIGNS = (
+    ((105, 27), "Piquenique do Lago", "Trilhas em volta do Lago.\nPíer ao norte."),
+    ((96, 27), "Bosque e Lago", "Leste: Lago\nOeste: Rua Leste-Oeste"),
+    ((49, 66), "Trilha do Bosque", "Oeste: Clareira do Sul\nNorte: Praça Central"),
+)
+
+
+def read_sign(w, x, y, title, text):
+    w.point_obj("read-%d-%d" % (x, y), x, y + 1, kind="read-sign", title=title, text=text)
+
+
+def sign_fits(w, x, y):
+    paved = [r for k in ("road", "path", "parking", "trail", "building", "pier") for r in zone_rects(w, k)]
+    for cy in (y, y + 1):
+        if not (0 <= x < W and 0 <= cy < H) or (x, cy) in w.reserved:
+            return False
+        if any(w.L[n][cy][x] for n in ("walls", "furniture_low", "furniture_high")):
+            return False
+        if any(rx <= x < rx + rw and ry <= cy < ry + rh for rx, ry, rw, rh in paved):
+            return False
+    if any(o.get("point") and o["x"] // T == x and o["y"] // T in (y, y + 1) for o in w.objects):
+        return False
+    return not any(w.blocked(x + dx, y + 1 + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1))
+
+
+def place_sign(w, near, item_ts, item_name, title, text):
+    nx, ny = near
+    spots = sorted(((nx + dx, ny + dy) for dx in range(-8, 9) for dy in range(-8, 9)),
+                   key=lambda p: ((p[0] - nx) ** 2 + (p[1] - ny) ** 2, p[1], p[0]))
+    for x, y in spots:
+        if sign_fits(w, x, y):
+            w.put(item_ts, item_name, x, y, "furniture_low")
+            w.put("ext", "shadow_pole", x, y + 1, "ground2", soft=True)
+            w.reserved.update({(x, y), (x, y + 1)})
+            read_sign(w, x, y, title, text)
+            return
+    raise SystemExit("no room for sign %s near %s" % (title, near))
+
+
+def readable_signs(w, full):
+    if not full:
+        return
+    for _, label, _, _, _, (x, y) in DISTRICTS:
+        read_sign(w, x, y, label, "Você está no distrito %s." % label)
+    for (x, y), title, text in PATH_SIGNS:
+        read_sign(w, x, y, title, text)
+    for near, title, text in STREET_PLATES:
+        place_sign(w, near, "xt", "signpost_street", title, text)
+    for near, title, text in PLACE_SIGNS:
+        place_sign(w, near, "ext", "signpost", title, text)
 
 
 # ---------------------------------------------------------------- checks
@@ -1231,6 +1450,8 @@ def build(stage):
     zone_sala(w)
     if full:
         zone_engenharia(w, homes)
+        zone_seguranca(w, homes)
+        seguranca_road(w)
         zone_growth(w, homes)
         zone_sul(w, homes)
         zone_bosque(w)
@@ -1246,11 +1467,15 @@ def build(stage):
     plaza_detail(w)
     if full:
         pier_detail(w)
+        districts(w)
     neighbourhood_trees(w, full)
     border_trees(w, full)
     if full:
         bosque_detail(w)
     scatter(w)
+    zone_parking(w)
+    asphalt(w)
+    readable_signs(w, full)
     errs = walk_check(w, BOSQUE_TARGETS if full else ())
     return w, errs
 

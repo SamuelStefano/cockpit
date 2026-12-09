@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { BotView } from '../equipe/team-view';
-import { agentRowsOf, filterBySearch, filterBySector, filterByStatus, sectorChips, statusChips, type SectorFilter, type StatusFilter } from './agent-list';
+import { agentRowsOf, sortByAttention, filterBySearch, filterBySector, filterByStatus, sectorChips, statusChips, type SectorFilter, type StatusFilter } from './agent-list';
 
 export function useAgentFilters(views: BotView[]) {
   const [sector, setSector] = useState<SectorFilter>('all');
@@ -10,7 +10,7 @@ export function useAgentFilters(views: BotView[]) {
   const statuses = useMemo(() => statusChips(views), [views]);
   const activeSector = sectors.some((c) => c.id === sector) ? sector : 'all';
   const rows = useMemo(
-    () => agentRowsOf(filterBySearch(filterByStatus(filterBySector(views, activeSector), status), query), views),
+    () => sortByAttention(agentRowsOf(filterBySearch(filterByStatus(filterBySector(views, activeSector), status), query), views)),
     [views, activeSector, status, query],
   );
   const filtered = activeSector !== 'all' || status !== 'all' || query.trim() !== '';

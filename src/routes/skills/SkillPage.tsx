@@ -38,14 +38,12 @@ export function SkillPage({ skill, doc, skillId, bots, loaded, onBack, onToggleA
   const body = doc && doc.id === skillId ? doc.body : null;
   const title = skill?.name ?? skillId;
   return (
-    <div className="mx-auto w-full max-w-240">
-      <nav className="mb-2.5 flex max-lg:mb-1 items-center gap-1.5 text-[13px] text-neutral-500" aria-label="Trilha">
-        <button type="button" onClick={onBack} className="flex items-center gap-1 text-neutral-400 hover:text-neutral-200"><Icon name="chevronLeft" size={14} className="lg:hidden" />Skills</button>
-        <Icon name="chevronRight" size={12} className="max-lg:hidden" />
-        <span className="truncate max-lg:hidden">{title}</span>
+    <div className="mx-auto w-full max-w-5xl">
+      <nav className="mb-3 text-[14px]" aria-label="Trilha">
+        <button type="button" onClick={onBack} className="-ml-1 flex h-9 items-center gap-1 rounded-lg px-1 text-neutral-400 hover:text-neutral-200"><Icon name="chevronLeft" size={14} />Skills</button>
       </nav>
       <div className="mb-2 flex flex-wrap items-center gap-2 max-lg:mb-1 max-lg:gap-1.5">
-        <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-neutral-100 max-lg:hidden">{title}</h1>
+        <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-neutral-100 max-lg:text-[19px]">{title}</h1>
         {skill && risksOf(skill).map((r) => <RiskBadge key={r} risk={r} />)}
         {skill && <Badge>{sourceLabel(sourceOf(skill))}</Badge>}
         {onVersions && skill && <Button className="ml-auto" variant="ghost" size="sm" icon="clock" onClick={onVersions}>Versões</Button>}
@@ -55,7 +53,7 @@ export function SkillPage({ skill, doc, skillId, bots, loaded, onBack, onToggleA
         )}
       </div>
       {skill?.description && <p className="mb-5 max-w-3xl text-[14px] text-neutral-400 max-lg:mb-3 max-lg:line-clamp-2 max-lg:text-[13px]">{skill.description}</p>}
-      <div className="grid grid-cols-1 items-start gap-6 max-lg:gap-4 md:grid-cols-[1fr_300px]">
+      <div className="grid grid-cols-1 items-start gap-6 max-lg:gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0">
           <SectionTitle>O que ela faz (SKILL.md)</SectionTitle>
           <div className="rounded-xl border border-neutral-800 bg-neutral-900/60 px-4.5 py-4 max-lg:rounded-none max-lg:border-0 max-lg:bg-transparent max-lg:px-0 max-lg:py-1">

@@ -26,6 +26,7 @@ import { addOffer, clearOffer, type ResumeOffers, type ResumeOfferView } from '.
 import { mergeHistory, prependHistory } from './cockpit/history';
 import { liveTokens } from './cockpit/live-tokens';
 import { persistableDrafts, DRAFTS_SAVE_MS } from './cockpit/drafts';
+import type { UnsentWork } from './app/auto-reload';
 import { insertCompact } from './cockpit/insert-compact';
 import { seedRunStart } from './cockpit/run-start';
 import { useTerminals, type TermApi } from './cockpit/useTerminals';
@@ -35,8 +36,14 @@ import { useCrons, type Crons } from './cockpit/useCrons';
 import { useTeam, type Team } from './cockpit/useTeam';
 import { useAgentHistory, type AgentHistoryApi } from './cockpit/useAgentHistory';
 import { useBotFiles, type BotFiles } from './cockpit/useBotFiles';
+import { useDeliverables } from './cockpit/useDeliverables';
+import type { BotFilesApi } from './routes/equipe/equipe-props';
 import { useSessionFiles, type SessionFiles } from './cockpit/useSessionFiles';
 import { useBotComputer, type BotComputers } from './cockpit/useBotComputer';
+import { useTeamWall, type TeamWallApi } from './cockpit/useTeamWall';
+import { useVillagePanel, type VillagePanelApi } from './cockpit/useVillagePanel';
+import { useVillageRound, type VillageRoundApi } from './cockpit/useVillageRound';
+import { useBlockers, type BlockersApi } from './cockpit/useBlockers';
 import { useGrokUsage, type GrokUsage } from './cockpit/useGrokUsage';
 import { botDraftKey } from '../shared/team';
 import { botAliases } from './cockpit/bot-alias';
@@ -87,7 +94,7 @@ import type { ConnState } from './components/primitives';
 import { recordClose, recordConnEvent } from './app/connectionTelemetry';
 import { toast } from './components/primitives/toast-bus';
 import { benchDispatch, failAllBenchPending, setBenchSender } from './components/primitives/livepreview/bench-bus';
-import { failAllPrsPending, prsDispatch, setPrsSender } from './routes/prs/prs-bus';
+import { failAllPrsPending, notePrsRefusal, prsDispatch, setPrsSender } from './routes/prs/prs-bus';
 import type { Phase } from './components/Chat';
 
 // Heartbeat app-level (watchdog de socket meio-aberto). Manda um ping a cada
@@ -104,9 +111,10 @@ const CANVAS_SEND_PENDING_MS = 20_000;
 // A superfície pública dos domínios-folha é a dos próprios hooks, menos os canais
 // internos: `onMsg` (dispatch), `onGraphReconnect`
 // (gancho do socket).
-type LeafApis = Omit<Drops & Vault & Crons & Team & BotFiles & AgentHistoryApi & Pick<SessionFiles, 'sessionFileData' | 'onSessionFileGet'> & BotComputers & GrokUsage & Points & Contexts & Memories & Skills & Graphs & CanvasApi & Admin, 'onMsg' | 'onGraphReconnect' | 'onCanvasReconnect'>;
+type LeafApis = Omit<Drops & Vault & Crons & Team & BotFiles & AgentHistoryApi & Pick<SessionFiles, 'sessionFileData' | 'onSessionFileGet'> & BotComputers & TeamWallApi & VillagePanelApi & { villageRound: VillageRoundApi } & { deliverables: BotFilesApi } & GrokUsage & Points & Contexts & Memories & Skills & Graphs & CanvasApi & Admin, 'onMsg' | 'onGraphReconnect' | 'onCanvasReconnect'>;
 
 export interface Cockpit extends LeafApis {
+  blockers: BlockersApi;
   planner: PlannerApi;
   agents: AgentsApi;
   claudeImport: ClaudeImportApi;
@@ -159,6 +167,7 @@ export interface Cockpit extends LeafApis {
   runStart: Record<string, number>;
   draft: string;
   setDraft: (v: string) => void;
+  unsent: UnsentWork;
   conn: { ws: ConnState; sse: ConnState };
   reconnectNow: (opts?: { force?: boolean }) => void;
   authRequired: boolean;
@@ -533,10 +542,15 @@ export function useCockpit(): Cockpit {
   const vaultApi = useVault(send);
   const cronsApi = useCrons(send);
   const teamApi = useTeam(send);
+  const blockersApi = useBlockers(send, boxStore.get().pref ?? null);
   const botFilesApi = useBotFiles(send);
+  const deliverablesApi = useDeliverables(send);
   const agentHistoryApi = useAgentHistory(send);
   const sessionFilesApi = useSessionFiles(send);
   const botComputerApi = useBotComputer(send);
+  const teamWallApi = useTeamWall(send);
+  const villagePanelApi = useVillagePanel(send);
+  const villageRoundApi = useVillageRound(send);
   const grokUsageApi = useGrokUsage(send);
   const pointsApi = usePoints(send);
   const contextsApi = useContexts(send);
@@ -560,7 +574,7 @@ export function useCockpit(): Cockpit {
   // O onServer é um callback estável (o socket guarda a 1ª referência); ler os
   // handlers por ref evita recriá-lo — e reabrir o WS — a cada render.
   const leafHandlers = useRef<((m: ServerMsg) => boolean)[]>([]);
-  leafHandlers.current = [dropsApi.onMsg, vaultApi.onMsg, cronsApi.onMsg, teamApi.onMsg, botFilesApi.onMsg, agentHistoryApi.onMsg, sessionFilesApi.onMsg, botComputerApi.onMsg, grokUsageApi.onMsg, pointsApi.onMsg, contextsApi.onMsg, memoriesApi.onMsg, skillsApi.onMsg, graphsApi.onMsg, canvasApi.onMsg, plannerApi.onMsg, adminApi.onMsg, mcpsApi.onMsg, claudeImportApi.onMsg, agentsApi.onMsg, connectionsApi.onMsg, probeApi.onMsg, handleTtsMsg];
+  leafHandlers.current = [blockersApi.onMsg, dropsApi.onMsg, vaultApi.onMsg, cronsApi.onMsg, teamApi.onMsg, botFilesApi.onMsg, deliverablesApi.onMsg, agentHistoryApi.onMsg, sessionFilesApi.onMsg, botComputerApi.onMsg, teamWallApi.onMsg, villagePanelApi.onMsg, villageRoundApi.onMsg, grokUsageApi.onMsg, pointsApi.onMsg, contextsApi.onMsg, memoriesApi.onMsg, skillsApi.onMsg, graphsApi.onMsg, canvasApi.onMsg, plannerApi.onMsg, adminApi.onMsg, mcpsApi.onMsg, claudeImportApi.onMsg, agentsApi.onMsg, connectionsApi.onMsg, probeApi.onMsg, handleTtsMsg];
   // Domínios-folha que também entram na reconciliação de reconnect. Referências
   // estáveis (useCallback sobre `send`), então não recriam o `reconcile`.
   const { onUsageList } = adminApi;
@@ -572,6 +586,8 @@ export function useCockpit(): Cockpit {
   useEffect(() => { if (isRoot && conn.ws === 'connected') onPointsGet(); }, [isRoot, conn.ws, onPointsGet]);
   const { onPlannerGet } = plannerApi;
   useEffect(() => { if (teamAllowed && conn.ws === 'connected') onPlannerGet(); }, [teamAllowed, conn.ws, onPlannerGet]);
+  const { sync: syncBlockers } = blockersApi;
+  useEffect(() => syncBlockers(teamAllowed, conn.ws === 'connected'), [syncBlockers, teamAllowed, conn.ws]);
   const { onGraphReconnect } = graphsApi;
   const { onCanvasReconnect } = canvasApi;
 
@@ -1489,7 +1505,7 @@ export function useCockpit(): Cockpit {
             },
             key,
           );
-        } else {
+        } else if (!notePrsRefusal(msg.denied)) {
           notifyTurnError(sessionsRef.current.find((s) => s.id === activeRef.current)?.title ?? '', msg.message);
         }
         return;
@@ -2424,6 +2440,7 @@ export function useCockpit(): Cockpit {
     [sessions, seen, activeId, running]
   );
   const draft = drafts[activeId] || '';
+  const unsent = { drafts, attachments: attachments.length };
   // Modelo efetivo da sessão ativa: override próprio, senão o do último turno
   // dela, senão o default (semente) — o seletor nunca mostra um modelo que o
   // próximo envio não usaria.
@@ -2488,5 +2505,5 @@ export function useCockpit(): Cockpit {
 
   const attachmentsView = useMemo(() => markDuplicates(attachments, sentHashes[activeId]), [attachments, sentHashes, activeId]);
 
-  return { ...dropsApi, ...vaultApi, ...cronsApi, ...teamApi, ...botFilesApi, ...agentHistoryApi, sessionFileData: sessionFilesApi.sessionFileData, onSessionFileGet: sessionFilesApi.onSessionFileGet, botComputers: botComputerApi.botComputers, onBotComputerGet: botComputerApi.onBotComputerGet, grokUsage: grokUsageApi.grokUsage, onRefreshGrokUsage: grokUsageApi.onRefreshGrokUsage, ...pointsApi, ...contextsApi, ...memoriesApi, ...skillsApi, ...graphsApi, ...canvasApi, planner: plannerApi, ...adminApi, mcps: mcpsApi.mcps, mcpsBusy: mcpsApi.mcpsBusy, onMcpsGet: mcpsApi.onMcpsGet, agents: agentsApi.agents, claudeImport: claudeImportApi, connections: connectionsApi.connections, connectionsLoaded: connectionsApi.loaded, onConnectionsGet: connectionsApi.refresh, probeResult: probeApi.probeResult, probeBusy: probeApi.probeBusy, onProviderProbe: probeApi.onProviderProbe, onProviderProbeReset: probeApi.onProviderProbeReset, sessions, loading, activeId, setActiveId, messages, threads, onLoadThread, phase, settled, terminalBusy: terminalBusyId === activeId, sessionTodos: sessionTodos[activeId], allSessionTodos: sessionTodos, allBgAgents: bgAgents, running, runningAnywhere, stalled, updated, seen, runStart, draft, setDraft, conn, reconnectNow, authRequired, agentOnline, submitToken, rate, planUsage, planBlockedUntil, planReadAt, planNextReadAt, stats, capacity, archived, contextTokens, contextModel, usageModel, sendCost, liveTurnTokens, turnStartedAt, bgAgents: activeBgAgents, usage, truncated: !!truncated[activeId], lastTurn, lastEnd, interrupted, searchResults, onSearch, marathon, onToggleMarathon, attachments: attachmentsView, onUpload, onRemoveAttachment, attPreview, onAttOpen, onAttClose, attThumbs, onAttThumb, mode, setMode: changeMode, caps, claudeReady, claudeLogin, claudeAccount, onClaudeAccountGet, onClaudeLogout, onClaudeLoginStart, onClaudeLoginCode, onClaudeLoginCancel, bypass, setBypass: changeBypass, model, setModel: changeModel, models, onRefreshModels, onRefreshPlanUsage, effort, setEffort: changeEffort, selectedSkills, setSelectedSkills: changeSelectedSkills, mcpServers, selectedMcps, setSelectedMcps: changeSelectedMcps, slashCommands, term, discoveredTerms, listTerms, onSend, onSendTo, canvasSendError, dismissCanvasSendError, onLaunchFork, canvasForkRuns, pendingSessionIds, onApproveWorkflow, onEditUser: editUser, onStop, onNew, onNewWithDraft, onHandoff, onLaunchAgent, handoffBusy, onFunnel, funnelBusy, onRename, onDescribe, onClose, onDelete, onUnhide, onOpenFull, onLoadOlder, onOpenSummary, queue, queueAdd, queueRemove, queueEdit, queueMove, queueClear, queuePaused, queueReleaseAt, queueSetPaused, queueRetry, queueRetarget, queueRunBg, queueRunNow, queueForce, resumeOffer: resumeOffers[activeId] ?? null, resumeRun, onOpenBot };
+  return { blockers: blockersApi.api, ...dropsApi, ...vaultApi, ...cronsApi, ...teamApi, ...botFilesApi, deliverables: deliverablesApi.api, ...agentHistoryApi, sessionFileData: sessionFilesApi.sessionFileData, onSessionFileGet: sessionFilesApi.onSessionFileGet, botComputers: botComputerApi.botComputers, onBotComputerGet: botComputerApi.onBotComputerGet, ...teamWallApi.api, ...villagePanelApi.api, ...villageRoundApi.api, grokUsage: grokUsageApi.grokUsage, onRefreshGrokUsage: grokUsageApi.onRefreshGrokUsage, ...pointsApi, ...contextsApi, ...memoriesApi, ...skillsApi, ...graphsApi, ...canvasApi, planner: plannerApi, ...adminApi, mcps: mcpsApi.mcps, mcpsBusy: mcpsApi.mcpsBusy, onMcpsGet: mcpsApi.onMcpsGet, agents: agentsApi.agents, claudeImport: claudeImportApi, connections: connectionsApi.connections, connectionsLoaded: connectionsApi.loaded, onConnectionsGet: connectionsApi.refresh, probeResult: probeApi.probeResult, probeBusy: probeApi.probeBusy, onProviderProbe: probeApi.onProviderProbe, onProviderProbeReset: probeApi.onProviderProbeReset, sessions, loading, activeId, setActiveId, messages, threads, onLoadThread, phase, settled, terminalBusy: terminalBusyId === activeId, sessionTodos: sessionTodos[activeId], allSessionTodos: sessionTodos, allBgAgents: bgAgents, running, runningAnywhere, stalled, updated, seen, runStart, draft, setDraft, unsent, conn, reconnectNow, authRequired, agentOnline, submitToken, rate, planUsage, planBlockedUntil, planReadAt, planNextReadAt, stats, capacity, archived, contextTokens, contextModel, usageModel, sendCost, liveTurnTokens, turnStartedAt, bgAgents: activeBgAgents, usage, truncated: !!truncated[activeId], lastTurn, lastEnd, interrupted, searchResults, onSearch, marathon, onToggleMarathon, attachments: attachmentsView, onUpload, onRemoveAttachment, attPreview, onAttOpen, onAttClose, attThumbs, onAttThumb, mode, setMode: changeMode, caps, claudeReady, claudeLogin, claudeAccount, onClaudeAccountGet, onClaudeLogout, onClaudeLoginStart, onClaudeLoginCode, onClaudeLoginCancel, bypass, setBypass: changeBypass, model, setModel: changeModel, models, onRefreshModels, onRefreshPlanUsage, effort, setEffort: changeEffort, selectedSkills, setSelectedSkills: changeSelectedSkills, mcpServers, selectedMcps, setSelectedMcps: changeSelectedMcps, slashCommands, term, discoveredTerms, listTerms, onSend, onSendTo, canvasSendError, dismissCanvasSendError, onLaunchFork, canvasForkRuns, pendingSessionIds, onApproveWorkflow, onEditUser: editUser, onStop, onNew, onNewWithDraft, onHandoff, onLaunchAgent, handoffBusy, onFunnel, funnelBusy, onRename, onDescribe, onClose, onDelete, onUnhide, onOpenFull, onLoadOlder, onOpenSummary, queue, queueAdd, queueRemove, queueEdit, queueMove, queueClear, queuePaused, queueReleaseAt, queueSetPaused, queueRetry, queueRetarget, queueRunBg, queueRunNow, queueForce, resumeOffer: resumeOffers[activeId] ?? null, resumeRun, onOpenBot };
 }

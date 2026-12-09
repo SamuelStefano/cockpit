@@ -37,6 +37,14 @@ describe('readTeamLogCached', () => {
     expect((await readTeamLogCached()).map((m) => m.id)).toEqual(['m1', 'm2', 'm3']);
   });
 
+  it('does not append the tail twice when reads overlap', async () => {
+    writeFileSync(logFile, line('m1', 1) + line('m2', 2));
+    const [a, b] = await Promise.all([readTeamLogCached(), readTeamLogCached()]);
+    expect(a.map((m) => m.id)).toEqual(['m1', 'm2']);
+    expect(b).toBe(a);
+    expect((await readTeamLogCached()).map((m) => m.id)).toEqual(['m1', 'm2']);
+  });
+
   it('starts over when the file rolled over to a shorter one', async () => {
     writeFileSync(logFile, line('m1', 1) + line('m2', 2));
     await readTeamLogCached();

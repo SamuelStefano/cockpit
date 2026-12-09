@@ -4,7 +4,7 @@ export function WorkRoutes() {
   return (
     <section id="rotas" className="mb-14 scroll-mt-6">
       <SectionTitle icon="grip" kicker="além do chat" title="Rotas de trabalho"
-        desc="O menu de rotas (e o ⌘K) leva a telas que não são conversa: agendar, medir custo e faturar." />
+        desc="O menu da conta (seu avatar) e o ⌘K levam a telas que não são conversa: agendar, medir custo e faturar." />
       <div className="grid gap-3 sm:grid-cols-2">
         <InfoCard icon="clock" title="Crons">
           Prompts agendados: <Pill>diário</Pill> num horário, <Pill>intervalo</Pill> em minutos ou <Pill>uma vez</Pill> numa

@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { IS_WINDOWS } from './platform';
 import { execFile } from 'node:child_process';
 import { addBad, agentDir, markerFile, npmBesideNode, readBad, realFs, writeMarker } from './self-update-boot';
+import { turnedOff } from './deck-off-marker';
 
 // Keeps an installed agent on the code merged to `main` of the repo it was cloned
 // from. The only source is that git remote, the same trust as the install itself:
@@ -12,6 +13,7 @@ export type Exec = (cmd: string, args: string[], timeoutMs: number) => Promise<E
 
 export interface SelfUpdateDeps {
   deferInstall?: () => void;
+  turnedOff?: () => boolean;
   exec: Exec;
   now: () => number;
   busy: () => boolean;
@@ -64,6 +66,7 @@ export function createSelfUpdater(deps: SelfUpdateDeps, o: SelfUpdateOptions = {
   };
 
   async function skipReason(): Promise<string | null> {
+    if (deps.turnedOff?.()) return 'machine turned off';
     if (!isSupervised(env)) return 'no supervisor to restart the agent';
     const branch = await git(['rev-parse', '--abbrev-ref', 'HEAD']);
     if (!branch.ok) return 'not a git checkout';
@@ -128,6 +131,7 @@ export function createSelfUpdater(deps: SelfUpdateDeps, o: SelfUpdateOptions = {
   // by then and the normal path would read 'current' and never restart).
   function restartWhenQuiet(): TickResult {
     if (!staged) return 'current';
+    if (deps.turnedOff?.()) return skip('machine turned off');
     if (deps.busy()) { idleSince = null; return 'waiting'; }
     idleSince ??= deps.now();
     if (deps.now() - idleSince < QUIET_MS) return 'waiting';
@@ -172,6 +176,7 @@ export function startSelfUpdate(p: { cwd: string; busy: () => boolean; restart: 
     markBad: (sha) => addBad(realFs, dir, sha),
     markPending: (from, to) => writeMarker(realFs, dir, { from, to, boots: 0 }),
     unconfirmed: () => realFs.read(markerFile(dir)) !== null,
+    turnedOff: () => turnedOff(dir),
     deferInstall: IS_WINDOWS ? () => realFs.write(join(dir, 'deps-stale'), '') : undefined,
   }, { npmBin: npmBesideNode() });
   const schedule = (ms: number) => setTimeout(run, ms).unref();

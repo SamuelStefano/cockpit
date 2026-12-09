@@ -183,14 +183,18 @@ describe('ChatHeader phone bar', () => {
     expect(screen.getByRole('menuitem', { name: /Pull requests/ }).textContent).toContain('3');
   });
 
-  it('Kanban and Vila moved into the menu', () => {
-    const onVila = vi.fn();
+  it('Kanban moved into the menu and Vila is gone from it', () => {
     const planner = { tasks: [], onPlannerGet: vi.fn() } as never;
-    render(<ChatHeader {...base} onMenu={vi.fn()} phoneTeam={{ kanban: { planner }, onVila }} />);
+    render(<ChatHeader {...base} onMenu={vi.fn()} phoneTeam={{ kanban: { planner } }} />);
     fireEvent.click(screen.getByRole('button', { name: 'Mais ações da conversa' }));
     expect(screen.getByRole('menuitem', { name: 'Kanban' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Vila' }));
-    expect(onVila).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('menuitem', { name: 'Vila' })).toBeNull();
+  });
+
+  it('shows no Kanban item when the preference hides it', () => {
+    render(<ChatHeader {...base} onMenu={vi.fn()} phoneTeam={undefined} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Mais ações da conversa' }));
+    expect(screen.queryByRole('menuitem', { name: 'Kanban' })).toBeNull();
   });
 
   it('names the running-conversations count inside the menu instead of a bare "1/5" in the header', () => {

@@ -9,7 +9,7 @@ export function DocFigure({ src, alt, caption }: { src: string; alt: string; cap
     <figure className="my-5 overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-900/40">
       <img src={src} alt={alt} className="w-full object-cover" loading="lazy" decoding="async" />
       {caption && (
-        <figcaption className="border-t border-neutral-800/60 px-4 py-2.5 text-[13px] text-neutral-500">{caption}</figcaption>
+        <figcaption className="border-t border-neutral-800/60 px-4 py-2.5 text-[14px] text-neutral-500">{caption}</figcaption>
       )}
     </figure>
   );
@@ -45,9 +45,9 @@ export function FeatureCard({ icon, tone, title, children }: { icon: IconName; t
         <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${tone}`}>
           <Icon name={icon} size={18} />
         </span>
-        <h3 className="text-[14.5px] font-semibold text-neutral-100">{title}</h3>
+        <h3 className="text-[15px] font-semibold text-neutral-100">{title}</h3>
       </div>
-      <p className="text-[13px] leading-relaxed text-neutral-400">{children}</p>
+      <p className="text-[14px] leading-relaxed text-neutral-400">{children}</p>
     </Card>
   );
 }
@@ -65,9 +65,9 @@ export function InfoCard({ icon, iconClass = 'text-orange-300', size = 15, title
     <Card className={className}>
       <div className="mb-2 flex items-center gap-2">
         <Icon name={icon} size={size} className={iconClass} />
-        <h3 className="text-[14px] font-semibold text-neutral-100">{title}</h3>
+        <h3 className="text-[15px] font-semibold text-neutral-100">{title}</h3>
       </div>
-      <p className="text-[13px] leading-relaxed text-neutral-400">{children}</p>
+      <p className="text-[14px] leading-relaxed text-neutral-400">{children}</p>
     </Card>
   );
 }
@@ -77,9 +77,9 @@ export function StepCard({ step, title, children }: { step: number; title: strin
     <Card>
       <div className="mb-2 flex items-center gap-2">
         <span className="flex h-6 w-6 items-center justify-center rounded-md bg-orange-500/15 text-[12px] font-semibold text-orange-300">{step}</span>
-        <h3 className="text-[14px] font-semibold text-neutral-100">{title}</h3>
+        <h3 className="text-[15px] font-semibold text-neutral-100">{title}</h3>
       </div>
-      <div className="text-[13px] leading-relaxed text-neutral-400">{children}</div>
+      <div className="text-[14px] leading-relaxed text-neutral-400">{children}</div>
     </Card>
   );
 }
@@ -95,7 +95,7 @@ export function Callout({ icon, tone, children }: { icon: IconName; tone: keyof 
   return (
     <div className={`mt-3 flex items-start gap-2.5 rounded-xl border ${t.box} p-4`}>
       <Icon name={icon} size={15} className={`mt-0.5 shrink-0 ${t.icon}`} />
-      <p className={`text-[13px] leading-relaxed ${t.text}`}>{children}</p>
+      <p className={`text-[14px] leading-relaxed ${t.text}`}>{children}</p>
     </div>
   );
 }
@@ -105,17 +105,17 @@ export function ResourceRow({ r }: { r: typeof RESOURCES[number] }) {
     <Card>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
         <div className="flex shrink-0 items-center gap-3 sm:w-44">
-          <span className={`flex h-12 w-12 items-center justify-center rounded-xl border font-mono text-[13px] font-bold ${r.tone}`}>
+          <span className={`flex h-12 w-12 items-center justify-center rounded-xl border font-mono text-[14px] font-bold ${r.tone}`}>
             {r.key}
           </span>
           <div>
-            <div className="text-[14px] font-semibold text-neutral-100">{r.label}</div>
+            <div className="text-[15px] font-semibold text-neutral-100">{r.label}</div>
             <div className="mt-0.5 text-[12px] text-neutral-500">fonte: <Pill>{r.source}</Pill></div>
           </div>
         </div>
         <div className="flex-1 space-y-2.5">
-          <p className="text-[13px] leading-relaxed text-neutral-300"><span className="font-medium text-neutral-200">O que é · </span>{r.what}</p>
-          <p className="text-[13px] leading-relaxed text-neutral-500"><span className="font-medium text-neutral-400">Como é puxado · </span>{r.how}</p>
+          <p className="text-[14px] leading-relaxed text-neutral-300"><span className="font-medium text-neutral-200">O que é · </span>{r.what}</p>
+          <p className="text-[14px] leading-relaxed text-neutral-500"><span className="font-medium text-neutral-400">Como é puxado · </span>{r.how}</p>
         </div>
       </div>
     </Card>

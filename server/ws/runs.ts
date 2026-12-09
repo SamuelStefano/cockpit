@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { acquireSessionLock, defaultSessionLockDeps, releaseSessionLock, setSessionLockChild, type AcquireResult } from './session-run-lock';
 import { endLive } from '../agent-live';
+import { recordWallEvent } from '../wall-events';
 import { emitTurnClosed } from '../canvas/turn-hooks';
 import type { WebSocket } from 'ws';
 import type { Cron, ResumeOfferReason } from '../../shared/protocol';
@@ -39,7 +41,7 @@ import {
 } from './kill-class';
 import { authHold, isAuthFailure, markAuthBroken, AUTH_MESSAGE } from './auth-health';
 import { threadIsMarathon, MARATHON_AUTO_RESUME_CAP } from './marathon';
-import { bindBotSession, getTeam } from '../team';
+import { bindBotSession, bindBotSideSession, getTeam } from '../team';
 import { refreshAgentSource } from '../agent-source';
 import { botTurnParams, botDenyRules } from '../team-prompt';
 import { executorConfigured } from '../heavy-executor';
@@ -123,7 +125,12 @@ export function acceptResumeOffer(sessionKey: string): boolean {
   // backend. Resuming it here would be a second writer on the same transcript.
   if (offer.sessionId && busyElsewhere.has(offer.sessionId)) return false;
   autoResumes.delete(sessionKey);
-  if (startRun({ ...offer.params, ws: null, sessionKey, prompt: RESUME_PROMPT, resumeId: offer.sessionId, queued: true, flowHop: offer.flowHop }) === 'rejected') {
+  const started = startRun({ ...offer.params, ws: null, sessionKey, prompt: RESUME_PROMPT, resumeId: offer.sessionId, queued: true, flowHop: offer.flowHop });
+  if (started === 'locked') {
+    resumeOffers.set(sessionKey, offer);
+    broadcast({ t: 'error', sessionKey, message: SESSION_LOCKED });
+    broadcast({ t: 'resume-offer', sessionKey, sessionId: offer.sessionId, reason: 'external-kill', message: 'O turno está guardado — retome quando o outro turno desta sessão terminar.' });
+  } else if (started === 'rejected') {
     // Nothing started. The client already cleared the banner on click, so send the
     // offer again (and say why) — returning false would show "not available
     // anymore", which is wrong: it is, just not right now.
@@ -169,6 +176,9 @@ function autoResume(sessionKey: string, thread: Thread): void {
     // of "Retomando…" followed by nothing.
     autoResumes.set(sessionKey, tries - 1);
     offerResume(sessionKey, thread, 'exhausted', 'A máquina está sem memória livre pra retomar agora. O turno está guardado — retome quando liberar.');
+  } else if (r === 'locked') {
+    autoResumes.set(sessionKey, tries - 1);
+    offerResume(sessionKey, thread, 'external-kill', 'Esta sessão já tem um turno rodando em outro lugar do Deck. O turno está guardado — retome quando ele terminar.');
   }
 }
 
@@ -340,7 +350,7 @@ export function drainParked(): void {
     if (delivered === 'pane') { fired++; broadcastQueue(); continue; }
     // Refused for capacity: not the item's fault, so no attempt is counted (three
     // memory refusals in a row used to mark it `held` and freeze the session's queue).
-    if (delivered === 'rejected') { unshiftParked(sessionKey, item, false); broadcastQueue(); continue; }
+    if (delivered === 'rejected' || delivered === 'locked') { unshiftParked(sessionKey, item, false); broadcastQueue(); continue; }
     // O run pode nem ter subido (teto de sessões simultâneas): sem isto o item já
     // saiu do disco e o prompt sumia. Subiu = fica amarrado ao thread pra voltar
     // pra fila se o teto de tokens matar o turno.
@@ -776,11 +786,11 @@ function hasRoom(sessionKey: string): boolean {
 
 // The first turn of a bot is where its continuous thread is born: persist the id
 // so the next turn resumes it, and tell every tab the bot now has a thread.
-function bindBot(botId: string, sessionId: string): void {
-  void bindBotSession(botId, sessionId).then((bots) => { if (bots) broadcast({ t: 'team', bots }); }, () => {});
+function bindBot(botId: string, sessionId: string, side = false): void {
+  void (side ? bindBotSideSession : bindBotSession)(botId, sessionId).then((bots) => { if (bots) broadcast({ t: 'team', bots }); }, () => {});
 }
 
-export function startRun(o: StartRunOptions): 'pane' | 'rejected' | 'parked' | undefined {
+export function startRun(o: StartRunOptions): 'pane' | 'rejected' | 'parked' | 'locked' | undefined {
   const { ws, sessionKey, prompt, resumeId, msgId, auto, forkId, queued, flowHop } = o;
   const params = stripRestricted(runParams(o));
   // "Permitir todos os MCPs" chega como o sentinel '*' e é expandido AQUI, não no
@@ -867,6 +877,24 @@ export function startRun(o: StartRunOptions): 'pane' | 'rejected' | 'parked' | u
     }
     return 'rejected';
   }
+  const lockId = resumeId && !forkId ? resumeId : undefined;
+  let lockToken: string | undefined;
+  if (lockId) {
+    const prev = replacing ? runLocks.get(sessionKey) : undefined;
+    const lock = tryLockSession(lockId, prev?.id === lockId ? prev.token : undefined);
+    if ('heldBy' in lock) {
+      console.error(`[runs] refused a second --resume of ${lockId}: held by pid ${lock.heldBy.owner}${lock.heldBy.child ? `/${lock.heldBy.child}` : ''}`);
+      refuseLocked(o);
+      return 'locked';
+    }
+    lockToken = lock.token;
+    runLocks.set(sessionKey, { id: lockId, token: lock.token });
+  }
+  const unlock = () => {
+    if (!lockId || !lockToken) return;
+    if (runLocks.get(sessionKey)?.token === lockToken) runLocks.delete(sessionKey);
+    releaseSessionLock(lockId, lockToken);
+  };
   if (replacing) {
     const old = threads.get(sessionKey)!;
     // The replaced thread's onClose exits early (the map already holds the new
@@ -930,7 +958,7 @@ export function startRun(o: StartRunOptions): 'pane' | 'rejected' | 'parked' | u
     forkId,
     onEvent: (ev) => {
       translate(sessionKey, thread, ev);
-      if (!botBound && thread.sessionId) { botBound = true; bindBot(params.botId!, thread.sessionId); }
+      if (!botBound && thread.sessionId) { botBound = true; bindBot(params.botId!, thread.sessionId, params.botSide); }
       // The turn already answered and only waits on a background task: a restart
       // now must not resume it with "continue where you left off". If the task
       // finishes and the CLI continues, the next frame marks it live again below.
@@ -971,6 +999,7 @@ export function startRun(o: StartRunOptions): 'pane' | 'rejected' | 'parked' | u
       else recordIncident({ kind: 'run-error', sessionKey, sessionId: thread.sessionId, detail: message.slice(0, 400) });
     },
     onClose: () => {
+      unlock();
       // Se este thread já foi substituído por um run mais novo na mesma key
       // (re-send que matou o anterior), o onClose do antigo NÃO deve mandar um
       // 'done' prematuro nem apagar a entrada do novo run.
@@ -1087,6 +1116,7 @@ export function startRun(o: StartRunOptions): 'pane' | 'rejected' | 'parked' | u
       if (thread.sessionId && !thread.stopped && !unattended) void summarize(thread.sessionId);
       threads.delete(sessionKey);
       if (thread.params.botId) botTurnEnds.set(thread.params.botId, Date.now());
+      if (thread.params.botId && thread.text && !thread.stopped) recordWallEvent(thread.params.botId, 'replied');
       scheduleTeamStatePush();
       // época só vive enquanto há turno/triagem; senão vaza monotônico. A triage
       // or quick answer still waiting on this key needs it: clearing it back to 0
@@ -1122,6 +1152,7 @@ export function startRun(o: StartRunOptions): 'pane' | 'rejected' | 'parked' | u
     },
   }));
   if ('error' in started) {
+    unlock();
     if (threads.get(sessionKey) === thread) { threads.delete(sessionKey); scheduleTeamStatePush(); }
     endLive(thread.params.botId);
     if (holdsCold) releaseCold(sessionKey);
@@ -1134,6 +1165,37 @@ export function startRun(o: StartRunOptions): 'pane' | 'rejected' | 'parked' | u
     return;
   }
   thread.handle = started.handle;
+  if (lockId && lockToken) setSessionLockChild(lockId, lockToken, started.handle.pid);
+}
+
+export const SESSION_LOCKED = 'Esta sessão já tem um turno rodando em outro lugar do Deck — espere ele terminar.';
+const SESSION_LOCKED_PARKED = 'Esta sessão já tem um turno rodando em outro lugar do Deck — o pedido entrou na fila e roda quando ele terminar.';
+const runLocks = new Map<string, { id: string; token: string }>();
+
+function refuseLocked(o: StartRunOptions): void {
+  const { ws, sessionKey } = o;
+  const parkable = !!ws && !o.queued && !o.forkId && o.prompt !== RESUME_PROMPT;
+  if (parkable) {
+    try {
+      const r = addParked(sessionKey, { ...runParams(o), prompt: o.prompt, resumeId: o.resumeId });
+      if (!('reject' in r)) {
+        send(ws, { t: 'send-parked', sessionKey, msgId: o.msgId, message: SESSION_LOCKED_PARKED });
+        broadcastQueue();
+        return;
+      }
+    } catch (e) {
+      recordIncident({ kind: 'run-error', sessionKey, detail: `park failed: ${(e as Error).message}`.slice(0, 400) });
+    }
+  }
+  if (ws) send(ws, { t: 'error', sessionKey, message: SESSION_LOCKED });
+}
+
+function tryLockSession(sessionId: string, takeover?: string): AcquireResult {
+  try { return acquireSessionLock(sessionId, defaultSessionLockDeps(), { takeover, isOwnLive: (t) => [...runLocks].some(([key, v]) => v.token === t && threads.has(key)) }); }
+  catch (e) {
+    console.error('[runs] session lock unavailable:', (e as Error).message);
+    return { token: '' };
+  }
 }
 
 export function cliHealable(t: Thread): boolean {
@@ -1428,8 +1490,15 @@ const botTurnEnds = new Map<string, number>();
 export const botLastTurnEnds = (): ReadonlyMap<string, number> => botTurnEnds;
 
 export function botLiveKey(botId: string, sessionId?: string): string | undefined {
-  for (const [k, t] of threads) if (t.params.botId === botId || (sessionId && t.sessionId === sessionId)) return k;
+  for (const [k, t] of threads) if (!t.params.botSide && (t.params.botId === botId || (sessionId && t.sessionId === sessionId))) return k;
   return undefined;
+}
+
+// Every live conversation of the bot, parallel ones included: the cap counts these.
+export function botLiveCount(botId: string): number {
+  let n = 0;
+  for (const t of threads.values()) if (t.params.botId === botId) n++;
+  return n;
 }
 
 // A routine never replaces a live bot turn: a plain cron replacing its own `cron-<id>`

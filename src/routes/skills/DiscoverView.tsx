@@ -13,18 +13,20 @@ export function DiscoverView({ skills, installing, onInstall }: Props) {
     return <EmptyState size="sm" icon="check" title="Nada novo por aqui" description="Você já tem tudo do catálogo que bate com a busca." />;
   }
   return (
-    <div className="overflow-hidden rounded-xl border border-neutral-800 bg-neutral-900/60">
+    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
       {skills.map((s) => {
         const key = `skill:${s.source}/${s.slug}`;
         return (
-          <div key={key} className="flex min-h-14 items-center gap-4 border-t border-neutral-800 px-4 py-2.5 first:border-t-0">
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-[14px] font-medium text-neutral-100">{s.name || s.slug}</span>
-              <small className="block truncate text-[12px] text-neutral-500">{s.description || '—'}</small>
+          <div key={key} className="flex min-h-28 flex-col gap-3 rounded-xl border border-neutral-800 bg-neutral-900/60 p-4">
+            <span className="min-w-0">
+              <span className="block truncate text-[15px] font-medium text-neutral-100">{s.name || s.slug}</span>
+              <small className="mt-1 line-clamp-2 block text-[13px] leading-snug text-neutral-400">{s.description || '—'}</small>
             </span>
-            <span className="hidden w-32 shrink-0 truncate text-[12px] text-neutral-500 sm:block">{skillAuthor(s)}</span>
-            <Button size="sm" variant="secondary" icon="download" loading={installing.has(key)} aria-label={`Instalar ${s.slug}`}
-              onClick={() => onInstall(key, [{ source: s.source, slug: s.slug }])}>Instalar</Button>
+            <span className="mt-auto flex items-center gap-3">
+              <span className="min-w-0 flex-1 truncate text-[13px] text-neutral-500">{skillAuthor(s)}</span>
+              <Button size="sm" variant="secondary" icon="download" loading={installing.has(key)} aria-label={`Instalar ${s.slug}`}
+                onClick={() => onInstall(key, [{ source: s.source, slug: s.slug }])}>Instalar</Button>
+            </span>
           </div>
         );
       })}

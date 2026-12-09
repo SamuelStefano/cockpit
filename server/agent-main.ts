@@ -19,6 +19,7 @@ import { refreshClaudeAiConnectors } from './mcp/claudeai-connectors';
 import { getSlashCommands } from './ws/slash';
 import { startParkedDrainer, resumeOrphanRuns } from './ws/runs';
 import { startVillageRound } from './village/timer';
+import { startVillageAlerts } from './village/alerts';
 import { startTeamMessaging } from './ws/team-deliver';
 import { takeOrphanRuns } from './ws/recover';
 import { readMemInfo } from './ws/mem-guard';
@@ -48,6 +49,8 @@ import { startNodeUpgrade } from './node-upgrade';
 import { ensureBundledSkills } from './bundled-skills';
 import { agentDir, bootConfirmer, CONFIRM_UPTIME_MS, realFs } from './self-update-boot';
 import { captureErrors, diagFrame, noteCleanExit, takePending, writePending } from './agent-diag';
+import { reportPower, setPowerReporter } from './box-power';
+import { currentPowerReport } from './ws/box-power-frames';
 import { execFileSync } from 'node:child_process';
 
 // Entrypoint do AGENTE T3 (DR-023): em vez de escutar (attachWs), DISCA pro relay
@@ -71,6 +74,9 @@ const AGENT_ROLE: Role = process.env.DECK_AGENT_ROLE === 'admin' ? 'admin' : 'st
 // here. Routing is per account, so this agent only ever sees its own account's
 // frames; what it adds is the box side — a fellow's student box never serves them.
 const AGENT_ROOT = AGENT_ROLE === 'admin';
+// Opt-in written by agent-setup for an install on the account's own machine; an
+// isolated install on a shared host leaves it off (see authorize).
+const OWN_TERMINAL = AGENT_ROLE === 'admin' || process.env.DECK_AGENT_TERMINAL === '1';
 
 export interface Identity { agentId: string; privateKeyPem: string; publicKey: string }
 
@@ -184,6 +190,8 @@ function warnPlaintextOnce(s: string): void {
   console.error('[agent] e2e: plaintext frame from the relay dropped (only sealed channels are served)');
 }
 
+const POWER_REPORT_MS = 30_000;
+
 export const ANOTHER_AGENT_CLOSE = 4409;
 // Past the relay's heartbeat window (~60 s), so a half-open socket of a re-paired
 // box is gone by the next try, without hammering while another box holds the slot.
@@ -232,7 +240,7 @@ function connect(relayUrl: string, id: Identity, onOpen: () => void, onClose: (c
         const sealed = new SealedHub({
           keys,
           link: ws,
-          serve: (peer) => serveConnection(peer as unknown as WebSocket, { role: AGENT_ROLE, root: AGENT_ROOT, transport: 'sealed', human: `${id.agentId}:${peer.devicePub.slice(0, 16)}` }),
+          serve: (peer) => serveConnection(peer as unknown as WebSocket, { role: AGENT_ROLE, root: AGENT_ROOT, ownTerminal: OWN_TERMINAL, transport: 'sealed', human: `${id.agentId}:${peer.devicePub.slice(0, 16)}` }),
           intercept: deviceFrameHandler(keys.pub, () => hub, id.agentId),
           onPeersChanged: () => {},
           boxId: id.agentId,
@@ -248,7 +256,7 @@ function connect(relayUrl: string, id: Identity, onOpen: () => void, onClose: (c
         ws.on('close', () => { sealed.closeAll(); if (hub === sealed) hub = null; });
       } else {
         setClientSource({ clients: new Set([ws]) });  // broadcast sai por ESTE socket
-        serveConnection(ws, { role: AGENT_ROLE, root: AGENT_ROOT, sendCaps: false }); // relay é a fonte do caps
+        serveConnection(ws, { role: AGENT_ROLE, root: AGENT_ROOT, ownTerminal: OWN_TERMINAL, sendCaps: false }); // relay é a fonte do caps
       }
       // bootstrap do serveConnection já replaya o último snapshot (models/plan-usage/
       // stats) PRA ESTE socket; os loops periódicos (startLoops no runAgent) seguem
@@ -256,8 +264,11 @@ function connect(relayUrl: string, id: Identity, onOpen: () => void, onClose: (c
       // canBypass é capacidade LOCAL do agente (allowBypass + localOnly + role admin):
       // o relay sozinho não sabe disso e força false. Reporta a real pro relay casar
       // com o papel do browser — o bypass continua aplicado SÓ aqui (bypassAllowed).
-      ws.send(JSON.stringify({ t: 'agent-caps', canBypass: capsFor(AGENT_ROLE, CONFIG).canBypass, sealed: hub !== null && activeWs === ws }));
+      ws.send(JSON.stringify({ t: 'agent-caps', canBypass: capsFor(AGENT_ROLE, CONFIG).canBypass, terminal: OWN_TERMINAL, sealed: hub !== null && activeWs === ws }));
       sendPendingDiag(ws);
+      // Plaintext to the relay on purpose: it is the relay that shows the box as off once this socket drops.
+      setPowerReporter((r) => { try { ws.send(JSON.stringify(r)); } catch { /* link going away */ } });
+      reportPower(currentPowerReport());
       // Listener adicional (coexiste com o do serveConnection): os frames de presença
       // do relay alternam os loops periódicos. São control-only — o dispatch os ignora
       // como tipo desconhecido, então não há conflito em receberem nos dois listeners.
@@ -287,7 +298,7 @@ function connect(relayUrl: string, id: Identity, onOpen: () => void, onClose: (c
 
   ws.on('open', () => { relayLog('relay_open'); onOpen(); ws.send(JSON.stringify({ t: 'agent-hello', agentId: id.agentId })); });
   ws.on('message', onHandshake);
-  ws.on('close', (code, reason) => { relayLog('relay_close', { code, reason: reason.toString().slice(0, 40), ms: Date.now() - openedAt }); if (activeWs === ws) { setClientSource(null); activeWs = null; browsersPresent = true; } onClose(code, reason.toString()); });
+  ws.on('close', (code, reason) => { relayLog('relay_close', { code, reason: reason.toString().slice(0, 40), ms: Date.now() - openedAt }); if (activeWs === ws) { setClientSource(null); setPowerReporter(null); activeWs = null; browsersPresent = true; } onClose(code, reason.toString()); });
   ws.on('error', () => { /* o 'close' cuida do reconnect */ });
 
   // Health check do link: ping a cada 30s E checa o pong. Sem checar o pong um
@@ -420,6 +431,7 @@ export function runAgent(relayUrl: string): void {
   // acordar com tudo drenado quando a quota voltou.
   startParkedDrainer();
   startVillageRound();
+  startVillageAlerts();
   startTeamMessaging();
   // Reaper no agente também: um item drenado que trava mudo ("garimpando" eterno)
   // deixaria a sessão ocupada pra sempre e travaria o resto da fila overnight. No
@@ -448,6 +460,8 @@ export function runAgent(relayUrl: string): void {
     if (slash.length) broadcast({ t: 'slash-commands', items: slash });
   }, 60_000);
   bootstrapTimer.unref();
+  // A pause from the CLI (pc-heavy, the heavy switch file) reaches the relay too.
+  setInterval(() => { try { reportPower(currentPowerReport(), true); } catch { /* next tick */ } }, POWER_REPORT_MS).unref();
   const boot = bootConfirmer(realFs, agentDir(), Date.now(), Date.now);
   setTimeout(boot.check, CONFIRM_UPTIME_MS + 1000).unref();
   let attempt = 0;

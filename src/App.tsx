@@ -1,10 +1,10 @@
+import { clearStoredPrs } from './routes/prs/prs-store';
 import './components/delight.css';
 import { useTurnHaptics } from './app/useTurnHaptics';
 import { useEdgeSwipeOpen } from './components/useEdgeSwipeOpen';
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { memorizePrompt } from './components/chat/memorize';
 import { KanbanButton } from './components/planner/KanbanButton';
-import { VilaButton } from './components/chrome/VilaButton';
 import { Sidebar } from './components/chrome/sidebar/Sidebar';
 import { DesktopShell } from './components/chrome/rail/DesktopShell';
 import { MobileTopBar } from './components/chrome/sidebar/MobileTopBar';
@@ -49,7 +49,8 @@ import { toast } from './components/primitives/toast-bus';
 import { takeNewIntent } from './cockpit/box-intent';
 import { AGENT_EXECUTOR, AGENT_MEETINGS, AGENT_NEW, AGENT_STORE, menuRoute, useRoute } from './useRoute';
 import { capacityBlocksSend } from './lib/capacity';
-import { loadPref } from './lib/persist';
+import { loadPref, usePersisted } from './lib/persist';
+import { KANBAN_BUTTON_DEFAULT, KANBAN_BUTTON_KEY } from './lib/prefs';
 import { pickRestoredSession } from './app/restore-session';
 import { SUPABASE_ENABLED } from './lib/supabase';
 import { useSupabaseAuth } from './lib/useSupabaseAuth';
@@ -71,6 +72,8 @@ import { useOfflineLatch } from './app/useOfflineLatch';
 import { useReconnectAction } from './app/useReconnectAction';
 import { useDiagReporter } from './app/diag/useDiagReporter';
 import { useAppUpdate } from './app/useAppUpdate';
+import { useAutoReload } from './app/useAutoReload';
+import { reloadLoses } from './app/auto-reload';
 import { usePairingEject } from './app/usePairingEject';
 import { useLiveConnection } from './app/useLiveConnection';
 import { useQuotaGate } from './app/useQuotaGate';
@@ -81,6 +84,7 @@ import { withoutBotThreads } from './components/sessions/bot-threads';
 import { useCall } from './components/chat/call/useCall';
 import { useAiConsent } from './components/chat/useAiConsent';
 import { AiConsentSheet } from './components/chat/AiConsentSheet';
+import { BlockerStrip } from './components/blockers/BlockerStrip';
 import { SessionLinkContext } from './components/primitives/markdown/session-link-context';
 import { ConnectionsContext } from './cockpit/ConnectionsContext';
 
@@ -152,7 +156,7 @@ function CockpitBody() {
   const reconnect = useReconnectAction(reconnectNow, conn.ws);
   const diag = useDiagReporter({ conn: conn.ws, authRejected: SUPABASE_ENABLED && authRequired, agentOnline, showOffline, offlineSince });
   const [updateClosed, setUpdateClosed] = useState(false);
-  const { updateReady, applyUpdate } = useAppUpdate(conn.ws === 'connected');
+  const { updateReady, applyUpdate, newEntry } = useAppUpdate(conn.ws === 'connected');
   const seal = useSealState();
   const ejectPairing = usePairingEject(agentOnline, sbAuth.session?.user.id, conn.ws === 'connected');
   const isMobile = useIsMobile();
@@ -222,14 +226,16 @@ function CockpitBody() {
   }, [handleNew]);
 
   const call = useCall({ messages, phase, onSend: handleSend, sessionKey: activeSessionId, pendingIds: cockpit.pendingSessionIds });
+  const reloadHeld = updateClosed || showOffline || restarting || phase !== 'idle' || call.state.phase !== 'off' || reloadLoses(cockpit.unsent);
+  useAutoReload(newEntry, reloadHeld, applyUpdate);
 
   const sidebarSessions = useMemo(() => withoutBotThreads(sessions, cockpit.bots), [sessions, cockpit.bots]);
   useActiveBoxUnread(sidebarSessions, cockpit.seen, activeSessionId, runningAnywhere);
-  useTabTitle(running, updated, totalRed(useBoxUnread()));
-  const sessionsProps = { sessions: sidebarSessions, loading, activeId: activeSessionId, onSelect: selectSession, onNew: handleNew, marathon, onToggleMarathon, onRename: handleRename, onDescribe: handleDescribe, onClose: handleCloseSession, onDelete: handleDeleteSession, onStop: handleStop, archived, onUnhide: handleUnhide, running: runningAnywhere, stalled, updated, runStart, searchResults, onSearch, userId: sbAuth.session?.user.id };
+  useTabTitle(running, updated, totalRed(useBoxUnread()), cockpit.blockers.visible ? cockpit.blockers.items.length : 0);
+  const openPalette = useCallback(() => { setDrawer(false); setPalette(true); }, [setDrawer, setPalette]);
+  const sessionsProps = { onPalette: openPalette, sessions: sidebarSessions, loading, activeId: activeSessionId, onSelect: selectSession, onNew: handleNew, marathon, onToggleMarathon, onRename: handleRename, onDescribe: handleDescribe, onClose: handleCloseSession, onDelete: handleDeleteSession, onStop: handleStop, archived, onUnhide: handleUnhide, running: runningAnywhere, stalled, updated, runStart, searchResults, onSearch, userId: sbAuth.session?.user.id };
   useRememberLastSession(activeSessionId);
   useGlobalShortcuts({ sessions: sidebarSessions, running: runningAnywhere, activeSessionId, setActiveSessionId: selectSession, updated, nav, onNew: handleNew, setPalette, setHelp });
-  const navCounts = useMemo(() => ({ '/canvas': sidebarSessions.filter((s) => s.waiting).length }), [sidebarSessions]);
   const usageDock = { usageAgent, planUsage, planBlockedUntil, planReadAt, planNextReadAt, onRefreshPlanUsage, grokUsage: cockpit.grokUsage, onRefreshGrokUsage: cockpit.onRefreshGrokUsage, quotaWarn: quotaGate.warn, quotaPaused: quotaGate.paused, quotaResetsAt: quotaGate.resetsAt, stats, capacity };
   const chatProps = { session: activeSession, messages, phase, settled, terminalBusy, sessionTodos, draft, setDraft, onSend: handleSend, onPrompt: handleSend, onApproveWorkflow, onStop: handleStop, mode, setMode, caps, claudeReady, claudeLogin, agents: cockpit.agents, onClaudeLoginStart, onClaudeLoginCode, onClaudeLoginCancel, bypass, setBypass, model, setModel, models, onRefreshModels, effort, setEffort, skills, selectedSkills, setSelectedSkills, selectedMcps, setSelectedMcps, mcpServers, slashCommands, contextTokens, contextModel, sendCost, liveTurnTokens, turnStartedAt, bgAgents, lastTurn, lastEnd, onNew: handleNew, onHandoff, handoffBusy, attachments, onUpload, onRemoveAttachment, attPreview, onAttOpen, onAttClose, attThumbs, onAttThumb, onEditUser: editUser, onQuote: quoteMsg, onMemorize: memorizeMsg, onRename: handleRename, onDelete: handleDeleteSession, onOpenFull, onLoadOlder, onOpenSummary, truncated, onShowHelp: () => setHelp(true), focusSignal, isMobile, onMenu: () => setDrawer(!drawer), keyboardOpen, quotaPaused: composerPaused, capacityFull, quotaResetsAt: composerResetsAt, queue, queueAdd, queueRemove, queueEdit, queueMove, queueClear, queuePaused, queueReleaseAt, queueSetPaused, queueRetry, queueRetarget, queueRunBg, queueRunNow, queueForce, resumeOffer, resumeRun, conn: link, call, usage: usageDock, restoring, sessionFiles: { data: cockpit.sessionFileData, get: cockpit.onSessionFileGet } };
   const termProps = { terminals, activeId: activeTermId, onSelect: setActiveTermId, onAdd: handleAddTerm, onClose: handleCloseTerm, term, attachable, onAttach: attachExisting };
@@ -242,16 +248,16 @@ function CockpitBody() {
   const quotaNotice = claudeQuota && quotaGate.warn && !quotaClosed && rate ? <QuotaBanner reset={relReset(rate.resetsAt)} onClose={() => setQuotaClosed(true)} /> : null;
   const bodyFooter = isMobile ? null : <BodyFooter end={quotaNotice} />;
   const agentSwitch = useMemo(() => ({ views: agent.views, activeId: agent.active?.bot.id ?? null, onOpen: agent.open, onFree: handleNew }), [agent.views, agent.active, agent.open, handleNew]);
+  const [showKanban] = usePersisted<boolean>(KANBAN_BUTTON_KEY, KANBAN_BUTTON_DEFAULT);
+  const kanbanOn = isAdmin && showKanban && !!cockpit.planner;
   const phoneTeam = useMemo(
-    () => (isAdmin ? { kanban: cockpit.planner ? { planner: cockpit.planner, bots: cockpit.bots } : undefined, onVila: () => nav('/equipe/mundo') } : undefined),
-    [isAdmin, cockpit.planner, cockpit.bots, nav],
+    () => (kanbanOn && cockpit.planner ? { kanban: { planner: cockpit.planner, bots: cockpit.bots } } : undefined),
+    [kanbanOn, cockpit.planner, cockpit.bots],
   );
-  const chatWithTeam = { ...chatProps, teamSlot: isAdmin ? <>{cockpit.planner && <KanbanButton planner={cockpit.planner} bots={cockpit.bots} />}<VilaButton route={route} isAdmin={isAdmin} onGo={nav} /></> : undefined, agentSwitch, phoneTeam, footer: bodyFooter };
-  const openPalette = () => { setDrawer(false); setPalette(true); };
-  const openPaletteDesktop = useCallback(() => setPalette(true), [setPalette]);
+  const chatWithTeam = { ...chatProps, teamSlot: kanbanOn && cockpit.planner ? <KanbanButton planner={cockpit.planner} bots={cockpit.bots} /> : undefined, agentSwitch, phoneTeam, footer: bodyFooter };
   const userId = sbAuth.session?.user.id;
   const account = useMemo(
-    () => ({ userId, onSignOut: SUPABASE_ENABLED ? sbAuth.signOut : undefined, onChangePassword: SUPABASE_ENABLED ? sbAuth.changePassword : undefined, drops: dropApi }),
+    () => ({ userId, onSignOut: SUPABASE_ENABLED ? async () => { clearStoredPrs(); await sbAuth.signOut(); } : undefined, onChangePassword: SUPABASE_ENABLED ? sbAuth.changePassword : undefined, drops: dropApi }),
     [userId, sbAuth.signOut, sbAuth.changePassword, dropApi],
   );
 
@@ -275,7 +281,7 @@ function CockpitBody() {
   const viewRoute = settings.viewRoute;
   const chatSurface = viewRoute === '/';
   const pageTitle = viewRoute === '/agentes'
-    ? (!agentId ? 'Escritório' : agentId === AGENT_NEW ? 'Novo agente' : agentId === AGENT_STORE ? 'Loja' : agentId === AGENT_MEETINGS ? 'Reuniões' : agentId === AGENT_EXECUTOR ? 'Executor' : agent.views.find((v) => v.bot.id === agentId)?.bot.name ?? 'Agente')
+    ? (!agentId ? 'Agentes' : agentId === AGENT_NEW ? 'Novo agente' : agentId === AGENT_STORE ? 'Loja' : agentId === AGENT_MEETINGS ? 'Reuniões' : agentId === AGENT_EXECUTOR ? 'Executor' : agent.views.find((v) => v.bot.id === agentId)?.bot.name ?? 'Agente')
     : navLabel(viewRoute) ?? (viewRoute === '/onboarding' ? 'Começar' : 'Deck');
 
   const connectionsCtx = useMemo(() => ({ connections: cockpit.connections, loaded: cockpit.connectionsLoaded, refresh: cockpit.onConnectionsGet }), [cockpit.connections, cockpit.connectionsLoaded, cockpit.onConnectionsGet]);
@@ -327,10 +333,11 @@ function CockpitBody() {
       />
       <ShortcutsHelp open={help} onClose={() => setHelp(false)} />
       <DesktopTitleBar />
+      <BlockerStrip {...cockpit.blockers} />
       <div className="flex min-h-0 flex-1">
         {!isMobile && (
           <DesktopShell
-            route={menuRoute(route, agentId)} nav={nav} navAgent={navAgent} role={role} navCounts={navCounts} onNew={handleNew} onPalette={openPaletteDesktop}
+            route={menuRoute(route, agentId)} nav={nav} navAgent={navAgent} role={role} onNew={handleNew} onPalette={openPalette}
             bitState={bitState} conn={conn.ws} account={account}
             agents={agent.views} activeAgentId={agent.active?.bot.id ?? null} onOpenAgent={agent.open} onNewAgent={isAdmin ? agent.openNew : undefined}
             onRotateAgent={isAdmin ? cockpit.onTeamRotate : undefined}
@@ -348,11 +355,11 @@ function CockpitBody() {
             {/* Um de cada vez na mesma âncora, e offline ganha: sem servidor não há
                 versão nova pra buscar, e recarregar ali só daria página em branco. */}
             <RestartNotice show={restarting && !showOffline} />
-            <UpdateNotice show={updateReady && !updateClosed && !showOffline && !restarting && !anyRunning} onApply={applyUpdate} onDismiss={() => setUpdateClosed(true)} />
+            <UpdateNotice show={updateReady && !updateClosed && !showOffline && !restarting} loses={reloadLoses(cockpit.unsent)} onApply={applyUpdate} onDismiss={() => setUpdateClosed(true)} />
           </div>
 
           <RouteContent
-            route={viewRoute} agentRoute={{ id: agentId, tab: agentTab, open: navAgent }} isMobile={isMobile} isAdmin={isAdmin} capsKnown={!!caps} isRoot={isRoot} connected={conn.ws === 'connected'}
+            route={viewRoute} agentRoute={{ id: agentId, tab: agentTab, open: navAgent }} skillRoute={{ id: skillId, open: navSkill }} isMobile={isMobile} isAdmin={isAdmin} capsKnown={!!caps} isRoot={isRoot} connected={conn.ws === 'connected'}
             cockpit={cockpit} chatProps={chatWithTeam} termProps={termProps}
             onOpenSession={selectSession} agent={agent}
             layout={{ rowRef }}
@@ -361,13 +368,13 @@ function CockpitBody() {
           <SettingsModal
             open={settings.open} onClose={settings.close} route={route} role={role} nav={nav} isMobile={isMobile} connected={conn.ws === 'connected'}
             cockpit={cockpit} account={account} usageDock={usageDock} onOpenSession={selectSession}
-            pages={settingsPages({ cockpit, connected: conn.ws === 'connected', isAdmin, isRoot, skillRoute: { id: skillId, open: navSkill }, onOpenAgentChat: (m) => { handleNew(); setModel(m); nav('/'); } })}
+            pages={settingsPages({ cockpit, connected: conn.ws === 'connected', isAdmin, isRoot, onOpenAgentChat: (m) => { handleNew(); setModel(m); nav('/'); } })}
           />
           {!isMobile && !chatSurface && bodyFooter}
           {isMobile && !keyboardOpen && !chatSurface && (
             <MobileBottomNav
               role={role} route={viewRoute} pending={pendingRequests(agent.views)} conn={conn.ws} account={account}
-              onNavigate={nav} onConversations={() => setDrawer(true)} onSearch={() => setPalette(true)}
+              onNavigate={nav} onConversations={() => setDrawer(true)}
             />
           )}
         </div>

@@ -1,4 +1,6 @@
 import { useEffect } from 'react';
+import type { VillagePanel } from '../../shared/village-panel';
+import type { VillageRoundApi } from '../cockpit/useVillageRound';
 import { Button, IconButton } from '../components/primitives';
 import { TopBarAction } from '../components/chrome/sidebar/TopBarSlot';
 import { TeamTabs } from '../components/chrome/team/TeamTabs';
@@ -10,10 +12,13 @@ import { Rotinas } from './equipe/Rotinas';
 import { useRotinas } from './equipe/rotinas/useRotinas';
 import type { CronApi } from './equipe/equipe-props';
 import { Memoria } from './equipe/Memoria';
-import { TeamWorld } from './equipe/TeamWorld';
+import { TeamWorld, type TeamWorldRonda } from './equipe/TeamWorld';
 import type { TalkState } from './equipe/world/talk-state';
+import type { WatchView } from './equipe/world/watch-state';
 import type { TeamState } from '../../shared/team-state';
 import type { MeetingInput, TeamMeeting } from '../../shared/team-meeting';
+import type { TeamMessage } from '../../shared/team-messages';
+import type { TeamWall } from '../../shared/team-wall';
 
 export type Tab = 'rotinas' | 'memoria' | 'mundo';
 
@@ -31,6 +36,7 @@ interface EquipePageProps {
   teamState?: TeamState | null;
   onTeamStateGet?: () => void;
   meetings?: TeamMeeting[];
+  teamMessages?: TeamMessage[];
   onMeetingsGet?: () => void;
   onMeetingStart?: (input: MeetingInput) => void;
   teamPaused?: boolean;
@@ -39,12 +45,22 @@ interface EquipePageProps {
   onTalkOpen?: (botId: string, recording: boolean) => void;
   onTalkSend?: (botId: string, text: string, recording: boolean) => void;
   onTalkClose?: () => void;
+  watch?: WatchView;
+  onWatchOpen?: (botId: string) => void;
+  onWatchClose?: () => void;
+  teamWall?: TeamWall | null;
+  onTeamWallGet?: () => void;
+  villagePanel?: VillagePanel | null;
+  onVillagePanelGet?: () => void;
+  ronda?: TeamWorldRonda;
+  villageRound?: VillageRoundApi;
   views: BotView[];
   connected: boolean;
   isAdmin: boolean;
   cron: CronApi & { loaded: boolean };
   bots: TeamBot[];
   onOpenChat: (id: string) => void;
+  onNewChat: () => void;
   onGo: (to: Route) => void;
   capsKnown?: boolean;
 }
@@ -59,7 +75,7 @@ export function EquipePage(p: EquipePageProps) {
   useEffect(() => { if (capsKnown && ((p.tab === 'memoria' && !canSeeMemory) || (p.tab === 'mundo' && !canSeeWorld))) onGo('/'); }, [capsKnown, p.tab, canSeeMemory, canSeeWorld, onGo]);
   const r = useRotinas({ ...p.cron, bots: p.bots, connected });
   if (!capsKnown && (p.tab === 'memoria' || p.tab === 'mundo')) return <div className="flex min-h-0 flex-1" />;
-  const allow: TeamTabId[] = ['pedidos', 'rotinas', ...(canSeeMemory ? ['memoria' as const] : []), ...(canSeeWorld ? ['mundo' as const] : [])];
+  const allow: TeamTabId[] = ['agentes', 'pedidos', 'rotinas', 'loja', ...(canSeeMemory ? ['memoria' as const] : []), ...(canSeeWorld ? ['mundo' as const] : [])];
   const counts = {
     pedidos: p.teamState ? p.teamState.followUps.length : undefined,
     rotinas: p.cron.loaded ? p.cron.crons.length : undefined,
@@ -76,8 +92,12 @@ export function EquipePage(p: EquipePageProps) {
         <TeamWorld
           state={p.teamState ?? null} connected={connected} onRefresh={p.onTeamStateGet} bots={p.bots} meetings={p.meetings ?? []}
           onMeetingsGet={p.onMeetingsGet ?? (() => {})} onMeetingStart={p.onMeetingStart ?? (() => {})}
-          paused={p.teamPaused ?? false} onPauseSet={p.onTeamPauseSet}
-          talk={p.talk} onTalkOpen={p.onTalkOpen} onTalkSend={p.onTalkSend} onTalkClose={p.onTalkClose} />
+          paused={p.teamPaused ?? false} onPauseSet={p.onTeamPauseSet} teamMessages={p.teamMessages}
+          talk={p.talk} onTalkOpen={p.onTalkOpen} onTalkSend={p.onTalkSend} onTalkClose={p.onTalkClose}
+          onNewChat={p.onNewChat}
+          watch={p.watch} onWatchOpen={p.onWatchOpen} onWatchClose={p.onWatchClose}
+          teamWall={p.teamWall} onTeamWallGet={p.onTeamWallGet}
+          villagePanel={p.villagePanel} onVillagePanelGet={p.onVillagePanelGet} villageRound={p.villageRound} ronda={p.ronda} />
         </div>
       </div>
     );

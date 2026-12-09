@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import type { BotFilesApi } from '../equipe/equipe-props';
 import { AgentWorkspace } from './AgentWorkspace';
 import { draftStash } from './useWorkspaceEditor';
@@ -144,5 +144,121 @@ describe('AgentWorkspace', () => {
     expect((r.getByRole('button', { name: 'Salvar' }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(r.getByLabelText('Editar .claude/settings.json'), { target: { value: '{"a":1}' } });
     expect((r.getByRole('button', { name: 'Salvar' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+});
+
+describe('AgentWorkspace empty states', () => {
+  const empty = (over: Partial<BotFilesApi> = {}) => api({ botFiles: { capo1: [] }, ...over });
+
+  it('says a full-profile agent works elsewhere, naming only the relative folder', () => {
+    const r = render(<AgentWorkspace botId="capo1" api={empty()} connected worksElsewhere />);
+    expect(r.container.textContent).toContain('Em turnos de admin, este agente trabalha em outra pasta');
+    expect(r.container.textContent).toContain('bots/capo1/workspace');
+    expect(r.container.textContent).not.toContain('/home');
+  });
+
+  it('stays neutral for a restricted agent', () => {
+    const r = render(<AgentWorkspace botId="capo1" api={empty()} connected />);
+    expect(r.container.textContent).not.toContain('outra pasta');
+    expect(r.container.textContent).toContain('bots/capo1/workspace');
+  });
+
+  it('shows a listing error as an error, not as an empty folder', () => {
+    const a = empty({ botFilesErrors: { capo1: 'bot não encontrado' } });
+    const r = render(<AgentWorkspace botId="capo1" api={a} connected worksElsewhere />);
+    expect(r.queryByText('Nenhum arquivo ainda')).toBeNull();
+    expect(r.getByText('Não deu para carregar os arquivos')).toBeTruthy();
+    fireEvent.click(r.getByRole('button', { name: 'Tentar de novo' }));
+    expect(a.onBotFilesGet).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not look empty while loading', () => {
+    const r = render(<AgentWorkspace botId="capo1" api={api({ botFiles: {} })} connected worksElsewhere />);
+    expect(r.queryByText('Nenhum arquivo ainda')).toBeNull();
+    expect(r.container.textContent).not.toContain('outra pasta');
+  });
+});
+
+describe('AgentWorkspace listing failures', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('keeps the list and warns when a refresh fails', () => {
+    const a = api({ botFilesErrors: { capo1: 'falhou' }, botFilesSeq: { capo1: 2 } });
+    const r = render(<AgentWorkspace botId="capo1" api={a} connected />);
+    expect(r.getByText('antigo.md')).toBeTruthy();
+    expect(r.getByRole('alert').textContent).toContain('lista anterior');
+    fireEvent.click(r.getByRole('button', { name: 'Tentar de novo' }));
+    expect(a.onBotFilesGet).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the open draft and the list when a refresh fails', () => {
+    const put = vi.fn(() => true);
+    const base = { botFileData: { 'capo1:antigo.md': { status: 'ok' as const, mime: 'text/markdown', size: 2, url: '', text: 'oi', mtime: 1 } }, onBotFilePut: put, botFileSaves: {} };
+    const r = render(<AgentWorkspace botId="capo1" api={api(base)} connected canEdit />);
+    fireEvent.click(r.getByText('antigo.md'));
+    fireEvent.click(r.getByRole('button', { name: 'Editar' }));
+    fireEvent.change(r.getByLabelText('Editar antigo.md'), { target: { value: 'rascunho' } });
+    r.rerender(<AgentWorkspace botId="capo1" api={api({ ...base, botFilesErrors: { capo1: 'falhou' } })} connected canEdit />);
+    expect((r.getByLabelText('Editar antigo.md') as HTMLTextAreaElement).value).toBe('rascunho');
+    expect(r.getByRole('alert').textContent).toContain('lista anterior');
+  });
+
+  it('a first load that errors leaves the skeleton for an error with retry', () => {
+    const r = render(<AgentWorkspace botId="capo1" api={api({ botFiles: { capo1: [] }, botFilesErrors: { capo1: 'falhou' } })} connected />);
+    expect(r.getByText('Não deu para carregar os arquivos')).toBeTruthy();
+    expect(r.queryByText('Nenhum arquivo ainda')).toBeNull();
+  });
+
+  it('with no answer for 15 s: neutral error without a list, then a late answer clears it', () => {
+    const a = api({ botFiles: {} });
+    const r = render(<AgentWorkspace botId="capo1" api={a} connected />);
+    act(() => { vi.advanceTimersByTime(14_999); });
+    expect(r.queryByText('Não deu para carregar os arquivos')).toBeNull();
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(r.getByText('O servidor não respondeu a tempo.')).toBeTruthy();
+    r.rerender(<AgentWorkspace botId="capo1" api={api({ botFiles: { capo1: [{ path: 'novo.md', size: 1, mtime: now }] } })} connected />);
+    expect(r.queryByRole('alert')).toBeNull();
+    expect(r.getByText('novo.md')).toBeTruthy();
+    expect(a.onBotFilesGet).toHaveBeenCalledTimes(1);
+  });
+
+  it('with a list and no answer for 15 s: keeps the list and warns, with no automatic retry', () => {
+    const a = api();
+    const r = render(<AgentWorkspace botId="capo1" api={a} connected />);
+    act(() => { vi.advanceTimersByTime(15_000); });
+    expect(r.getByText('antigo.md')).toBeTruthy();
+    expect(r.getByRole('alert').textContent).toContain('lista anterior');
+    act(() => { vi.advanceTimersByTime(60_000); });
+    expect(a.onBotFilesGet).toHaveBeenCalledTimes(1);
+  });
+
+  it('retry restarts the deadline; an answer in time cancels it', () => {
+    const a = api();
+    const r = render(<AgentWorkspace botId="capo1" api={a} connected />);
+    act(() => { vi.advanceTimersByTime(15_000); });
+    fireEvent.click(r.getByRole('button', { name: 'Tentar de novo' }));
+    expect(r.queryByRole('alert')).toBeNull();
+    act(() => { vi.advanceTimersByTime(14_000); });
+    r.rerender(<AgentWorkspace botId="capo1" api={{ ...a, botFilesSeq: { capo1: 1 } }} connected />);
+    act(() => { vi.advanceTimersByTime(20_000); });
+    expect(r.queryByRole('alert')).toBeNull();
+  });
+
+  it('switching bot drops the old deadline; the new bot gets its own', () => {
+    const a = api({ botFiles: {} });
+    const r = render(<AgentWorkspace botId="capo1" api={a} connected />);
+    act(() => { vi.advanceTimersByTime(10_000); });
+    r.rerender(<AgentWorkspace botId="lead1" api={a} connected />);
+    act(() => { vi.advanceTimersByTime(10_000); });
+    expect(r.queryByText('Não deu para carregar os arquivos')).toBeNull();
+    act(() => { vi.advanceTimersByTime(5_000); });
+    expect(r.getByText('Não deu para carregar os arquivos')).toBeTruthy();
+  });
+
+  it('a disconnected socket does not start a deadline', () => {
+    const r = render(<AgentWorkspace botId="capo1" api={api({ botFiles: {} })} connected={false} />);
+    act(() => { vi.advanceTimersByTime(30_000); });
+    expect(r.queryByText('Não deu para carregar os arquivos')).toBeNull();
   });
 });

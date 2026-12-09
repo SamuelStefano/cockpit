@@ -16,8 +16,8 @@ export function ExploreCard({ item, onOpen }: ExploreCardProps) {
       <span aria-hidden className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-500/20 text-orange-300">
         <Icon name={item.icon} size={18} />
       </span>
-      <h3 className="text-[15px] font-semibold text-neutral-100">{item.title}</h3>
-      <span className="text-[13px] text-neutral-500">{item.description}</span>
+      <h3 className="text-[16px] font-semibold text-neutral-100">{item.title}</h3>
+      <span className="text-[14px] text-neutral-400">{item.description}</span>
     </button>
   );
 }

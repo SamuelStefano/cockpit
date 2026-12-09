@@ -10,9 +10,9 @@ import { WorkspaceEditor } from './WorkspaceEditor';
 import { useWorkspaceEditor } from './useWorkspaceEditor';
 import { isEditablePath } from './workspace-edit';
 
-interface AgentWorkspaceProps { botId: string; api: BotFilesApi; connected: boolean; canEdit?: boolean }
+interface AgentWorkspaceProps { botId: string; api: BotFilesApi; connected: boolean; canEdit?: boolean; worksElsewhere?: boolean }
 
-export function AgentWorkspace({ botId, api, connected, canEdit = false }: AgentWorkspaceProps) {
+export function AgentWorkspace({ botId, api, connected, canEdit = false, worksElsewhere = false }: AgentWorkspaceProps) {
   const t = useBotFilesTab(botId, api, connected);
   const openText = t.openData?.status === 'ok' ? t.openData.text : undefined;
   const ed = useWorkspaceEditor(botId, api, { text: openText, mtime: t.openData?.status === 'ok' ? t.openData.mtime : undefined });
@@ -24,16 +24,35 @@ export function AgentWorkspace({ botId, api, connected, canEdit = false }: Agent
   const createSettings = () => { if (!discard()) return; t.open(BOT_SETTINGS_PATHS[0]); ed.startNew(BOT_SETTINGS_PATHS[0], '{}'); };
   const newFile = editable && <NewFileField exists={exists} onCreate={create} />;
   if (!t.loaded) return <SkeletonCards />;
+  if (t.error && !t.stale && !ed.draft) {
+    return (
+      <EmptyState size="sm" icon="file" title="Não deu para carregar os arquivos" description={t.error}>
+        <Button variant="secondary" size="sm" icon="rotate" onClick={t.refresh} disabled={!connected}>Tentar de novo</Button>
+      </EmptyState>
+    );
+  }
+  const folder = `bots/${botId}/workspace`;
+  const emptyNote = worksElsewhere
+    ? `Esta aba mostra só a pasta ${folder}. Em turnos de admin, este agente trabalha em outra pasta, então o que ele cria lá não aparece aqui.`
+    : `O que for salvo em ${folder} aparece aqui.`;
   if (!t.groups.length && !ed.draft) {
     return (
-      <EmptyState size="sm" icon="file" title="Nenhum arquivo ainda" description="O que o bot salvar no espaço de trabalho dele aparece aqui.">
+      <EmptyState size="sm" icon="file" title="Nenhum arquivo ainda" description={<span className="wrap-anywhere">{emptyNote}</span>}>
         {newFile}
         <SettingsGroup files={settings} openPath={t.openPath} editable={editable} onPick={() => undefined} onCreate={createSettings} />
       </EmptyState>
     );
   }
   const pick = (path: string) => { if (!discard()) return; ed.cancel(); t.open(path); };
+  const banner = t.error && (
+    <div role="alert" className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-(--border) bg-neutral-900/60 px-3 py-2 text-[13px] text-(--text-body)">
+      <span className="min-w-0 flex-1">Não deu para atualizar a lista. Você está vendo a lista anterior.</span>
+      <Button variant="secondary" size="xs" icon="rotate" onClick={t.refresh} disabled={!connected}>Tentar de novo</Button>
+    </div>
+  );
   return (
+    <div>
+    {banner}
     <div className="grid grid-cols-[260px_minmax(0,1fr)] gap-3.5 max-lg:grid-cols-1">
       <nav aria-label="Workspace" className="flex max-h-[70vh] flex-col gap-0.5 overflow-y-auto rounded-2xl border border-(--border) bg-neutral-900/60 p-2 scroll-thin">
         <div className="flex flex-wrap items-center gap-1 px-2.5 pb-2 pt-1.5">
@@ -77,6 +96,7 @@ export function AgentWorkspace({ botId, api, connected, canEdit = false }: Agent
           <p className="p-6 text-[13px] text-(--text-muted)">Escolha um arquivo ao lado para ver o conteúdo.</p>
         )}
       </section>
+    </div>
     </div>
   );
 }

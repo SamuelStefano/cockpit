@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<tileset version="1.10" tiledversion="1.11.2" name="tiles-extra" tilewidth="32" tileheight="32" tilecount="176" columns="16">
- <image source="tiles-extra.png" width="512" height="352"/>
+<tileset version="1.10" tiledversion="1.11.2" name="tiles-extra" tilewidth="32" tileheight="32" tilecount="272" columns="16">
+ <image source="tiles-extra.png" width="512" height="544"/>
  <tile id="0" type="sign_itera">
   <properties>
    <property name="layer" value="above"/>
@@ -317,6 +317,196 @@
   </properties>
  </tile>
  <tile id="163" type="radar_tower">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="176" type="wall_wing_left">
+  <properties>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="177" type="wall_wing_left">
+  <properties>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="178" type="wall_wing_left">
+  <properties>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="179" type="wall_wing_left">
+  <properties>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="180" type="wall_wing_left">
+  <properties>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="181" type="wall_wing_right">
+  <properties>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="182" type="wall_wing_right">
+  <properties>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="183" type="wall_wing_right">
+  <properties>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="184" type="wall_wing_right">
+  <properties>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="192" type="wall_wing_left">
+  <properties>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="193" type="wall_wing_left">
+  <properties>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="194" type="wall_wing_left">
+  <properties>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="195" type="wall_wing_left">
+  <properties>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="196" type="wall_wing_left">
+  <properties>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="197" type="wall_wing_right">
+  <properties>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="198" type="wall_wing_right">
+  <properties>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="199" type="wall_wing_right">
+  <properties>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="200" type="wall_wing_right">
+  <properties>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="208" type="wall_wing_left">
+  <properties>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="209" type="wall_wing_left">
+  <properties>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="210" type="wall_wing_left">
+  <properties>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="211" type="wall_wing_left">
+  <properties>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="212" type="wall_wing_left">
+  <properties>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="213" type="wall_wing_right">
+  <properties>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="214" type="wall_wing_right">
+  <properties>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="215" type="wall_wing_right">
+  <properties>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="216" type="wall_wing_right">
+  <properties>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="224" type="wall_wing_left">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="225" type="wall_wing_left">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="226" type="wall_wing_left">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="227" type="wall_wing_left">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="228" type="wall_wing_left">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="229" type="wall_wing_right">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="230" type="wall_wing_right">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="231" type="wall_wing_right">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="232" type="wall_wing_right">
+  <properties>
+   <property name="block" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="240" type="signpost_street">
+  <properties>
+   <property name="layer" value="above"/>
+  </properties>
+ </tile>
+ <tile id="256" type="signpost_street">
   <properties>
    <property name="block" type="bool" value="true"/>
   </properties>

@@ -23,23 +23,25 @@ export interface NavItem {
   root?: true;
   // Listed in the account menu, in this order (the rest stays reachable by ⌘K and by URL); `tile` is the coloured square behind the icon.
   side?: true;
+  // Listed in the account menu for root only, while any admin still opens the route by URL.
+  sideRoot?: true;
   tile?: string;
 }
 
 export const NAV: NavItem[] = [
   { to: '/', label: 'Chat', icon: 'message', student: true },
-  { to: '/equipe', label: 'Equipe', icon: 'users' },
-  { to: '/canvas', label: 'Canvas', icon: 'grip', side: true, tile: 'bg-amber-500/20 text-amber-300' },
+  { to: '/equipe', label: 'Pedidos', icon: 'users' },
+  { to: '/canvas', label: 'Canvas', icon: 'grip' },
   { to: '/base', label: 'Base', icon: 'layers' },
-  { to: '/prs', label: 'Pull requests', icon: 'gitPullRequest', root: true, side: true, tile: 'bg-orange-500/20 text-orange-300' },
+  { to: '/prs', label: 'Pull requests', icon: 'gitPullRequest', student: true, side: true, tile: 'bg-orange-500/20 text-orange-300' },
   { to: '/pontos', label: 'Pontos', icon: 'star', root: true, side: true, tile: 'bg-green-500/20 text-green-300' },
-  { to: '/graph', label: 'Graph', icon: 'globe' },
-  { to: '/agentes', label: 'Agente', icon: 'users', student: true },
-  { to: '/agentes/loja', label: 'Loja', icon: 'tag', side: true, tile: 'bg-violet-500/20 text-violet-300' },
-  { to: '/equipe/rotinas', label: 'Rotinas', icon: 'clock', side: true, tile: 'bg-sky-500/20 text-sky-300' },
+  { to: '/graph', label: 'Graph', icon: 'globe', side: true, sideRoot: true, tile: 'bg-cyan-500/20 text-cyan-300' },
+  { to: '/agentes', label: 'Agentes', icon: 'users', student: true },
+  { to: '/agentes/loja', label: 'Loja', icon: 'tag' },
+  { to: '/equipe/rotinas', label: 'Rotinas', icon: 'clock' },
   { to: '/equipe/memoria', label: 'Memória', icon: 'brain' },
-  { to: '/equipe/mundo', label: 'Mundo', icon: 'globe' },
-  { to: '/explorar', label: 'Explorar', icon: 'compass' },
+  { to: '/equipe/mundo', label: 'Vila', icon: 'globe' },
+  { to: '/biblioteca', label: 'Biblioteca', icon: 'book' },
   { to: '/configuracoes', label: 'Configurações', icon: 'sliders', student: true },
 ];
 

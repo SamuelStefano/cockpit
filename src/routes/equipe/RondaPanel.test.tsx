@@ -1,0 +1,61 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { RondaRow } from './world/ronda-view';
+import { RondaPanel } from './RondaPanel';
+import type { RondaActions } from './RondaRowCard';
+
+const rows: RondaRow[] = [
+  { item: { kind: 'task', key: 't:t1', taskId: 't1', since: 0 }, title: 'Fazer X', detail: 'tarefa aberta sem dono', age: 'há 2 d', action: 'assign' },
+  { item: { kind: 'hop', key: 'h:m1', msgId: 'mheld0001', from: 'a', to: 'b', cause: 'hops', resendable: true, since: 1 }, title: 'Recado', detail: 'retido', age: 'há 2 h', action: 'resend' },
+  { item: { kind: 'question', key: 'q:a', agentId: 'abot', since: 2 }, title: 'A fez uma pergunta', detail: 'esperando', age: 'agora', action: 'answer' },
+  { item: { kind: 'pause', key: 'pause', by: 'admin', since: 3 }, title: 'Equipe pausada', detail: '', age: 'agora', action: 'resume' },
+];
+const actions = (): RondaActions => ({
+  bots: [{ id: 'bot1', name: 'Ada' }],
+  questions: [{ botId: 'abot', sessionKey: 's', at: 2, questions: [{ question: 'Qual?', header: 'h', multiSelect: false, options: [{ label: 'Sim' }] }] }],
+  onAnswer: vi.fn(), onResume: vi.fn(), onResend: vi.fn(), onAssign: vi.fn(),
+});
+
+describe('RondaPanel', () => {
+  afterEach(cleanup);
+
+  it('shows loading and offline without looking empty', () => {
+    render(<RondaPanel view={{ status: 'loading' }} count={null} actions={actions()} onDone={vi.fn()} onClose={vi.fn()} />);
+    expect(screen.getByText('Carregando a ronda...')).toBeTruthy();
+    expect(screen.queryByText('Nada parado')).toBeNull();
+    cleanup();
+    render(<RondaPanel view={{ status: 'offline' }} count={null} actions={actions()} onDone={vi.fn()} onClose={vi.fn()} />);
+    expect(screen.getByRole('alert')).toBeTruthy();
+  });
+
+  it('shows the clear state when nothing is stuck', () => {
+    render(<RondaPanel view={{ status: 'live', rows: [] }} count={0} actions={actions()} onDone={vi.fn()} onClose={vi.fn()} />);
+    expect(screen.getByText('Precisa de você (0)')).toBeTruthy();
+    expect(screen.getByText('Nada parado')).toBeTruthy();
+  });
+
+  it('unblocks each item in one tap', () => {
+    const a = actions();
+    const onDone = vi.fn();
+    const onClose = vi.fn();
+    render(<RondaPanel view={{ status: 'live', rows }} count={4} actions={a} onDone={onDone} onClose={onClose} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Atribuir' }));
+    expect(a.onAssign).toHaveBeenCalledWith('t1', 'bot1');
+    fireEvent.click(screen.getByRole('button', { name: 'Liberar' }));
+    expect(a.onResend).toHaveBeenCalledWith('mheld0001');
+    fireEvent.click(screen.getByRole('button', { name: 'Sim' }));
+    expect(a.onAnswer).toHaveBeenCalledWith('abot', 'Sim');
+    fireEvent.click(screen.getByRole('button', { name: 'Retomar' }));
+    expect(a.onResume).toHaveBeenCalled();
+    expect(onDone).toHaveBeenCalledTimes(4);
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar a ronda' }));
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('shows no unblock buttons without actions', () => {
+    render(<RondaPanel view={{ status: 'live', rows }} count={4} actions={{ bots: [], questions: [] }} onDone={vi.fn()} onClose={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: 'Liberar' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Retomar' })).toBeNull();
+  });
+});

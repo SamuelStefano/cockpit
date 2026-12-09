@@ -1,0 +1,42 @@
+import { chromium } from 'playwright';
+import { spawn, execSync } from 'node:child_process';
+import { readFileSync, mkdtempSync, readdirSync } from 'node:fs';
+const home = mkdtempSync('/tmp/vh-'), out = mkdtempSync('/tmp/vv-');
+execSync("sed -i 's/127.0.0.1:7777/127.0.0.1:7797/' vite.config.ts");
+const env = { ...process.env, HOME: home, COCKPIT_PORT: '7797', COCKPIT_TOKEN: '', npm_config_cache: out + '/npm' };
+const run = (a) => spawn('npx', a, { env, stdio: 'ignore', detached: true });
+const procs = [run(['tsx', 'server/index.ts']), run(['vite', '--port', '5183'])];
+try {
+  await new Promise((r) => setTimeout(r, 12000));
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ viewport: { width: 960, height: 600 }, recordVideo: { dir: out, size: { width: 960, height: 600 } } });
+  const page = await ctx.newPage();
+  const t0 = Date.now();
+  await page.goto('http://127.0.0.1:5183/equipe/mundo?mode=god', { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('[data-world-ready="1"]', { timeout: 40000 }).catch(async (e) => { console.log(page.url(), (await page.locator('body').innerText()).slice(0, 600)); throw e; });
+  await page.waitForTimeout(2500);
+  const skip = (Date.now() - t0) / 1000 - 2;
+  const m = JSON.parse(readFileSync('public/world/v2/world.tmj', 'utf8'));
+  const all = []; const walk = (l) => l.forEach((x) => { all.push(...(x.objects ?? [])); walk(x.layers ?? []); }); walk(m.layers);
+  const W = m.width * 32, H = m.height * 32;
+  const free = all.filter((o) => o.properties?.some((p) => p.value === 'pc') && !o.properties.some((p) => p.name === 'bot'));
+  free.sort((a, b) => Math.hypot(a.x - W / 2, a.y - H / 2) - Math.hypot(b.x - W / 2, b.y - H / 2));
+  const t = { x: Math.floor(free[0].x / 32) * 32 + 16, y: Math.floor(free[0].y / 32) * 32 - 5 };
+  const mini = await page.locator('[data-world-minimap]').boundingBox();
+  await page.mouse.click(mini.x + (t.x / W) * mini.width, mini.y + (t.y / H) * mini.height);
+  await page.waitForTimeout(1500);
+  const host = await page.locator('[data-world-ready] > div').first().boundingBox();
+  // the minimap click is coarse: this is the monitor seen in aim.png at this viewport
+  const cx = host.x + host.width / 2 - 25, cy = host.y + host.height / 2 - 31;
+  await page.screenshot({ path: out + '/aim.png' });
+  await page.mouse.move(cx, cy, { steps: 20 });
+  await page.evaluate(([x, y]) => { const d = document.createElement('div'); d.style.cssText = `position:fixed;left:${x - 14}px;top:${y - 14}px;width:28px;height:28px;border:3px solid #ff4fd8;border-radius:50%;pointer-events:none;z-index:999`; document.body.append(d); setTimeout(() => d.remove(), 1200); }, [cx, cy]);
+  await page.waitForTimeout(1300);
+  await page.mouse.click(cx, cy);
+  await page.waitForTimeout(3000);
+  console.log('target', t, 'URL after click:', new URL(page.url()).pathname);
+  await ctx.close(); await browser.close();
+  const v = out + '/' + readdirSync(out).find((f) => f.endsWith('.webm'));
+  execSync(`ffmpeg -loglevel error -y -ss ${Math.max(0, skip)} -i ${v} -vf "fps=6,scale=640:-1:flags=neighbor,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=none" ${out}/o.gif`);
+  if (process.env.UP) for (const f of ["aim.png", "o.gif"]) execSync(`curl -sf -T ${out}/${f} ${process.env.UP}-${f.replace(".", "-")}`);
+} finally { for (const p of procs) try { process.kill(-p.pid); } catch {} }

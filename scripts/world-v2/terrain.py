@@ -147,38 +147,56 @@ def street():
 
 
 def road():
-    return cobbles("m1", "m2", "m0", "ol1", 6)
+    """asphalt: flat slate with sparse grit, tileable"""
+    im = fill(T, T, "m1")
+    for x, y in scatter(31, 26, 4):
+        put(im, x, y, C("m0"))
+    for x, y in scatter(57, 9, 8):
+        put(im, x, y, C("m2"))
+    return im
 
 
 def road_lane(horizontal=True):
+    """dashed centre line through the middle of the tile (odd-width streets)"""
     im = road()
-    for k in range(8, 24):
-        for w, c in ((0, "y1"), (1, "y1"), (2, "y0")):
-            if horizontal:
-                put(im, k, 14 + w, C(c))
-            else:
-                put(im, 14 + w, k, C(c if w < 2 else "y0"))
-    if horizontal:
-        put(im, 8, 14, C("y2"))
-    else:
-        put(im, 14, 8, C("y2"))
+    for k in range(6, 22):
+        for w, c in ((15, "y1"), (16, "y0")):
+            put(im, k, w, C(c)) if horizontal else put(im, w, k, C(c))
+    return im
+
+
+def road_line(side):
+    """half of a dashed centre line on one tile edge (even-width streets)"""
+    im = road()
+    for k in range(6, 22):
+        if side == "n":
+            put(im, k, 0, C("y0"))
+        elif side == "s":
+            put(im, k, 31, C("y1"))
+        elif side == "w":
+            put(im, 0, k, C("y0"))
+        else:
+            put(im, 31, k, C("y1"))
+    return im
+
+
+def parking_line():
+    im = road()
+    for k in range(T):
+        put(im, 0, k, C("wh"))
+        put(im, 1, k, C("t3"))
     return im
 
 
 def crosswalk(horizontal=True):
-    """stripes across the road; horizontal=True -> for a road running left-right"""
+    """zebra bars parallel to the traffic; horizontal=True -> for a road running left-right"""
     im = road()
     for s in range(4):
-        for k in range(2, 30):
-            for w in range(5):
-                p = s * 8 + 1 + w
-                c = "t4" if w < 4 else "t2"
-                if w == 0:
-                    c = "wh"
-                if horizontal:
-                    put(im, p, k, C(c))
-                else:
-                    put(im, k, p, C(c))
+        for k in range(4, 28):
+            for w in range(4):
+                p = s * 8 + 2 + w
+                c = C("t4" if w == 3 else "wh")
+                put(im, k, p, c) if horizontal else put(im, p, k, c)
     return im
 
 

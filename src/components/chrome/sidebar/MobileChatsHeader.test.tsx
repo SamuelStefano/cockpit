@@ -23,4 +23,11 @@ describe('MobileChatsHeader', () => {
     fireEvent.click(screen.getByText('1 pedido esperando você'));
     expect(onTeam).toHaveBeenCalledOnce();
   });
+
+  it('gives the requests line a 44px touch target', () => {
+    render(<MobileChatsHeader views={[view('Capo', 'waiting')]} onOpenAgent={vi.fn()} onTeam={vi.fn()} />);
+    const button = screen.getByText('1 pedido esperando você').closest('button')!;
+    expect(button.className).toContain('min-h-11');
+    expect(button.className).not.toContain('h-9');
+  });
 });

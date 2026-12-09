@@ -4,6 +4,7 @@ import type { MeetingInput, TeamMeeting } from '../../shared/team-meeting';
 import type { ExecutorState, HeavyJob, JobInput } from '../../shared/heavy-job';
 import type { TeamState } from '../../shared/team-state';
 import { initialTalk, talkReducer, type TalkState } from '../routes/equipe/world/talk-state';
+import { initialWatch, watchReducer, type WatchView } from '../routes/equipe/world/watch-state';
 import { mergeTeamMessages, type TeamMessage } from '../../shared/team-messages';
 import { toast } from '../components/primitives/toast-bus';
 
@@ -28,11 +29,15 @@ export interface Team {
   onTalkOpen: (botId: string, recording: boolean) => void;
   onTalkSend: (botId: string, text: string, recording: boolean) => void;
   onTalkClose: () => void;
+  watch: WatchView;
+  onWatchOpen: (botId: string) => void;
+  onWatchClose: () => void;
   executor: ExecutorState;
   heavyJobs: HeavyJob[];
   onHeavyGet: () => void;
   onHeavyRun: (input: JobInput) => void;
   onHeavyCancel: (id: string) => void;
+  onHeavySwitch: (paused: boolean) => void;
   onTeamGet: () => void;
   onTeamSave: (bot: TeamBotInput) => void;
   onTeamDelete: (id: string) => void;
@@ -58,6 +63,7 @@ export function useTeam(send: (m: ClientMsg) => boolean): Team {
   const [pendingQuestions, setPendingQuestions] = useState<TeamPendingQuestion[]>([]);
   const [meetings, setMeetings] = useState<TeamMeeting[]>([]);
   const [talk, dispatchTalk] = useReducer(talkReducer, initialTalk);
+  const [watch, dispatchWatch] = useReducer(watchReducer, initialWatch);
   const [executor, setExecutor] = useState<ExecutorState>(NO_EXECUTOR);
   const [heavyJobs, setHeavyJobs] = useState<HeavyJob[]>([]);
 
@@ -94,6 +100,12 @@ export function useTeam(send: (m: ClientMsg) => boolean): Team {
       case 'team-talk-chunk':
         dispatchTalk({ t: 'chunk', botId: msg.botId, msgId: msg.msgId, chunk: msg.chunk });
         return true;
+      case 'team-watch':
+        dispatchWatch({ t: 'snapshot', botId: msg.botId, state: msg.state, items: msg.items, message: msg.message });
+        return true;
+      case 'team-watch-chunk':
+        dispatchWatch({ t: 'chunk', botId: msg.botId, chunk: msg.chunk });
+        return true;
       case 'heavy':
         setExecutor(msg.executor);
         setHeavyJobs(msg.jobs);
@@ -123,6 +135,7 @@ export function useTeam(send: (m: ClientMsg) => boolean): Team {
     onHeavyGet: useCallback(() => { send({ t: 'heavy-get' }); }, [send]),
     onHeavyRun: useCallback((input: JobInput) => { send({ t: 'heavy-run', ...input }); }, [send]),
     onHeavyCancel: useCallback((id: string) => { send({ t: 'heavy-cancel', id }); }, [send]),
+    onHeavySwitch: useCallback((paused: boolean) => { send({ t: 'heavy-switch', paused }); }, [send]),
     onMeetingsGet: useCallback(() => { send({ t: 'team-meetings-get' }); }, [send]),
     onMeetingStart: useCallback((input: MeetingInput) => { send({ t: 'team-meeting-start', ...input }); }, [send]),
     agentBuild,
@@ -135,6 +148,9 @@ export function useTeam(send: (m: ClientMsg) => boolean): Team {
       if (!send({ t: 'team-talk-send', botId, text, msgId, recording })) dispatchTalk({ t: 'chunk', botId, chunk: { kind: 'error', message: 'Sem conexão.' } });
     }, [send]),
     onTalkClose: useCallback(() => { dispatchTalk({ t: 'close' }); }, []),
+    watch,
+    onWatchOpen: useCallback((botId: string) => { dispatchWatch({ t: 'open', botId }); send({ t: 'team-watch-get', botId }); }, [send]),
+    onWatchClose: useCallback(() => { dispatchWatch({ t: 'close' }); send({ t: 'team-watch-stop' }); }, [send]),
     onTeamGet: useCallback(() => { send({ t: 'team-get' }); }, [send]),
     onTeamSave: useCallback((bot: TeamBotInput) => { send({ t: 'team-save', bot }); }, [send]),
     onTeamDelete: useCallback((id: string) => { send({ t: 'team-delete', id }); }, [send]),

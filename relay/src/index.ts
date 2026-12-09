@@ -10,11 +10,12 @@ import { slidingWindow } from './throttle';
 import { createQrLogin, isQrKey } from './qrLogin';
 import { createObs } from './obs';
 import { OPS_PAGE } from './opsPage';
-import { parseCsvSet, clientIp, originAllowed, tokenFromSubprotocol, pickSubprotocol, rawLength, makeLimiter } from './guards';
+import { parseCsvSet, clientIp, originAllowed, wsOriginVerdict, tokenFromSubprotocol, pickSubprotocol, rawLength, makeLimiter } from './guards';
 import { parseRootEmails, canSeeAllAccounts, canGrantAdmin, canListAccounts, type AccountRole } from '../../shared/identity';
 import { isRootOnlyFrame } from '../../shared/root-frames';
 import { isBoxId, sanitizeBoxLabel, type BoxesFrame } from '../../shared/boxes';
 import { parseAgentDiag } from '../../shared/diag';
+import { AGENT_POWER_FRAME_MAX, boxPowerView, parseAgentPowerReport, type KnownPower } from '../../shared/box-power';
 
 // Relay T3 (DR-023): roteador WS stateless e autenticado. NÃO spawna nada (a
 // fronteira é garantida pelo boundary.test) e NÃO guarda chave de assinatura — só
@@ -78,8 +79,9 @@ export interface RelayConfig {
   rootEmails: string;     // CSV (COCKPIT_ROOT_EMAILS)
   // CSV of Supabase user ids (COCKPIT_ROOT_USER_IDS). Non-empty = root also needs sub in it.
   rootUserIds?: string;
-  // CSV of exact origins (DECK_ALLOWED_ORIGINS). Empty = any origin (legacy).
+  // CSV of exact origins (DECK_ALLOWED_ORIGINS). Empty = built-in WS list, log-only unless DECK_ORIGIN_ENFORCE=1.
   allowedOrigins?: string;
+  enforceDefaultOrigins?: boolean;
   maxSocketsPerIp?: number;     // DECK_MAX_SOCKETS_PER_IP, default 64
   maxTabsPerAccount?: number;   // DECK_MAX_TABS_PER_ACCOUNT, default 20 (per box)
   maxBoxesPerAccount?: number;  // DECK_MAX_BOXES_PER_ACCOUNT, default 10
@@ -135,6 +137,11 @@ export function createRelay(cfg: RelayConfig) {
     if (!o) return 'none';
     try { return new URL(o).host.replace(/[^A-Za-z0-9.:-]/g, '?').slice(0, 60); } catch { return 'invalid'; }
   };
+  // The host alone hides `http://deck…` or a new app scheme on `localhost`.
+  const originScheme = (o: string | undefined): string => {
+    const m = o ? /^([a-z][a-z0-9+.-]{0,23}):/i.exec(o) : null;
+    return m ? m[1].toLowerCase() : 'none';
+  };
   const closeReason = (r: Buffer): string => r.toString('utf8').replace(/[^\x20-\x7e]/g, '?').slice(0, 40);
   const roots = parseRootEmails(cfg.rootEmails);
   const rootIds = parseCsvSet(cfg.rootUserIds);
@@ -188,17 +195,23 @@ export function createRelay(cfg: RelayConfig) {
   // bypass = RCE root). A aplicação real continua no agente (bypassAllowed).
   // Keyed by agent id: each box reports its own capability.
   const agentBypass = new Map<string, boolean>();
+  // The box decides the terminal (its own opt-in); the relay only passes it on.
+  const agentTerminal = new Map<string, boolean>();
   // Agents that report `sealed: false` (DECK_E2E=off, or keys not loaded) never
   // answer a sealed hello: the tab is told so and skips the 10 s handshake wait.
   // Caps with no `sealed` field come from older agents, sealed or not: no hint.
   // A relay could already force that fallback by dropping the hello.
   const agentPlain = new Set<string>();
+  // Each box's own power report, keyed by the authenticated agent id. Memory only:
+  // after a relay restart an offline box is 'unknown' until it comes back.
+  const agentPower = new Map<string, KnownPower>();
+  const powerThrottle = slidingWindow(20, 60_000);
   const onlineFrame = (box: string) => JSON.stringify(agentPlain.has(box) ? { t: 'agent-online', box, plain: true } : { t: 'agent-online', box });
   type BrowserSock = WebSocket & { _role?: AccountRole };
   // Privilegiado = root/admin (canSeeAllAccounts). canBypass só pra esses E se o
   // agente reportou capacidade local; o agente reaplica o gate de qualquer forma.
   const capsFrame = (role: AccountRole, agentId: string | null) =>
-    JSON.stringify({ t: 'caps', caps: { role, canBypass: canSeeAllAccounts(role) && !!agentId && (agentBypass.get(agentId) ?? false) } });
+    JSON.stringify({ t: 'caps', caps: { role, canBypass: canSeeAllAccounts(role) && !!agentId && (agentBypass.get(agentId) ?? false), ...(agentId && agentTerminal.has(agentId) ? { canTerminal: agentTerminal.get(agentId) } : {}) } });
 
   // Labels/last-seen come from the DB; online state from the registry at send
   // time. Cached per account so an agent flapping doesn't hit the DB each time.
@@ -212,13 +225,14 @@ export function createRelay(cfg: RelayConfig) {
     }
     return p;
   };
-  const boxesFrame = (accountId: string, box: string, rows: Array<{ id: string; label: string; lastSeen: string | null }>): string => {
+  const boxesFrame = (accountId: string, box: string, rows: Array<{ id: string; label: string; lastSeen: string | null }>, role?: AccountRole): string => {
     const online = new Set(registry.agentIds(accountId));
+    const root = role === 'root';
     const frame: BoxesFrame = {
       t: 'boxes',
       box: box || null,
       primary: registry.primary(accountId),
-      boxes: rows.map((r) => ({ id: r.id, label: r.label, online: online.has(r.id), lastSeen: r.lastSeen })),
+      boxes: rows.map((r) => ({ id: r.id, label: r.label, online: online.has(r.id), lastSeen: r.lastSeen, power: boxPowerView(agentPower.get(r.id), online.has(r.id), root) })),
     };
     return JSON.stringify(frame);
   };
@@ -226,7 +240,7 @@ export function createRelay(cfg: RelayConfig) {
     if (registry.browserTotal(accountId) === 0) return;
     try {
       const rows = await rowsFor(accountId);
-      const send = (s: WebSocket) => { const box = registry.boxOf(accountId, s); if (box !== undefined) s.send(boxesFrame(accountId, box, rows)); };
+      const send = (s: WebSocket) => { const box = registry.boxOf(accountId, s); if (box !== undefined) s.send(boxesFrame(accountId, box, rows, (s as BrowserSock)._role)); };
       if (only) { if (only.readyState === WebSocket.OPEN) send(only); return; }
       registry.eachBrowser(accountId, (s) => send(s as WebSocket));
     } catch (e) { console.error('[relay] boxes:', e); }
@@ -661,7 +675,7 @@ export function createRelay(cfg: RelayConfig) {
           boxRows.delete(accountId);
           // Revoked: cut the box now. Its next agent-hello fails (agentById filters
           // revoked_at); the tabs it served get agent-offline from its close handler.
-          if (m.t === 'box-revoke') registry.agentSocket(accountId, target)?.terminate?.();
+          if (m.t === 'box-revoke') { agentPower.delete(target); registry.agentSocket(accountId, target)?.terminate?.(); }
           void sendBoxes(accountId);
           return;
         }
@@ -671,7 +685,7 @@ export function createRelay(cfg: RelayConfig) {
       // hides the name); root skips the parse, and browser frames are small (uploads
       // go in ~700KB chunks), so the other roles pay one JSON.parse per frame.
       if (id.role !== 'root' && isRootOnlyFrame(s)) {
-        ws.send(JSON.stringify({ t: 'error', message: 'sem permissão' }));
+        ws.send(JSON.stringify({ t: 'error', message: 'sem permissão', denied: (JSON.parse(s) as { t: string }).t }));
         return;
       }
       // Roteia opaco pro agente DAQUELA conta. A autenticidade fim-a-fim do frame
@@ -795,6 +809,8 @@ export function createRelay(cfg: RelayConfig) {
           void cfg.store.markAgentSeen(st.agentId).catch(() => { /* last-seen stamp only */ });
           // Avisa as abas que alcançam ESTE box que ele ficou online.
           agentPlain.delete(st.agentId);
+          // A remembered 'off' belongs to the previous run; this one reports its own.
+          agentPower.delete(st.agentId);
           registry.toBrowsers(st.accountId, st.agentId, JSON.stringify({ t: 'agent-online', box: st.agentId }));
           // Estado inicial de presença: liga os loops só se já houver aba olhando este box.
           flushPresence(st.accountId);
@@ -815,11 +831,25 @@ export function createRelay(cfg: RelayConfig) {
           return;
         }
       }
+      if (isAgentPowerFrame(s)) {
+        let m: unknown = null;
+        if (s.length <= CONTROL_FRAME_MAX) { try { m = JSON.parse(s); } catch { /* not ours */ } }
+        const t = s.length > CONTROL_FRAME_MAX ? 'agent-power' : (m as { t?: unknown } | null)?.t;
+        if (t === 'agent-power') {
+          if (s.length > AGENT_POWER_FRAME_MAX) { obs.event('agent_power', { box: obs.hid(st.agentId), ok: false, code: 'oversize', len: s.length }); return; }
+          const report = parseAgentPowerReport(m);
+          if (!report || !powerThrottle(st.agentId)) { obs.event('agent_power', { box: obs.hid(st.agentId), ok: false }); return; }
+          agentPower.set(st.agentId, { report, at: nowMs() });
+          void sendBoxes(st.accountId);
+          return;
+        }
+      }
       if (maybeControlFrame(s, 'agent-caps')) {
-        let m: { t?: string; canBypass?: boolean; sealed?: boolean } = {};
+        let m: { t?: string; canBypass?: boolean; terminal?: boolean; sealed?: boolean } = {};
         try { m = JSON.parse(s); } catch { /* repassa abaixo */ }
         if (m.t === 'agent-caps') {
           agentBypass.set(st.agentId, !!m.canBypass);
+          if (typeof m.terminal === 'boolean') agentTerminal.set(st.agentId, m.terminal); else agentTerminal.delete(st.agentId);
           if (m.sealed === false) agentPlain.add(st.agentId); else agentPlain.delete(st.agentId);
           for (const [b] of registry.tabsOf(st.accountId, st.agentId)) {
             const role = (b as BrowserSock)._role;
@@ -860,7 +890,10 @@ export function createRelay(cfg: RelayConfig) {
       const tabs = registry.tabsOf(st.accountId, st.agentId);
       if (!registry.unbindAgent(st.accountId, st.agentId, ws)) return;
       agentBypass.delete(st.agentId);
+      agentTerminal.delete(st.agentId);
       agentPlain.delete(st.agentId);
+      // Only a box that said it was turning off is shown as off once gone.
+      if (agentPower.get(st.agentId)?.report.state !== 'off') agentPower.delete(st.agentId);
       const next = registry.primary(st.accountId);
       for (const [tab, box] of tabs) {
         // A tab following the primary had its sealed channel with THIS box: when
@@ -879,8 +912,10 @@ export function createRelay(cfg: RelayConfig) {
     if (!target) { obs.event('upgrade_not_found'); socket.destroy(); return; }
     // Browsers always send Origin; a cross-site page must not open a socket with the
     // user's token. Agents send none (allowed); a foreign Origin on /agent is rejected too.
-    if (!originAllowed(origins, req.headers.origin)) {
-      obs.event('origin_reject', { host: originHost(req.headers.origin), path });
+    const verdict = wsOriginVerdict(origins, req.headers.origin, cfg.enforceDefaultOrigins);
+    if (verdict === 'warn') obs.event('origin_unknown', { host: originHost(req.headers.origin), scheme: originScheme(req.headers.origin), path });
+    if (verdict === 'reject') {
+      obs.event('origin_reject', { host: originHost(req.headers.origin), scheme: originScheme(req.headers.origin), path });
       socket.end('HTTP/1.1 403 Forbidden\r\nconnection: close\r\ncontent-length: 0\r\n\r\n');
       return;
     }
@@ -949,6 +984,13 @@ const DIAG_FRAME_MAX = 72 * 1024;
 export function maybeControlFrame(s: string, ...types: string[]): boolean {
   if (s.length > CONTROL_FRAME_MAX) return false;
   return types.some((t) => s.includes(`"${t}"`));
+}
+
+// Any size: an oversize report must be dropped here, never fall through to the tabs.
+// Past the control-frame size only the agent's own prefix is trusted, so a big
+// forwarded frame that merely mentions the type is never parsed.
+export function isAgentPowerFrame(s: string): boolean {
+  return maybeControlFrame(s, 'agent-power') || /^\{\s*"t"\s*:\s*"agent-power"/.test(s.slice(0, 40));
 }
 
 // new Date()/Date.now() ficam num único ponto pra não espalhar dependência de tempo.

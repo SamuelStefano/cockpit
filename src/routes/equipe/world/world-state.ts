@@ -2,6 +2,7 @@ import type { TeamState, TeamBotStatus } from '../../../../shared/team-state';
 import type { BuildingId } from './world-map';
 import { plazaBreakers } from './world-break';
 import { homeOf } from './world-home';
+import { VILLAGE_SENDER, type TeamMessage } from '../../../../shared/team-messages';
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
@@ -20,6 +21,9 @@ export interface NpcView {
   // The bot's own building and desk, unfiltered: the 32 px map knows buildings the 16 px map lacks.
   homeV2?: string;
   seatV2?: number;
+  // Department and project ids (never text); they pick the office and the house in the 32 px map.
+  sector?: string;
+  project?: string;
   // True during the short plaza stroll of a bot that has been idle for a long time.
   onBreak: boolean;
   sprite?: string;
@@ -80,6 +84,25 @@ export interface DeriveOptions {
   // The running meeting (existing meeting state), by participant ids only.
   meeting?: { participantIds: string[]; moderatorId?: string } | null;
   celebrate?: string[];
+  // Bot-to-bot message log. Only sender, receiver, time and status are read, never the text.
+  talks?: readonly Pick<TeamMessage, 'from' | 'to' | 'ts' | 'status'>[];
+}
+
+export const TALK_WINDOW_MS = 90_000;
+export const MAX_TALK_PAIRS = 4;
+
+// Bots that are talking to each other right now: the latest delivered message of each pair
+// keeps both in the meeting room for TALK_WINDOW_MS. At most MAX_TALK_PAIRS pairs, newest first.
+export function activeTalkers(log: DeriveOptions['talks'], ids: ReadonlySet<string>, now: number): Set<string> {
+  const latest = new Map<string, number>();
+  for (const m of log ?? []) {
+    if (m.status !== 'delivered' || m.from === m.to || m.from === VILLAGE_SENDER || !ids.has(m.from) || !ids.has(m.to)) continue;
+    if (now - m.ts > TALK_WINDOW_MS || m.ts > now) continue;
+    const key = [m.from, m.to].sort().join('|');
+    latest.set(key, Math.max(latest.get(key) ?? 0, m.ts));
+  }
+  const pairs = [...latest.entries()].sort((a, b) => b[1] - a[1]).slice(0, MAX_TALK_PAIRS);
+  return new Set(pairs.flatMap(([key]) => key.split('|')));
 }
 
 const NO_IDS: string[] = [];
@@ -92,10 +115,11 @@ export function deriveWorld(state: TeamState | null, opts: DeriveOptions = {}): 
   const ids = new Set(state.bots.map((b) => b.id));
   const moderatorId = opts.meeting?.moderatorId && ids.has(opts.meeting.moderatorId) ? opts.meeting.moderatorId : undefined;
   const inMeeting = new Set([...(opts.meeting?.participantIds ?? []), ...(moderatorId ? [moderatorId] : [])].filter((id) => ids.has(id)));
+  const talkers = inMeeting.size === 0 ? activeTalkers(opts.talks, ids, now) : new Set<string>();
   const breakers = plazaBreakers(now, state.bots.filter((b) => b.status === 'idle'));
   const npcs = state.bots.map((b): NpcView => ({
     id: b.id, name: b.name, mode: b.status, badge: badgeText(opts.counts?.[b.id]),
-    home: homeOf(b), ...(b.home ? { homeV2: b.home } : {}), ...(b.homeSeat !== undefined ? { seatV2: b.homeSeat } : {}), ...(b.homeSeat !== undefined && b.home === homeOf(b) ? { homeSeat: b.homeSeat } : {}), onBreak: breakers.has(b.id), ...(b.sprite ? { sprite: b.sprite } : {}), ...(HEX.test(b.color ?? '') ? { color: b.color } : {}), meeting: inMeeting.has(b.id),
+    home: homeOf(b), ...(b.sector ? { sector: b.sector } : {}), ...(b.project ? { project: b.project } : {}), ...(b.home ? { homeV2: b.home } : {}), ...(b.homeSeat !== undefined ? { seatV2: b.homeSeat } : {}), ...(b.homeSeat !== undefined && b.home === homeOf(b) ? { homeSeat: b.homeSeat } : {}), onBreak: breakers.has(b.id), ...(b.sprite ? { sprite: b.sprite } : {}), ...(HEX.test(b.color ?? '') ? { color: b.color } : {}), meeting: inMeeting.has(b.id) || talkers.has(b.id),
     ...(b.id === moderatorId ? { moderator: true } : {}),
     ...(b.doing === true ? { doing: true } : {}),
   }));

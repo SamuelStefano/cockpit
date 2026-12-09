@@ -1,12 +1,34 @@
 import { describe, it, expect } from 'vitest';
 import { buildBotIdentity, findTurnBot, botTurnParams, botTurnFor } from './team-prompt';
 import type { TeamBot } from '../shared/protocol';
+import { botWorkspace } from './engine/restricted-profile';
 
 const mk = (id: string, over: Partial<TeamBot> = {}): TeamBot => ({
   id, name: id, label: '', instructions: '', mascot: { shape: 'blob', color: '#22c55e' }, profile: 'full', createdAt: 0, updatedAt: 0, ...over,
 });
 const team = [mk('capo1', { label: 'coo do tainan', primary: true }), mk('lead1', { parentId: 'capo1', instructions: 'escolha a hipótese' }), mk('kid11', { parentId: 'lead1' })];
 const SID = '11111111-1111-1111-1111-111111111111';
+
+describe('parallel conversations', () => {
+  const bound = [{ ...team[0], sessionId: SID }];
+  it('a fresh draft starts a new session as the bot and does not resume the main one', () => {
+    const t = botTurnParams(bound, 'new-bot-capo1', undefined, undefined, false, true);
+    expect(t).toMatchObject({ botId: 'capo1', side: true, resumeId: undefined });
+    expect(t?.appendSystemPrompt).toContain('capo1');
+  });
+  it('the draft of the bot without a main session is the main one', () => {
+    expect(botTurnParams(team, 'new-bot-capo1', undefined, undefined, false, true)?.side).toBeUndefined();
+  });
+  it('a recorded extra session resumes itself as a side conversation', () => {
+    const X = '33333333-3333-3333-3333-333333333333';
+    const t = botTurnParams([{ ...bound[0], extraSessionIds: [X] }], X, X);
+    expect(t).toMatchObject({ botId: 'capo1', side: true, resumeId: X });
+  });
+  it('the main turn still resumes the bound session', () => {
+    expect(botTurnParams(bound, 'bot-capo1', undefined)).toMatchObject({ resumeId: SID });
+    expect(botTurnParams(bound, 'bot-capo1', undefined)?.side).toBeUndefined();
+  });
+});
 
 describe('buildBotIdentity', () => {
   it('names the bot, carries its instructions and the chain of command', () => {
@@ -51,8 +73,8 @@ describe('buildBotIdentity', () => {
 
 describe('executor rule', () => {
   it('is absent by default and for a restricted bot', () => {
-    expect(buildBotIdentity(team[0], team)).not.toContain('deckctl heavy run');
-    expect(buildBotIdentity(mk('r1', { profile: 'restricted' }), team, undefined, true)).not.toContain('deckctl heavy run');
+    expect(buildBotIdentity(team[0], team)).not.toContain('Rode no executor');
+    expect(buildBotIdentity(mk('r1', { profile: 'restricted' }), team, undefined, true)).not.toContain('Rode no executor');
   });
   it('tells a full bot to use the executor under its own name and not to run heavy work here', () => {
     const t = buildBotIdentity(team[1], team, undefined, true);
@@ -60,9 +82,9 @@ describe('executor rule', () => {
     expect(t).toContain('nunca roda nesta máquina');
   });
   it('reaches the turn only when the caller says the executor is configured', () => {
-    expect(botTurnParams(team, 'new-bot-capo1', undefined)?.appendSystemPrompt).not.toContain('deckctl heavy run');
-    expect(botTurnParams(team, 'new-bot-capo1', undefined, undefined, true)?.appendSystemPrompt).toContain('deckctl heavy run');
-    expect(botTurnFor(team, 'new-bot-capo1', undefined, 'admin', undefined, true)?.appendSystemPrompt).toContain('deckctl heavy run');
+    expect(botTurnParams(team, 'new-bot-capo1', undefined)?.appendSystemPrompt).not.toContain('Rode no executor');
+    expect(botTurnParams(team, 'new-bot-capo1', undefined, undefined, true)?.appendSystemPrompt).toContain('Rode no executor');
+    expect(botTurnFor(team, 'new-bot-capo1', undefined, 'admin', undefined, true)?.appendSystemPrompt).toContain('Rode no executor');
   });
 });
 
@@ -140,5 +162,31 @@ describe('memory block in the bot prompt', () => {
   it('reaches botTurnParams and botTurnFor', () => {
     expect(botTurnParams(team, 'bot-lead1', undefined, [mem(['lead1'])])?.appendSystemPrompt).toContain('Tom caloroso.');
     expect(botTurnFor(team, 'bot-lead1', undefined, 'admin', [mem(['lead1'])])?.appendSystemPrompt).toContain('Tom caloroso.');
+  });
+});
+
+describe('buildBotIdentity image rule', () => {
+  it('points a full bot at its own workspace, the only folder the Deck reads', () => {
+    expect(buildBotIdentity(team[0], team)).toContain(`salve o arquivo na pasta ${botWorkspace('capo1')}`);
+  });
+
+  it('keeps the working directory for a bot confined to its workspace', () => {
+    const confined = mk('conf1', { profile: 'restricted' });
+    expect(buildBotIdentity(confined, [confined])).toContain('salve o arquivo no seu diretório de trabalho');
+  });
+});
+
+describe('blocker and PC rules', () => {
+  it('tells a full bot how to ask the human, and never to ssh into the PC', () => {
+    const bot = mk('capo1', { profile: 'full' });
+    const text = buildBotIdentity(bot, [bot]);
+    expect(text).toContain(`deckctl blocker add "<o que ele precisa fazer>" --owner ${bot.name}`);
+    expect(text).toContain('deckctl blocker done <id>');
+    expect(text).toContain('Nunca faça ssh no PC');
+  });
+
+  it('keeps shell rules away from a restricted bot', () => {
+    const bot = mk('capo1', { profile: 'restricted' });
+    expect(buildBotIdentity(bot, [bot])).not.toContain('deckctl blocker');
   });
 });
