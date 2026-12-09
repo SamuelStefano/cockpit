@@ -333,7 +333,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
           onClose={closeTalk}
         />
       )}
-      {round.open && !ui.recording && <RondaPanel view={round.view} count={round.count} actions={rondaActions} onDone={round.markDone} onClose={() => round.setOpen(false)} />}
+      {round.open && !ui.recording && <RondaPanel view={round.view} count={round.count} actions={rondaActions} onDone={round.markDone} onClose={round.close} summary={round.summary} onDismissSummary={round.dismiss} />}
       {carrierOpen && village.carrier && !ui.recording && <BlockedHopsCard carrier={village.carrier} onClose={() => setCarrierOpen(false)} />}
       {watchId && watch && watchBot && !ui.recording && <AgentModal bot={watchBot} watch={watch} onClose={closeWatch} onOpenFiles={demo ? undefined : () => { closeWatch(); navigateTo(agentPath(watchBot.id, 'arquivos')); }} />}
       {ui.recording && (

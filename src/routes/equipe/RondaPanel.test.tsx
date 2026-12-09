@@ -58,4 +58,13 @@ describe('RondaPanel', () => {
     expect(screen.queryByRole('button', { name: 'Liberar' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Retomar' })).toBeNull();
   });
+
+  it('shows the sleep summary and dismisses it', () => {
+    const onDismissSummary = vi.fn();
+    const summary = { resolved: 1, added: 0, finished: 0, lines: ['1 resolvido', 'Resolvido: Fazer X'] };
+    render(<RondaPanel view={{ status: 'live', rows: [] }} count={0} actions={actions()} onDone={vi.fn()} onClose={vi.fn()} summary={summary} onDismissSummary={onDismissSummary} />);
+    expect(screen.getByText('Resolvido: Fazer X')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Dispensar resumo'));
+    expect(onDismissSummary).toHaveBeenCalled();
+  });
 });
