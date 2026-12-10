@@ -69,7 +69,7 @@ export default defineConfig({
     host: '127.0.0.1',
     strictPort: true,
     proxy: {
-      '/ws': { target: 'ws://127.0.0.1:7777', ws: true },
+      '/ws': { target: `ws://127.0.0.1:${process.env.COCKPIT_PORT ?? 7777}`, ws: true },
     },
   },
   build: {
