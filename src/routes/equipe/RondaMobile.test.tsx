@@ -28,4 +28,9 @@ describe('RondaMobile', () => {
     render(<RondaMobile view={{ status: 'live', rows: [] }} count={0} actions={actions} onDone={vi.fn()} />);
     expect(screen.getByText('Nada parado')).toBeTruthy();
   });
+
+  it('gives action buttons a 44px target on touch', () => {
+    render(<RondaMobile view={{ status: 'live', rows }} count={2} actions={actions} onDone={vi.fn()} />);
+    for (const name of ['Retomar', 'Atribuir']) expect(screen.getByRole('button', { name }).className).toContain('pointer-coarse:min-h-11');
+  });
 });

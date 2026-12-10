@@ -24,10 +24,10 @@ export function RondaRowCard({ row, actions, onDone, highlighted = false }: { ro
           <div className="text-neutral-400">{row.detail} · {row.age}</div>
         </div>
         {row.action === 'resend' && item.kind === 'hop' && actions.onResend && (
-          <Button size="xs" variant="secondary" onClick={() => { actions.onResend?.(item.msgId); onDone(); }}>Liberar</Button>
+          <Button size="xs" variant="secondary" className="pointer-coarse:min-h-11" onClick={() => { actions.onResend?.(item.msgId); onDone(); }}>Liberar</Button>
         )}
         {row.action === 'resume' && actions.onResume && (
-          <Button size="xs" variant="secondary" onClick={() => { actions.onResume?.(); onDone(); }}>Retomar</Button>
+          <Button size="xs" variant="secondary" className="pointer-coarse:min-h-11" onClick={() => { actions.onResume?.(); onDone(); }}>Retomar</Button>
         )}
       </div>
       {row.action === 'answer' && item.kind === 'question' && question && actions.onAnswer && (
