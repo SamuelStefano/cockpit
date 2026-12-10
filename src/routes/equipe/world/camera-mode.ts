@@ -8,7 +8,7 @@ export type WorldUiAction =
   | { t: 'toggle-recording' }
   | { t: 'exit-recording' };
 
-export const initialWorldUi = (mode: CameraMode = 'avatar'): WorldUi => ({ mode, recording: false });
+export const initialWorldUi = (mode: CameraMode = 'god'): WorldUi => ({ mode, recording: false });
 
 export function worldUiReducer(s: WorldUi, a: WorldUiAction): WorldUi {
   switch (a.t) {
@@ -46,8 +46,14 @@ export function initialZoom(viewW: number, viewH: number, worldW: number, worldH
 }
 
 export function parseInitialMode(search: string): CameraMode {
-  return new URLSearchParams(search).get('mode') === 'god' ? 'god' : 'avatar';
+  return new URLSearchParams(search).get('mode') === 'avatar' ? 'avatar' : 'god';
 }
+
+export const WALK_STORAGE_KEY = 'deck.vila.walk';
+
+export const parseWalk = (raw: string | null): boolean => raw === '1';
+
+export const serializeWalk = (on: boolean): string => (on ? '1' : '0');
 
 // ?focus=<house id>&zoom=3 opens god mode centred on one house (used for screenshots).
 export function parseFocus(search: string): { house: string; zoom: number } | null {

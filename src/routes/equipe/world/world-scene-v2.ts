@@ -954,7 +954,7 @@ class WorldSceneV2 extends Phaser.Scene {
 
   private keyAxis(): { vx: number; vy: number } {
     const k = this.keys;
-    if (!k || isTypingTarget(document.activeElement as HTMLElement | null)) return { vx: 0, vy: 0 };
+    if (!k || !this.opts.walkKeys?.() || isTypingTarget(document.activeElement as HTMLElement | null)) return { vx: 0, vy: 0 };
     const kx = (k.D.isDown || k.RIGHT.isDown ? 1 : 0) - (k.A.isDown || k.LEFT.isDown ? 1 : 0);
     const ky = (k.S.isDown || k.DOWN.isDown ? 1 : 0) - (k.W.isDown || k.UP.isDown ? 1 : 0);
     this.stickDriven = false;
