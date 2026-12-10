@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import type { PanelModel } from './world-panel';
+import type { BoxPowerState } from '../../../components/power/box-power-view';
 import type { DepartmentId } from '../../../../shared/departments';
 import type { TeamWallItem } from '../../../../shared/team-wall';
 import type { MinimapSnapshot } from './world-minimap';
@@ -84,6 +85,7 @@ export interface WorldOptions {
   onWallVisible?: (visible: boolean) => void;
   onOpenCarrier?: () => void;
   walkKeys?: () => boolean;
+  onOpenPlant?: () => void;
 }
 
 export interface WorldHandle {
@@ -104,6 +106,7 @@ export interface WorldHandle {
   minimap?: () => MinimapSnapshot;
   setWall?: (items: readonly TeamWallItem[]) => void;
   setPanel?: (model: PanelModel) => void;
+  setPlant?: (state: BoxPowerState | null) => void;
   refresh: () => void;
   destroy: () => void;
 }

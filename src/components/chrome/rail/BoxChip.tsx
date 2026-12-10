@@ -6,14 +6,14 @@ import { BoxSwitcherPopover } from './BoxSwitcherPopover';
 
 // The box this tab talks to, under the logo; other boxes' unread rides on it.
 export function BoxChip({ onAdd }: { onAdd: () => void }) {
-  const { s, unread, other, select, add } = useBoxChip(onAdd);
+  const { s, unread, other, select, add, power } = useBoxChip(onAdd);
   if (!s.visible) return null;
   const label = s.current ? boxLabel(s.current) : 'Máquina';
   const count = other.red || other.white;
   return (
     <Popover
       open={s.open} onClose={s.close} side="right" align="start" label="Trocar de máquina"
-      content={<BoxSwitcherPopover boxes={s.sorted} active={s.active} unread={unread} onSelect={select} onHealth={s.openHealth} onAdd={add} />}
+      content={<BoxSwitcherPopover boxes={s.sorted} active={s.active} unread={unread} onSelect={select} onHealth={s.openHealth} onAdd={add} {...power} />}
     >
       <Tooltip label={`Máquina: ${label}`} side="right" className="flex">
         <button
