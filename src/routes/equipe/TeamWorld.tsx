@@ -25,7 +25,7 @@ import type { WatchView } from './world/watch-state';
 import { initialTalk, talkReducer, type TalkState } from './world/talk-state';
 import { navigateTo } from '../../lib/route-nav';
 import { agentPath } from '../../useRoute';
-import { demoMeeting, initialWorldUi, isDemo, parseInitialMode, worldUiReducer, type CameraMode } from './world/camera-mode';
+import { WALK_STORAGE_KEY, demoMeeting, initialWorldUi, isDemo, parseInitialMode, parseWalk, serializeWalk, worldUiReducer, type CameraMode } from './world/camera-mode';
 import { DEMO_BOTS, DEMO_ROLES, DEMO_TASK_TITLES, DEMO_COUNTS, DEMO_MEETING, DEMO_PROJECTS, demoMergedCounts, demoPanel, demoPanelMode, demoTeamState, demoWall } from './world/demo-data';
 import { deriveWorld } from './world/world-state';
 import { useCelebrate } from './world/useCelebrate';
@@ -79,6 +79,7 @@ const DEMO_TEAM: TeamBot[] = DEMO_BOTS.map((b) => ({ id: b.id, name: b.name, lab
 const DEMO_TICK_MS = 7000;
 const isCoarse = (): boolean => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const storedV2 = (): string | null => { try { return localStorage.getItem(WORLD_V2_STORAGE_KEY); } catch { return null; } };
+const storedWalk = (): boolean => { try { return parseWalk(localStorage.getItem(WALK_STORAGE_KEY)); } catch { return false; } };
 const storedSpeed = (): number => { try { return parseStoredSpeed(localStorage.getItem(WORLD_SPEED_STORAGE_KEY)); } catch { return parseStoredSpeed(null); } };
 const loadFactory = (v2: boolean) => (v2
   ? import('./world/world-scene-v2').then((m) => ({ create: m.createWorldV2, loadFont: m.loadWorldFont }))
@@ -98,6 +99,10 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
   const [ui, dispatch] = useReducer(worldUiReducer, location.search, (s) => initialWorldUi(parseInitialMode(s)));
   const [ready, setReady] = useState(false);
   const [speed, setSpeed] = useState(storedSpeed);
+  const [walk, setWalk] = useState(storedWalk);
+  const walkRef = useRef(walk);
+  walkRef.current = walk;
+  const toggleWalk = (): void => { const next = !walk; setWalk(next); try { localStorage.setItem(WALK_STORAGE_KEY, serializeWalk(next)); } catch { /* storage unavailable */ } };
   const sound = useWorldMute(v2);
   const [failed, setFailed] = useState(false);
   const [tick, setTick] = useState(0);
@@ -201,6 +206,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
         parent: el,
         mode: modeRef.current,
         coarse: isCoarse(),
+        walkKeys: () => walkRef.current,
         onOpenBot: (id) => {
           setTalkId(id);
           setFollowId(null);
@@ -348,6 +354,9 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
           </div>
           {v2 && <FishingHud chipClass={`${chip} ${chipOff}`} />}
           {meetingPanel}
+          {ui.mode === 'avatar' && ready && (
+            <button type="button" className={`${chip} ${walk ? chipOn : chipOff} absolute bottom-10 right-2`} aria-pressed={walk} onClick={toggleWalk}>Passear com WASD</button>
+          )}
           {ui.mode === 'avatar' && ready && v2 && (
             <button type="button" className={`${chip} ${chipOff} absolute bottom-2 right-2`} title="Tecla C" onClick={() => world.current?.callCar?.()}>Chamar carro</button>
           )}
@@ -358,7 +367,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
             </div>
           )}
           <p className="pointer-events-none absolute bottom-2 left-2 max-w-[calc(100%-10rem)] rounded bg-neutral-950/70 px-2 py-1 text-[11px] text-neutral-400 max-sm:hidden">
-            {ui.mode === 'avatar' ? 'WASD ou setas · botão direito para andar · clique num bot (ou E perto dele) para conversar · E num computador para abrir um chat · E num carro estacionado para dirigir · C para chamar o seu carro' : 'arraste para mover · roda ou pinça para o zoom · clique num bot'}
+            {ui.mode === 'avatar' ? `${walk ? 'WASD ou setas · ' : ''}botão direito para andar · clique num bot (ou E perto dele) para conversar · E num computador para abrir um chat · E num carro estacionado para dirigir · C para chamar o seu carro` : 'arraste para mover · roda ou pinça para o zoom · clique num bot'}
           </p>
         </>
       )}
