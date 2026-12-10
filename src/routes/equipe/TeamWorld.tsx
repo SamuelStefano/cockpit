@@ -6,6 +6,9 @@ import type { TeamWall } from '../../../shared/team-wall';
 import { isRunning, MEETING_LIMITS, type MeetingInput, type TeamMeeting } from '../../../shared/team-meeting';
 import type { VillagePanel } from '../../../shared/village-panel';
 import { BlockedHopsCard } from './BlockedHopsCard';
+import { PlantCard } from './PlantCard';
+import { useDemoPlant } from './world/useDemoPlant';
+import type { PlantBox } from './world/world-plant';
 import { RondaPanel } from './RondaPanel';
 import type { RondaActions } from './RondaRowCard';
 import { useRonda } from './world/useRonda';
@@ -66,6 +69,7 @@ interface TeamWorldProps {
   onTeamWallGet?: () => void;
   villagePanel?: VillagePanel | null;
   onVillagePanelGet?: () => void;
+  plant?: PlantBox | null;
   ronda?: TeamWorldRonda;
   villageRound?: VillageRoundApi;
 }
@@ -86,7 +90,7 @@ const chipOn = 'border-emerald-400/40 bg-emerald-500/20 text-emerald-200';
 
 // 2D team world: bots as NPCs on a plaza, projects as houses on a street. The
 // canvas only ever receives names, states and counts (see world-state.ts).
-export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeetingsGet, onMeetingStart, mergedCounts, teamMessages, paused = false, onPauseSet, talk, onTalkOpen, onTalkSend, onTalkClose, watch, onWatchOpen, onWatchClose, onNewChat, teamWall, onTeamWallGet, villagePanel = null, onVillagePanelGet, ronda, villageRound }: TeamWorldProps) {
+export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeetingsGet, onMeetingStart, mergedCounts, teamMessages, paused = false, onPauseSet, talk, onTalkOpen, onTalkSend, onTalkClose, watch, onWatchOpen, onWatchClose, onNewChat, teamWall, onTeamWallGet, villagePanel = null, onVillagePanelGet, ronda, villageRound, plant = null }: TeamWorldProps) {
   const demo = useMemo(() => isDemo(location.search), []);
   const v2 = useMemo(() => isWorldV2(location.search, storedV2()), []);
   const mapError = v2 ? null : WORLD_ERROR;
@@ -161,7 +165,8 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
   const taskTitle = useMemo(() => (id: string) => (demo ? DEMO_TASK_TITLES[id] : ronda?.taskTitles?.get(id)), [demo, ronda?.taskTitles]);
   const round = useRonda(feed, nameOf, taskTitle);
   const [houseFilter, setHouseFilter] = useState<string | null>(null);
-  const rondaItems = useMemo(() => (round.view.status === 'live' ? round.view.rows.map((r) => r.item) : []), [round.view]);
+  const online = demo || connected;
+  const rondaItems = useMemo(() => (online && round.view.status === 'live' ? round.view.rows.map((r) => r.item) : null), [online, round.view]);
   useEffect(() => { world.current?.setRonda?.(rondaItems); }, [rondaItems, ready, view.npcs]);
   const shownView = useMemo((): RondaView => {
     const houseOf = world.current?.houseOf?.();
@@ -172,6 +177,10 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
     ? { bots: DEMO_TEAM, questions: [] }
     : { bots, questions: ronda?.questions ?? [], onAnswer: ronda?.onAnswer, onResume: ronda?.onResume, onResend: ronda?.onResend, onAssign: ronda?.onAssign }), [demo, bots, ronda]);
   const [carrierOpen, setCarrierOpen] = useState(false);
+  const demoPlant = useDemoPlant(location.search);
+  const shownPlant = demo ? demoPlant : plant;
+  const [plantOpen, setPlantOpen] = useState(false);
+  useEffect(() => { world.current?.setPlant?.(shownPlant?.power.state ?? null); }, [shownPlant?.power.state, ready]);
   useEffect(() => { world.current?.setPanel?.(village); }, [village, ready]);
   useEffect(() => { if (!village.carrier) setCarrierOpen(false); }, [village.carrier]);
   const onTalkOpenRef = useRef(onTalkOpen);
@@ -223,6 +232,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
         onSpeedChange: setSpeed,
         onWallVisible: setWallVisible,
         onOpenCarrier: () => setCarrierOpen(true),
+        onOpenPlant: () => setPlantOpen(true),
         onReady: () => { setReady(true); h.update(viewRef.current); },
         onError: () => { if (!dead) setFailed(true); },
       } as Parameters<typeof create>[0]);
@@ -344,6 +354,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
           onClose={closeTalk}
         />
       )}
+      {plantOpen && shownPlant && !ui.recording && <PlantCard plant={shownPlant} onClose={() => setPlantOpen(false)} />}
       {round.open && !ui.recording && <RondaPanel view={shownView} count={houseFilter && shownView.status === 'live' ? shownView.rows.length : round.count} filter={houseFilter ? { label: `Projeto: ${houseFilter}`, onClear: () => setHouseFilter(null) } : undefined} actions={rondaActions} onDone={round.markDone} onClose={() => round.setOpen(false)} />}
       {carrierOpen && village.carrier && !ui.recording && <BlockedHopsCard carrier={village.carrier} onClose={() => setCarrierOpen(false)} />}
       {watchId && watch && watchBot && !ui.recording && <AgentModal bot={watchBot} watch={watch} onClose={closeWatch} onOpenFiles={demo ? undefined : () => { closeWatch(); navigateTo(agentPath(watchBot.id, 'arquivos')); }} />}

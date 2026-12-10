@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import type { PanelModel } from './world-panel';
 import type { HouseOf } from './house-health';
 import type { RondaItem } from '../../../../shared/ronda';
+import type { BoxPowerState } from '../../../components/power/box-power-view';
 import type { DepartmentId } from '../../../../shared/departments';
 import type { TeamWallItem } from '../../../../shared/team-wall';
 import type { MinimapSnapshot } from './world-minimap';
@@ -86,6 +87,7 @@ export interface WorldOptions {
   onSpeedChange?: (speed: number) => void;
   onWallVisible?: (visible: boolean) => void;
   onOpenCarrier?: () => void;
+  onOpenPlant?: () => void;
 }
 
 export interface WorldHandle {
@@ -106,8 +108,9 @@ export interface WorldHandle {
   minimap?: () => MinimapSnapshot;
   setWall?: (items: readonly TeamWallItem[]) => void;
   setPanel?: (model: PanelModel) => void;
-  setRonda?: (items: readonly RondaItem[]) => void;
+  setRonda?: (items: readonly RondaItem[] | null) => void;
   houseOf?: () => HouseOf;
+  setPlant?: (state: BoxPowerState | null) => void;
   refresh: () => void;
   destroy: () => void;
 }

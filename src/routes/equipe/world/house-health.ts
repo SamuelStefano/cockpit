@@ -2,7 +2,7 @@ import type { RondaItem } from '../../../../shared/ronda';
 import { homeHouse } from './world-place';
 import type { NpcView } from './world-state';
 
-export type HealthTone = 'green' | 'amber' | 'red';
+export type HealthTone = 'green' | 'amber' | 'red' | 'unknown';
 export interface HouseHealth { tone: HealthTone; count: number }
 export type HouseOf = (agentId: string) => string | null;
 
@@ -25,7 +25,18 @@ export function itemHouse(item: RondaItem, houseOf: HouseOf): string | null {
 
 const URGENT: ReadonlySet<RondaItem['kind']> = new Set(['question', 'house-blocked']);
 
-export function projectHealth(items: readonly RondaItem[], houseOf: HouseOf): Record<string, HouseHealth> {
+export function houseTag(health: HouseHealth): string {
+  if (health.tone === 'unknown') return '–';
+  return health.count ? String(health.count) : 'ok';
+}
+
+export function healthOfHouse(health: Record<string, HouseHealth> | null, id: string): HouseHealth {
+  if (!health) return { tone: 'unknown', count: 0 };
+  return health[id] ?? { tone: 'green', count: 0 };
+}
+
+export function projectHealth(items: readonly RondaItem[] | null, houseOf: HouseOf): Record<string, HouseHealth> | null {
+  if (!items) return null;
   const out: Record<string, HouseHealth> = {};
   for (const item of items) {
     const house = itemHouse(item, houseOf);

@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import type { RondaItem } from '../../../../shared/ronda';
-import { houseResolver, projectHealth, type HealthTone, type HouseHealth, type HouseOf } from './house-health';
+import { healthOfHouse, houseResolver, houseTag, projectHealth, type HealthTone, type HouseHealth, type HouseOf } from './house-health';
 import { nudgePills, type PillBox } from './pill-layout';
 import { houseBalloons, type Balloon, type PanelModel } from './world-panel';
 import type { NpcView } from './world-state';
@@ -29,6 +29,7 @@ const TONE_STYLE: Record<HealthTone, { fill: number; ink: string }> = {
   green: { fill: GREEN, ink: '#0a0908' },
   amber: { fill: AMBER, ink: '#0a0908' },
   red: { fill: RED, ink: '#ffffff' },
+  unknown: { fill: GREY, ink: '#0a0908' },
 };
 
 interface Tag { c: Phaser.GameObjects.Container; w: number; h: number; anchor: () => Pt | null; bot: boolean; key: string }
@@ -50,8 +51,8 @@ export class PanelView {
   private fixed: Tag[] = [];
   private balloons: Tag[] = [];
   private healthTags: Tag[] = [];
-  private items: readonly RondaItem[] = [];
-  private health: Record<string, HouseHealth> = {};
+  private items: readonly RondaItem[] | null = null;
+  private health: Record<string, HouseHealth> | null = null;
   private carrierOn = false;
   private drawn = '';
 
@@ -65,7 +66,7 @@ export class PanelView {
     }));
   }
 
-  setItems(items: readonly RondaItem[]): void {
+  setItems(items: readonly RondaItem[] | null): void {
     this.items = items;
   }
 
@@ -74,7 +75,7 @@ export class PanelView {
   }
 
   healthOf(id: string): HouseHealth | undefined {
-    return this.health[id];
+    return this.health?.[id];
   }
 
   set(model: PanelModel, npcs: readonly NpcView[]): void {
@@ -89,9 +90,9 @@ export class PanelView {
     this.balloons = [];
     this.healthTags = [];
     for (const [id, at] of this.houses) {
-      const h = health[id] ?? { tone: 'green' as const, count: 0 };
+      const h = healthOfHouse(health, id);
       const s = TONE_STYLE[h.tone];
-      this.healthTags.push(this.tag(`health:${id}`, [h.count ? String(h.count) : 'ok'], s.fill, s.ink, () => ({ x: at.x + 46, y: at.y + 6 }), 'down'));
+      this.healthTags.push(this.tag(`health:${id}`, [houseTag(h)], s.fill, s.ink, () => ({ x: at.x + 46, y: at.y + 6 }), 'down'));
     }
     this.drawClock(model.clock);
     this.drawGate(model.gate);

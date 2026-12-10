@@ -19,6 +19,7 @@ import type { TeamState } from '../../shared/team-state';
 import type { MeetingInput, TeamMeeting } from '../../shared/team-meeting';
 import type { TeamMessage } from '../../shared/team-messages';
 import type { TeamWall } from '../../shared/team-wall';
+import { useVillagePlant } from './equipe/world/useVillagePlant';
 
 export type Tab = 'rotinas' | 'memoria' | 'mundo';
 
@@ -67,6 +68,7 @@ interface EquipePageProps {
 
 export function EquipePage(p: EquipePageProps) {
   const { views, isAdmin, connected, onGo } = p;
+  const plant = useVillagePlant();
   const canSeeMemory = isAdmin && !!p.memory;
   // Rotinas and Memória are admin tools; /equipe/memoria has no tab for anyone else.
   const canSeeWorld = isAdmin && !!p.onTeamStateGet;
@@ -97,7 +99,7 @@ export function EquipePage(p: EquipePageProps) {
           onNewChat={p.onNewChat}
           watch={p.watch} onWatchOpen={p.onWatchOpen} onWatchClose={p.onWatchClose}
           teamWall={p.teamWall} onTeamWallGet={p.onTeamWallGet}
-          villagePanel={p.villagePanel} onVillagePanelGet={p.onVillagePanelGet} villageRound={p.villageRound} ronda={p.ronda} />
+          villagePanel={p.villagePanel} onVillagePanelGet={p.onVillagePanelGet} villageRound={p.villageRound} ronda={p.ronda} plant={plant} />
         </div>
       </div>
     );
