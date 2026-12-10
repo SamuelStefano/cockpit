@@ -53,9 +53,19 @@ describe('RondaPanel', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it('keeps the item when convening, since the meeting has not started yet', () => {
+    const onConvene = vi.fn();
+    const onDone = vi.fn();
+    render(<RondaPanel view={{ status: 'live', rows: [rows[2]] }} count={1} actions={{ ...actions(), onConvene }} onDone={onDone} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Convocar reunião' }));
+    expect(onConvene).toHaveBeenCalledWith({ participants: ['abot'], question: 'A fez uma pergunta' });
+    expect(onDone).not.toHaveBeenCalled();
+  });
+
   it('shows no unblock buttons without actions', () => {
     render(<RondaPanel view={{ status: 'live', rows }} count={4} actions={{ bots: [], questions: [] }} onDone={vi.fn()} onClose={vi.fn()} />);
     expect(screen.queryByRole('button', { name: 'Liberar' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Retomar' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Convocar reunião' })).toBeNull();
   });
 });

@@ -70,6 +70,7 @@ interface TeamWorldProps {
   plant?: PlantBox | null;
   ronda?: TeamWorldRonda;
   villageRound?: VillageRoundApi;
+  isAdmin?: boolean;
 }
 
 const DEMO_TEAM: TeamBot[] = DEMO_BOTS.map((b) => ({ id: b.id, name: b.name, label: DEMO_ROLES[b.id] ?? '', instructions: '', mascot: { shape: 'blob', color: '#3fd17f' }, profile: 'full', createdAt: 0, updatedAt: 0 }));
@@ -88,7 +89,7 @@ const chipOn = 'border-emerald-400/40 bg-emerald-500/20 text-emerald-200';
 
 // 2D team world: bots as NPCs on a plaza, projects as houses on a street. The
 // canvas only ever receives names, states and counts (see world-state.ts).
-export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeetingsGet, onMeetingStart, mergedCounts, teamMessages, paused = false, onPauseSet, talk, onTalkOpen, onTalkSend, onTalkClose, watch, onWatchOpen, onWatchClose, onNewChat, teamWall, onTeamWallGet, villagePanel = null, onVillagePanelGet, ronda, villageRound, plant = null }: TeamWorldProps) {
+export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeetingsGet, onMeetingStart, mergedCounts, teamMessages, paused = false, onPauseSet, talk, onTalkOpen, onTalkSend, onTalkClose, watch, onWatchOpen, onWatchClose, onNewChat, teamWall, onTeamWallGet, villagePanel = null, onVillagePanelGet, ronda, villageRound, plant = null, isAdmin = false }: TeamWorldProps) {
   const demo = useMemo(() => isDemo(location.search), []);
   const v2 = useMemo(() => isWorldV2(location.search, storedV2()), []);
   const mapError = v2 ? null : WORLD_ERROR;
@@ -171,7 +172,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
   }, [round]);
   const rondaActions = useMemo((): RondaActions => (demo
     ? { bots: DEMO_TEAM, questions: [] }
-    : { bots, questions: ronda?.questions ?? [], onAnswer: ronda?.onAnswer, onResume: ronda?.onResume, onResend: ronda?.onResend, onAssign: ronda?.onAssign, onConvene: convene }), [demo, bots, ronda, convene]);
+    : { bots, questions: ronda?.questions ?? [], onAnswer: ronda?.onAnswer, onResume: ronda?.onResume, onResend: ronda?.onResend, onAssign: ronda?.onAssign, onConvene: isAdmin ? convene : undefined }), [demo, bots, ronda, convene, isAdmin]);
   const [carrierOpen, setCarrierOpen] = useState(false);
   const demoPlant = useDemoPlant(location.search);
   const shownPlant = demo ? demoPlant : plant;

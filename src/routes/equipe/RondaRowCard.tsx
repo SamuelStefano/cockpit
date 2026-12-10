@@ -25,7 +25,7 @@ export function RondaRowCard({ row, actions, onDone }: { row: RondaRow; actions:
           <div className="text-neutral-400">{row.detail} · {row.age}</div>
         </div>
         {actions.onConvene && (
-          <Button size="xs" variant="secondary" onClick={() => { actions.onConvene?.(meetingFromItem(item, row.title)); onDone(); }}>Convocar reunião</Button>
+          <Button size="xs" variant="secondary" onClick={() => { actions.onConvene?.(meetingFromItem(item, row.title)); }}>Convocar reunião</Button>
         )}
         {row.action === 'resend' && item.kind === 'hop' && actions.onResend && (
           <Button size="xs" variant="secondary" onClick={() => { actions.onResend?.(item.msgId); onDone(); }}>Liberar</Button>
