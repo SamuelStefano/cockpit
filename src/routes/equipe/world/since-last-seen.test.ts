@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadLastSeen, saveLastSeen, sinceLastSeen, type SeenSnapshot } from './since-last-seen';
+import { lastSeenKey, loadLastSeen, MIN_AWAY_MS, saveLastSeen, sinceLastSeen, visitBaseline, type SeenSnapshot } from './since-last-seen';
 
 const snap = (items: string[], working: string[] = [], at = 1): SeenSnapshot => ({
   at,
@@ -29,14 +29,27 @@ describe('sinceLastSeen', () => {
   });
 });
 
+describe('visitBaseline', () => {
+  it('requires the minimum absence', () => {
+    const stored = snap(['a'], [], 1000);
+    expect(visitBaseline(null, 1000)).toBeNull();
+    expect(visitBaseline(stored, 1000 + MIN_AWAY_MS - 1)).toBeNull();
+    expect(visitBaseline(stored, 1000 + MIN_AWAY_MS)).toEqual(stored);
+  });
+  it('keeps the undismissed baseline across a short revisit', () => {
+    const baseline = snap(['old']);
+    expect(visitBaseline({ ...snap(['a'], [], 1000), baseline }, 2000)).toEqual(baseline);
+  });
+});
+
 describe('last seen storage', () => {
-  it('round-trips and ignores corrupt data', () => {
+  it('round-trips per user and ignores corrupt data', () => {
     const mem = new Map<string, string>();
     const st = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) };
-    expect(loadLastSeen(st)).toBeNull();
-    saveLastSeen(snap(['a']), st);
-    expect(loadLastSeen(st)?.items).toHaveLength(1);
-    mem.set('deck.vila.lastSeen', '{bad');
-    expect(loadLastSeen(st)).toBeNull();
+    saveLastSeen(snap(['a']), 'u1', st);
+    expect(loadLastSeen('u1', st)?.items).toHaveLength(1);
+    expect(loadLastSeen('u2', st)).toBeNull();
+    mem.set(lastSeenKey('u1'), '{bad');
+    expect(loadLastSeen('u1', st)).toBeNull();
   });
 });

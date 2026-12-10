@@ -2,10 +2,12 @@ import type { PanelFeed } from './world-panel';
 
 export const LAST_SEEN_KEY = 'deck.vila.lastSeen';
 const MAX_LINES = 4;
+export const MIN_AWAY_MS = 30 * 60_000;
 
 export interface SeenItem { key: string; title: string }
 export interface SeenBot { id: string; name: string }
 export interface SeenSnapshot { at: number; items: SeenItem[]; working: SeenBot[] }
+export type SeenRecord = SeenSnapshot & { baseline?: SeenSnapshot };
 export interface SinceSummary { resolved: number; added: number; finished: number; lines: string[] }
 
 export function snapshotOf(feed: PanelFeed, rows: readonly { item: { key: string }; title: string }[], nameOf: (id: string) => string): SeenSnapshot | null {
@@ -41,14 +43,26 @@ export function sinceLastSeen(current: SeenSnapshot | null, last: SeenSnapshot |
   return { resolved: resolved.length, added: added.length, finished: finished.length, lines: [head.join(' · '), ...lines.slice(0, MAX_LINES)] };
 }
 
-export function loadLastSeen(storage: Pick<Storage, 'getItem'> = localStorage): SeenSnapshot | null {
+/** What this visit compares against: the last record after a real absence, else the summary still not dismissed. */
+export function visitBaseline(stored: SeenRecord | null, now: number): SeenSnapshot | null {
+  if (!stored) return null;
+  if (now - stored.at < MIN_AWAY_MS) return stored.baseline ?? null;
+  const { at, items, working } = stored;
+  return { at, items, working };
+}
+
+export function lastSeenKey(userId?: string): string {
+  return `${LAST_SEEN_KEY}:${userId ?? 'local'}`;
+}
+
+export function loadLastSeen(userId?: string, storage: Pick<Storage, 'getItem'> = localStorage): SeenRecord | null {
   try {
-    const v = JSON.parse(storage.getItem(LAST_SEEN_KEY) ?? 'null');
-    if (v && typeof v.at === 'number' && Array.isArray(v.items) && Array.isArray(v.working)) return v as SeenSnapshot;
+    const v = JSON.parse(storage.getItem(lastSeenKey(userId)) ?? 'null');
+    if (v && typeof v.at === 'number' && Array.isArray(v.items) && Array.isArray(v.working)) return v as SeenRecord;
   } catch { /* corrupt entry counts as first visit */ }
   return null;
 }
 
-export function saveLastSeen(s: SeenSnapshot, storage: Pick<Storage, 'setItem'> = localStorage): void {
-  try { storage.setItem(LAST_SEEN_KEY, JSON.stringify(s)); } catch { /* quota or private mode */ }
+export function saveLastSeen(s: SeenRecord, userId?: string, storage: Pick<Storage, 'setItem'> = localStorage): void {
+  try { storage.setItem(lastSeenKey(userId), JSON.stringify(s)); } catch { /* quota or private mode */ }
 }
