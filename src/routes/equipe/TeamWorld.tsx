@@ -39,9 +39,8 @@ import { botNamer, panelModel, type ClockHold, type PanelFeed } from './world/wo
 import { useWallCues } from './world/useWallCues';
 import { useWorldMute } from './world/useWorldMute';
 import type { MergedCounts } from './world/world-celebrate';
-import { WORLD_ERROR } from './world/world-map';
-import type { WorldHandle } from './world/world-scene';
-import { WORLD_V2_STORAGE_KEY, isWorldV2 } from './world/world-v2-layout';
+import type { WorldHandle } from './world/world-handle';
+import { loadPasseio, savePasseio } from './world/world-passeio';
 import { WORLD_SPEEDS, WORLD_SPEED_STORAGE_KEY, parseStoredSpeed, speedLabel } from './world/world-speed';
 
 export type TeamWorldRonda = Omit<RondaActions, 'bots'> & { taskTitles?: ReadonlyMap<string, string> };
@@ -81,13 +80,11 @@ interface TeamWorldProps {
 const DEMO_TEAM: TeamBot[] = DEMO_BOTS.map((b) => ({ id: b.id, name: b.name, label: DEMO_ROLES[b.id] ?? '', instructions: '', mascot: { shape: 'blob', color: '#3fd17f' }, profile: 'full', createdAt: 0, updatedAt: 0 }));
 
 const DEMO_TICK_MS = 7000;
+const NO_CELEBRATION: string[] = [];
 const isCoarse = (): boolean => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-const storedV2 = (): string | null => { try { return localStorage.getItem(WORLD_V2_STORAGE_KEY); } catch { return null; } };
 const storedWalk = (): boolean => { try { return parseWalk(localStorage.getItem(WALK_STORAGE_KEY)); } catch { return false; } };
 const storedSpeed = (): number => { try { return parseStoredSpeed(localStorage.getItem(WORLD_SPEED_STORAGE_KEY)); } catch { return parseStoredSpeed(null); } };
-const loadFactory = (v2: boolean) => (v2
-  ? import('./world/world-scene-v2').then((m) => ({ create: m.createWorldV2, loadFont: m.loadWorldFont }))
-  : import('./world/world-scene').then((m) => ({ create: m.createWorld, loadFont: m.loadWorldFont })));
+const loadFactory = () => import('./world/world-scene-v2').then((m) => ({ create: m.createWorldV2, loadFont: m.loadWorldFont }));
 
 const chip = 'inline-flex items-center justify-center rounded-md border px-3 py-1.5 text-xs font-medium backdrop-blur pointer-coarse:min-h-11 pointer-coarse:px-4';
 const chipOff = 'border-white/10 bg-neutral-950/75 text-neutral-200 hover:bg-neutral-900/90';
@@ -98,16 +95,16 @@ const chipOn = 'border-emerald-400/40 bg-emerald-500/20 text-emerald-200';
 export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeetingsGet, onMeetingStart, mergedCounts, teamMessages, paused = false, onPauseSet, talk, onTalkOpen, onTalkSend, onTalkClose, watch, onWatchOpen, onWatchClose, onNewChat, teamWall, onTeamWallGet, villagePanel = null, onVillagePanelGet, ronda, villageRound, plant = null, isAdmin = false, userId }: TeamWorldProps) {
   const mobile = useCoarse();
   const demo = useMemo(() => isDemo(location.search), []);
-  const v2 = useMemo(() => isWorldV2(location.search, storedV2()), []);
-  const mapError = v2 ? null : WORLD_ERROR;
+  const [passeio, setPasseio] = useState(loadPasseio);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [ui, dispatch] = useReducer(worldUiReducer, location.search, (s) => initialWorldUi(parseInitialMode(s)));
   const [ready, setReady] = useState(false);
   const [speed, setSpeed] = useState(storedSpeed);
+  const sound = useWorldMute(true);
   const [walk, setWalk] = useState(storedWalk);
   const walkRef = useRef(walk);
   walkRef.current = walk;
   const toggleWalk = (): void => { const next = !walk; setWalk(next); try { localStorage.setItem(WALK_STORAGE_KEY, serializeWalk(next)); } catch { /* storage unavailable */ } };
-  const sound = useWorldMute(v2);
   const [failed, setFailed] = useState(false);
   const [tick, setTick] = useState(0);
   // Re-derives the world so the plaza breaks of long-idle bots start and end on time.
@@ -117,7 +114,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
     return () => clearInterval(id);
   }, []);
   const [panel, setPanel] = useState(false);
-  const [miniOpen, setMiniOpen] = useState(true);
+  const [miniOpen, setMiniOpen] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
   const [draft, setDraft] = useState({ question: '', n: 0 });
   const [demoTalk, dispatchDemo] = useReducer(talkReducer, initialTalk);
@@ -147,7 +144,8 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
   }, [demo]);
 
   const merged = useMemo(() => (demo ? demoMergedCounts(tick) : mergedCounts), [demo, tick, mergedCounts]);
-  const celebrate = useCelebrate(merged);
+  const celebrateAll = useCelebrate(merged);
+  const celebrate = useMemo(() => (passeio ? celebrateAll : NO_CELEBRATION), [passeio, celebrateAll]);
 
   const view = useMemo(
     () => (demo ? deriveWorld(demoTeamState(Date.now(), tick), { counts: DEMO_COUNTS, projects: DEMO_PROJECTS, meeting, celebrate }) : deriveWorld(state, { meeting, celebrate, now: clock, talks: teamMessages })),
@@ -221,16 +219,17 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
 
   useEffect(() => {
     const el = host.current;
-    if (!el || mapError || mobile) return;
+    if (!el || mobile) return;
     let dead = false;
     let ro: ResizeObserver | null = null;
-    loadFactory(v2).then(async ({ create, loadFont }) => {
+    loadFactory().then(async ({ create, loadFont }) => {
       await loadFont().catch(() => {});
       if (dead) return;
       const h = create({
         parent: el,
         mode: modeRef.current,
         coarse: isCoarse(),
+        passeio,
         walkKeys: () => walkRef.current,
         onOpenBot: (id) => {
           setTalkId(id);
@@ -264,7 +263,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
       ro.observe(el);
     }).catch(() => { if (!dead) setFailed(true); });
     return () => { dead = true; setWallVisible(false); ro?.disconnect(); world.current?.destroy(); world.current = null; };
-  }, [demo, v2, mapError, mobile]);
+  }, [demo, passeio, mobile]);
 
   useEffect(() => { world.current?.update(view); }, [view]);
   useEffect(() => { world.current?.setWall?.(wallItems); }, [wallItems, ready]);
@@ -349,52 +348,59 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
 
   const wrap = ui.recording ? 'fixed inset-0 z-[70] bg-[#0a0908]' : 'relative min-h-[420px] flex-1 overflow-hidden rounded-xl border border-white/10 bg-[#0a0908]';
   return (
-    <div className={wrap} data-world-ready={ready ? '1' : '0'} data-world-mode={ui.mode} data-world-version={v2 ? '2' : '1'}>
+    <div className={wrap} data-world-ready={ready ? '1' : '0'} data-world-mode={ui.mode} data-world-passeio={passeio ? '1' : '0'}>
       <div ref={host} className="absolute inset-0 touch-none" />
       {!ready && !failed && <div className="pointer-events-none absolute inset-0 grid place-items-center text-xs text-neutral-400">Carregando o mundo...</div>}
-      {mapError && <div role="alert" className="absolute inset-0 grid place-items-center p-4 text-center text-xs text-red-300">Mapa do mundo inválido: {mapError}</div>}
       {failed && <div className="absolute inset-0 grid place-items-center text-xs text-red-300">Não foi possível carregar o mundo.</div>}
       {!ui.recording && (
         <>
           <div className="absolute left-2 top-2 flex gap-1.5">
             <button type="button" className={`${chip} ${ui.mode === 'avatar' ? chipOn : chipOff}`} aria-pressed={ui.mode === 'avatar'} onClick={() => dispatch({ t: 'set-mode', mode: 'avatar' })}>Deck</button>
             <button type="button" className={`${chip} ${ui.mode === 'god' ? chipOn : chipOff}`} aria-pressed={ui.mode === 'god'} onClick={() => dispatch({ t: 'set-mode', mode: 'god' })}>Modo Deus</button>
-            {ui.mode === 'god' && v2 && <WorldSearch bots={searchable} onPick={(id) => world.current?.flyTo?.(id)} />}
+            {ui.mode === 'god' && <WorldSearch bots={searchable} onPick={(id) => world.current?.flyTo?.(id)} />}
           </div>
           <div className="absolute right-2 top-2 flex items-center gap-1.5 max-sm:left-2 max-sm:right-auto max-sm:top-12">
             {demoBadge}
             {pauseButton}
-            {v2 && (
+            {(
               <div role="group" aria-label="Velocidade do personagem" title="Velocidade do personagem ([ e ])" className="flex gap-1">
                 {WORLD_SPEEDS.map((s) => (
                   <button key={s} type="button" className={`${chip} ${speed === s ? chipOn : chipOff}`} aria-pressed={speed === s} onClick={() => setSpeed(s)}>{speedLabel(s)}</button>
                 ))}
               </div>
             )}
-            {v2 && (
+            {(
               <button type="button" className={`${chip} ${sound.muted ? chipOn : chipOff}`} aria-pressed={sound.muted} title="Tecla M" onClick={sound.toggle}>{sound.muted ? 'Som desligado' : 'Som ligado'}</button>
             )}
             <button type="button" className={`${chip} ${round.open ? chipOn : chipOff}`} aria-pressed={round.open} onClick={() => round.setOpen(!round.open)}>{`Precisa de você${round.count !== null ? ` (${round.count})` : ''}`}</button>
             {meetingButton}
             {roundButton}
-            <button type="button" className={`${chip} ${chipOff}`} aria-pressed={false} onClick={() => dispatch({ t: 'toggle-recording' })}>Gravação</button>
+            <div className="relative">
+              <button type="button" className={`${chip} ${menuOpen ? chipOn : chipOff}`} aria-haspopup="menu" aria-expanded={menuOpen} aria-label="Mais opções da vila" onClick={() => setMenuOpen((v) => !v)}>⋯</button>
+              {menuOpen && (
+                <div role="menu" className="absolute right-0 top-full z-20 mt-1 flex min-w-44 flex-col gap-1 rounded-md border border-white/10 bg-neutral-950/95 p-1.5 backdrop-blur">
+                  <button type="button" role="menuitemcheckbox" aria-checked={passeio} className={`${chip} ${passeio ? chipOn : chipOff} justify-start`} onClick={() => { const next = !passeio; savePasseio(next); setPasseio(next); }}>{passeio ? 'Modo passeio: ligado' : 'Modo passeio: desligado'}</button>
+                  <button type="button" role="menuitem" className={`${chip} ${chipOff} justify-start`} onClick={() => { setMenuOpen(false); dispatch({ t: 'toggle-recording' }); }}>Gravação</button>
+                  {ui.mode === 'god' && <button type="button" role="menuitemcheckbox" aria-checked={miniOpen} className={`${chip} ${miniOpen ? chipOn : chipOff} justify-start`} onClick={() => setMiniOpen((v) => !v)}>{miniOpen ? 'Ocultar mapa' : 'Mostrar mapa'}</button>}
+                </div>
+              )}
+            </div>
           </div>
-          {v2 && <FishingHud chipClass={`${chip} ${chipOff}`} />}
+          {passeio && <FishingHud chipClass={`${chip} ${chipOff}`} />}
           {meetingPanel}
           {ui.mode === 'avatar' && ready && (
             <button type="button" className={`${chip} ${walk ? chipOn : chipOff} absolute bottom-10 right-2`} aria-pressed={walk} onClick={toggleWalk}>Passear com WASD</button>
           )}
-          {ui.mode === 'avatar' && ready && v2 && (
+          {passeio && ui.mode === 'avatar' && ready && (
             <button type="button" className={`${chip} ${chipOff} absolute bottom-2 right-2`} title="Tecla C" onClick={() => world.current?.callCar?.()}>Chamar carro</button>
           )}
-          {ui.mode === 'god' && ready && v2 && (
-            <div className="absolute bottom-2 right-2 flex flex-col items-end gap-1 max-sm:hidden">
-              <button type="button" className={`${chip} ${chipOff} !px-2 !py-0.5`} aria-pressed={miniOpen} onClick={() => setMiniOpen((v) => !v)}>{miniOpen ? 'Ocultar mapa' : 'Mapa'}</button>
-              {miniOpen && <WorldMinimap world={world} />}
+          {ui.mode === 'god' && ready && miniOpen && (
+            <div className="absolute bottom-2 right-2 max-sm:hidden">
+              <WorldMinimap world={world} />
             </div>
           )}
           <p className="pointer-events-none absolute bottom-2 left-2 max-w-[calc(100%-10rem)] rounded bg-neutral-950/70 px-2 py-1 text-[11px] text-neutral-400 max-sm:hidden">
-            {ui.mode === 'avatar' ? `${walk ? 'WASD ou setas · ' : ''}botão direito para andar · clique num bot (ou E perto dele) para conversar · E num computador para abrir um chat · E num carro estacionado para dirigir · C para chamar o seu carro` : 'arraste para mover · roda ou pinça para o zoom · clique num bot'}
+            {ui.mode === 'avatar' ? `${walk ? 'WASD ou setas · ' : ''}botão direito para andar · clique num bot (ou E perto dele) para conversar · E num computador para abrir um chat${passeio ? ' · E num carro estacionado para dirigir · C para chamar o seu carro' : ''}` : 'arraste para mover · roda ou pinça para o zoom · clique num bot'}
           </p>
         </>
       )}

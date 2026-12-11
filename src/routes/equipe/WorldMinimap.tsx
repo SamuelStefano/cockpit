@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import type { WorldHandle } from './world/world-scene';
+import type { WorldHandle } from './world/world-handle';
 import { clickToScroll, minimapSize, viewportRect, type MinimapSnapshot } from './world/world-minimap';
 
 const MAX_W = 176;

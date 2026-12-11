@@ -5,7 +5,7 @@ import botsRaw from '../../../../public/world/v2/bots.json?raw';
 import { type Homes, type V2Map } from './world-v2-check';
 import {
   AVATAR_SHEET, FOOT_PAD, SEAT_DROP, animFrames, animKey, botAnim, gaitAnim, buildLayout, charDepth, clampZoomV2, depthsFor, findPathV2, fitZoomV2,
-  frameAt, isTypingTarget, isWalkable, isWorldV2, nearestReachable, pcAnimName, pcState, pickZoom, resolvePlaced, resolveSeats, seatPoint, sheetFor, standPoint,
+  frameAt, isTypingTarget, isWalkable, nearestReachable, pcAnimName, pcState, pickZoom, resolvePlaced, resolveSeats, seatPoint, sheetFor, standPoint,
   stepZoomV2, tileAnimFrame, tileAnimations, tileAt, type BotsMeta, type Face4, type SeatNpc,
 } from './world-v2-layout';
 
@@ -260,17 +260,6 @@ describe('input and flag', () => {
     expect(isTypingTarget({ tagName: 'DIV', isContentEditable: true })).toBe(true);
     expect(isTypingTarget({ tagName: 'BODY' })).toBe(false);
     expect(isTypingTarget(null)).toBe(false);
-  });
-
-  it('turns v2 on by ?v2=1 or the stored flag, and off by default', () => {
-    expect(isWorldV2('', null)).toBe(true);
-    expect(isWorldV2('?demo=1', undefined)).toBe(true);
-    expect(isWorldV2('?v2=0', null)).toBe(false);
-    expect(isWorldV2('?v2=1', null)).toBe(true);
-    expect(isWorldV2('?demo=1&v2=1', null)).toBe(true);
-    expect(isWorldV2('', '1')).toBe(true);
-    expect(isWorldV2('', '0')).toBe(false);
-    expect(isWorldV2('?v2=0', '1')).toBe(false);
   });
 });
 

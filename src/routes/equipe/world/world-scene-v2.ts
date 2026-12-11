@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { stepSpeed, clampSpeed, avatarStep, gaitScale, playerTicks } from './world-speed';
 import { DUST_ANCHOR, DUST_FPS, DUST_FRAME, DUST_FRAMES, DUST_POOL, dustAllowed, dustTick, lookahead, surfaceOfProps, stickRuns } from './world-run';
-import type { WorldHandle, WorldOptions } from './world-scene';
+import type { WorldHandle, WorldOptions } from './world-handle';
 import type { NpcView, WorldView } from './world-state';
 import { isDepartmentId, departmentById, type DepartmentId } from '../../../../shared/departments';
 import type { MinimapSnapshot } from './world-minimap';
@@ -257,11 +257,11 @@ class WorldSceneV2 extends Phaser.Scene {
     this.buildPanel();
     this.buildPlant();
     this.buildDust();
-    this.buildTraffic();
+    if (this.opts.passeio) this.buildTraffic();
     this.buildAvatar();
     this.buildCars();
     this.buildActions();
-    this.buildFishing();
+    if (this.opts.passeio) this.buildFishing();
     this.bindInput();
     this.buildFps();
     this.audio = createVillageAudio();
@@ -823,7 +823,7 @@ class WorldSceneV2 extends Phaser.Scene {
     if (kb) {
       const k = (c: string): Phaser.Input.Keyboard.Key => kb.addKey(c, false);
       kb.addKey('E', false).on('down', () => { if (!isTypingTarget(document.activeElement as HTMLElement | null) && this.mode === 'avatar') this.pressInteract(); });
-      kb.addKey(CALL_KEY, false).on('down', (_key: unknown, e: KeyboardEvent) => { if (!isTypingTarget(document.activeElement as HTMLElement | null) && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) this.callCar(); });
+      if (this.opts.passeio) kb.addKey(CALL_KEY, false).on('down', (_key: unknown, e: KeyboardEvent) => { if (!isTypingTarget(document.activeElement as HTMLElement | null) && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) this.callCar(); });
       const shift = (dir: 1 | -1): void => { if (!isTypingTarget(document.activeElement as HTMLElement | null)) this.setSpeedAndNotify(stepSpeed(this.speed, dir)); };
       kb.addKey('OPEN_BRACKET', false).on('down', () => shift(-1));
       kb.addKey('CLOSED_BRACKET', false).on('down', () => shift(1));
