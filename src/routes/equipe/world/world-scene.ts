@@ -84,6 +84,7 @@ export interface WorldOptions {
   onSpeedChange?: (speed: number) => void;
   onWallVisible?: (visible: boolean) => void;
   onOpenCarrier?: () => void;
+  walkKeys?: () => boolean;
   onOpenPlant?: () => void;
 }
 
@@ -1167,7 +1168,7 @@ class WorldScene extends Phaser.Scene {
     const k = this.keys;
     let vx = 0;
     let vy = 0;
-    if (k && !isTyping()) {
+    if (k && !isTyping() && this.opts.walkKeys?.()) {
       vx = (k.D.isDown || k.RIGHT.isDown ? 1 : 0) - (k.A.isDown || k.LEFT.isDown ? 1 : 0);
       vy = (k.S.isDown || k.DOWN.isDown ? 1 : 0) - (k.W.isDown || k.UP.isDown ? 1 : 0);
     }

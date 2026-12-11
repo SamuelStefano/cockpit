@@ -13,21 +13,21 @@ export interface RondaActions {
   onAssign?: (taskId: string, botId: string) => void;
 }
 
-export function RondaRowCard({ row, actions, onDone }: { row: RondaRow; actions: RondaActions; onDone: () => void }) {
+export function RondaRowCard({ row, actions, onDone, highlighted = false }: { row: RondaRow; actions: RondaActions; onDone: () => void; highlighted?: boolean }) {
   const { item } = row;
   const question = item.kind === 'question' ? actions.questions.find((q) => q.botId === item.agentId) : undefined;
   return (
-    <li className="rounded-md bg-white/5 px-2 py-1.5" data-ronda-kind={item.kind}>
+    <li className={`rounded-md px-2 py-1.5 ${highlighted ? 'bg-emerald-500/15 ring-1 ring-emerald-400/60' : 'bg-white/5'}`} data-ronda-kind={item.kind} data-ronda-key={item.key} data-highlighted={highlighted ? '1' : undefined}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="truncate font-medium">{row.title}</div>
           <div className="text-neutral-400">{row.detail} · {row.age}</div>
         </div>
         {row.action === 'resend' && item.kind === 'hop' && actions.onResend && (
-          <Button size="xs" variant="secondary" onClick={() => { actions.onResend?.(item.msgId); onDone(); }}>Liberar</Button>
+          <Button size="xs" variant="secondary" className="pointer-coarse:min-h-11" onClick={() => { actions.onResend?.(item.msgId); onDone(); }}>Liberar</Button>
         )}
         {row.action === 'resume' && actions.onResume && (
-          <Button size="xs" variant="secondary" onClick={() => { actions.onResume?.(); onDone(); }}>Retomar</Button>
+          <Button size="xs" variant="secondary" className="pointer-coarse:min-h-11" onClick={() => { actions.onResume?.(); onDone(); }}>Retomar</Button>
         )}
       </div>
       {row.action === 'answer' && item.kind === 'question' && question && actions.onAnswer && (
