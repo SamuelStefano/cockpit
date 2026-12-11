@@ -10,6 +10,8 @@ import { PlantCard } from './PlantCard';
 import { useDemoPlant } from './world/useDemoPlant';
 import type { PlantBox } from './world/world-plant';
 import { RondaPanel } from './RondaPanel';
+import { RondaMobile } from './RondaMobile';
+import { useCoarse } from '../../components/primitives/useCoarse';
 import type { RondaActions } from './RondaRowCard';
 import { useRonda } from './world/useRonda';
 import { MeetingPanel } from './MeetingPanel';
@@ -23,7 +25,7 @@ import type { WatchView } from './world/watch-state';
 import { initialTalk, talkReducer, type TalkState } from './world/talk-state';
 import { navigateTo } from '../../lib/route-nav';
 import { agentPath } from '../../useRoute';
-import { demoMeeting, initialWorldUi, isDemo, parseInitialMode, worldUiReducer, type CameraMode } from './world/camera-mode';
+import { WALK_STORAGE_KEY, demoMeeting, initialWorldUi, isDemo, parseInitialMode, parseWalk, serializeWalk, worldUiReducer, type CameraMode } from './world/camera-mode';
 import { DEMO_BOTS, DEMO_ROLES, DEMO_TASK_TITLES, DEMO_COUNTS, DEMO_MEETING, DEMO_PROJECTS, demoMergedCounts, demoPanel, demoPanelMode, demoTeamState, demoWall } from './world/demo-data';
 import { deriveWorld } from './world/world-state';
 import { useCelebrate } from './world/useCelebrate';
@@ -78,6 +80,7 @@ const DEMO_TEAM: TeamBot[] = DEMO_BOTS.map((b) => ({ id: b.id, name: b.name, lab
 const DEMO_TICK_MS = 7000;
 const isCoarse = (): boolean => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const storedV2 = (): string | null => { try { return localStorage.getItem(WORLD_V2_STORAGE_KEY); } catch { return null; } };
+const storedWalk = (): boolean => { try { return parseWalk(localStorage.getItem(WALK_STORAGE_KEY)); } catch { return false; } };
 const storedSpeed = (): number => { try { return parseStoredSpeed(localStorage.getItem(WORLD_SPEED_STORAGE_KEY)); } catch { return parseStoredSpeed(null); } };
 const loadFactory = (v2: boolean) => (v2
   ? import('./world/world-scene-v2').then((m) => ({ create: m.createWorldV2, loadFont: m.loadWorldFont }))
@@ -90,12 +93,17 @@ const chipOn = 'border-emerald-400/40 bg-emerald-500/20 text-emerald-200';
 // 2D team world: bots as NPCs on a plaza, projects as houses on a street. The
 // canvas only ever receives names, states and counts (see world-state.ts).
 export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeetingsGet, onMeetingStart, mergedCounts, teamMessages, paused = false, onPauseSet, talk, onTalkOpen, onTalkSend, onTalkClose, watch, onWatchOpen, onWatchClose, onNewChat, teamWall, onTeamWallGet, villagePanel = null, onVillagePanelGet, ronda, villageRound, plant = null, isAdmin = false }: TeamWorldProps) {
+  const mobile = useCoarse();
   const demo = useMemo(() => isDemo(location.search), []);
   const v2 = useMemo(() => isWorldV2(location.search, storedV2()), []);
   const mapError = v2 ? null : WORLD_ERROR;
   const [ui, dispatch] = useReducer(worldUiReducer, location.search, (s) => initialWorldUi(parseInitialMode(s)));
   const [ready, setReady] = useState(false);
   const [speed, setSpeed] = useState(storedSpeed);
+  const [walk, setWalk] = useState(storedWalk);
+  const walkRef = useRef(walk);
+  walkRef.current = walk;
+  const toggleWalk = (): void => { const next = !walk; setWalk(next); try { localStorage.setItem(WALK_STORAGE_KEY, serializeWalk(next)); } catch { /* storage unavailable */ } };
   const sound = useWorldMute(v2);
   const [failed, setFailed] = useState(false);
   const [tick, setTick] = useState(0);
@@ -164,7 +172,10 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
   const nameOf = useMemo(() => botNamer(demo ? DEMO_TEAM : bots), [demo, bots]);
   const taskTitle = useMemo(() => (id: string) => (demo ? DEMO_TASK_TITLES[id] : ronda?.taskTitles?.get(id)), [demo, ronda?.taskTitles]);
   const round = useRonda(feed, nameOf, taskTitle);
-  const convene = useCallback((d: { participants: string[]; question: string }) => {
+  const conveneDone = useRef<(() => void) | undefined>(undefined);
+  useEffect(() => { if (!panel) conveneDone.current = undefined; }, [panel]);
+  const convene = useCallback((d: { participants: string[]; question: string }, onStarted?: () => void) => {
+    conveneDone.current = onStarted;
     setPicked(d.participants.slice(0, MEETING_LIMITS.maxParticipants));
     setDraft((p) => ({ question: d.question, n: p.n + 1 }));
     setPanel(true);
@@ -196,7 +207,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
 
   useEffect(() => {
     const el = host.current;
-    if (!el || mapError) return;
+    if (!el || mapError || mobile) return;
     let dead = false;
     let ro: ResizeObserver | null = null;
     loadFactory(v2).then(async ({ create, loadFont }) => {
@@ -206,6 +217,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
         parent: el,
         mode: modeRef.current,
         coarse: isCoarse(),
+        walkKeys: () => walkRef.current,
         onOpenBot: (id) => {
           setTalkId(id);
           setFollowId(null);
@@ -237,7 +249,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
       ro.observe(el);
     }).catch(() => { if (!dead) setFailed(true); });
     return () => { dead = true; setWallVisible(false); ro?.disconnect(); world.current?.destroy(); world.current = null; };
-  }, [demo, v2, mapError]);
+  }, [demo, v2, mapError, mobile]);
 
   useEffect(() => { world.current?.update(view); }, [view]);
   useEffect(() => { world.current?.setWall?.(wallItems); }, [wallItems, ready]);
@@ -282,6 +294,44 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
     return () => window.removeEventListener('keydown', onKey);
   }, [ui.recording]);
 
+
+  const demoBadge = demo && <span className="rounded-md border border-amber-400/30 bg-amber-500/15 px-2 py-1 text-[11px] text-amber-200">demo</span>;
+  const pauseButton = onPauseSet && !demo && (
+    <button type="button" className={`${chip} ${paused ? chipOn : chipOff}`} aria-pressed={paused} onClick={() => onPauseSet(!paused)}>{paused ? 'Retomar vila' : 'Pausar vila'}</button>
+  );
+  const meetingButton = (
+    <button type="button" className={`${chip} ${panel ? chipOn : chipOff}`} aria-pressed={panel} onClick={() => setPanel((v) => !v)}>Reunião</button>
+  );
+  const roundButton = villageRound && !demo && <RoundButton api={villageRound} className={`${chip} ${chipOff}`} />;
+  const meetingPanel = panel && (
+    <MeetingPanel
+      key={draft.n} initialQuestion={draft.question}
+      bots={demo ? DEMO_TEAM : bots} running={!!meeting} picked={picked} onPick={setPicked} onClose={() => setPanel(false)}
+      onStart={(i) => { if (demo) setDemoMeet(true); else onMeetingStart(i); conveneDone.current?.(); conveneDone.current = undefined; }}
+    />
+  );
+  const plantCard = plantOpen && shownPlant && !ui.recording && <PlantCard plant={shownPlant} onClose={() => setPlantOpen(false)} />;
+  const carrierCard = carrierOpen && village.carrier && !ui.recording && <BlockedHopsCard carrier={village.carrier} onClose={() => setCarrierOpen(false)} />;
+
+  if (mobile) {
+    return (
+      <div className="relative flex min-h-[420px] flex-1 flex-col gap-2" data-world-mobile="1">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {demoBadge}
+          {pauseButton}
+          {meetingButton}
+          {roundButton}
+          {shownPlant && <button type="button" className={`${chip} ${chipOff}`} aria-pressed={plantOpen} onClick={() => setPlantOpen((v) => !v)}>Usina</button>}
+          {village.carrier && <button type="button" className={`${chip} ${chipOff}`} aria-pressed={carrierOpen} onClick={() => setCarrierOpen((v) => !v)}>{`Recados retidos (${village.carrier.count})`}</button>}
+        </div>
+        <RondaMobile view={round.view} count={round.count} actions={rondaActions} onDone={round.markDone} focusKey={new URLSearchParams(location.search).get('ronda')} />
+        {meetingPanel}
+        {plantCard}
+        {carrierCard}
+      </div>
+    );
+  }
+
   const wrap = ui.recording ? 'fixed inset-0 z-[70] bg-[#0a0908]' : 'relative min-h-[420px] flex-1 overflow-hidden rounded-xl border border-white/10 bg-[#0a0908]';
   return (
     <div className={wrap} data-world-ready={ready ? '1' : '0'} data-world-mode={ui.mode} data-world-version={v2 ? '2' : '1'}>
@@ -297,10 +347,8 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
             {ui.mode === 'god' && v2 && <WorldSearch bots={searchable} onPick={(id) => world.current?.flyTo?.(id)} />}
           </div>
           <div className="absolute right-2 top-2 flex items-center gap-1.5 max-sm:left-2 max-sm:right-auto max-sm:top-12">
-            {demo && <span className="rounded-md border border-amber-400/30 bg-amber-500/15 px-2 py-1 text-[11px] text-amber-200">demo</span>}
-            {onPauseSet && !demo && (
-              <button type="button" className={`${chip} ${paused ? chipOn : chipOff}`} aria-pressed={paused} onClick={() => onPauseSet(!paused)}>{paused ? 'Retomar vila' : 'Pausar vila'}</button>
-            )}
+            {demoBadge}
+            {pauseButton}
             {v2 && (
               <div role="group" aria-label="Velocidade do personagem" title="Velocidade do personagem ([ e ])" className="flex gap-1">
                 {WORLD_SPEEDS.map((s) => (
@@ -312,17 +360,14 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
               <button type="button" className={`${chip} ${sound.muted ? chipOn : chipOff}`} aria-pressed={sound.muted} title="Tecla M" onClick={sound.toggle}>{sound.muted ? 'Som desligado' : 'Som ligado'}</button>
             )}
             <button type="button" className={`${chip} ${round.open ? chipOn : chipOff}`} aria-pressed={round.open} onClick={() => round.setOpen(!round.open)}>{`Precisa de você${round.count !== null ? ` (${round.count})` : ''}`}</button>
-            <button type="button" className={`${chip} ${panel ? chipOn : chipOff}`} aria-pressed={panel} onClick={() => setPanel((v) => !v)}>Reunião</button>
-            {villageRound && !demo && <RoundButton api={villageRound} className={`${chip} ${chipOff}`} />}
+            {meetingButton}
+            {roundButton}
             <button type="button" className={`${chip} ${chipOff}`} aria-pressed={false} onClick={() => dispatch({ t: 'toggle-recording' })}>Gravação</button>
           </div>
           {v2 && <FishingHud chipClass={`${chip} ${chipOff}`} />}
-          {panel && (
-            <MeetingPanel
-              key={draft.n} initialQuestion={draft.question}
-              bots={demo ? DEMO_TEAM : bots} running={!!meeting} picked={picked} onPick={setPicked} onClose={() => setPanel(false)}
-              onStart={(i) => { if (demo) setDemoMeet(true); else onMeetingStart(i); }}
-            />
+          {meetingPanel}
+          {ui.mode === 'avatar' && ready && (
+            <button type="button" className={`${chip} ${walk ? chipOn : chipOff} absolute bottom-10 right-2`} aria-pressed={walk} onClick={toggleWalk}>Passear com WASD</button>
           )}
           {ui.mode === 'avatar' && ready && v2 && (
             <button type="button" className={`${chip} ${chipOff} absolute bottom-2 right-2`} title="Tecla C" onClick={() => world.current?.callCar?.()}>Chamar carro</button>
@@ -334,7 +379,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
             </div>
           )}
           <p className="pointer-events-none absolute bottom-2 left-2 max-w-[calc(100%-10rem)] rounded bg-neutral-950/70 px-2 py-1 text-[11px] text-neutral-400 max-sm:hidden">
-            {ui.mode === 'avatar' ? 'WASD ou setas · botão direito para andar · clique num bot (ou E perto dele) para conversar · E num computador para abrir um chat · E num carro estacionado para dirigir · C para chamar o seu carro' : 'arraste para mover · roda ou pinça para o zoom · clique num bot'}
+            {ui.mode === 'avatar' ? `${walk ? 'WASD ou setas · ' : ''}botão direito para andar · clique num bot (ou E perto dele) para conversar · E num computador para abrir um chat · E num carro estacionado para dirigir · C para chamar o seu carro` : 'arraste para mover · roda ou pinça para o zoom · clique num bot'}
           </p>
         </>
       )}
@@ -351,9 +396,9 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
           onClose={closeTalk}
         />
       )}
-      {plantOpen && shownPlant && !ui.recording && <PlantCard plant={shownPlant} onClose={() => setPlantOpen(false)} />}
+      {plantCard}
       {round.open && !ui.recording && <RondaPanel view={round.view} count={round.count} actions={rondaActions} onDone={round.markDone} onClose={() => round.setOpen(false)} />}
-      {carrierOpen && village.carrier && !ui.recording && <BlockedHopsCard carrier={village.carrier} onClose={() => setCarrierOpen(false)} />}
+      {carrierCard}
       {watchId && watch && watchBot && !ui.recording && <AgentModal bot={watchBot} watch={watch} onClose={closeWatch} onOpenFiles={demo ? undefined : () => { closeWatch(); navigateTo(agentPath(watchBot.id, 'arquivos')); }} />}
       {ui.recording && (
         <button type="button" aria-label="Sair da gravação" className="absolute right-2 top-2 h-7 w-7 rounded-full border border-white/10 bg-white/5 text-[11px] text-white/40 opacity-30 hover:opacity-100" onClick={() => dispatch({ t: 'exit-recording' })}>×</button>

@@ -58,7 +58,7 @@ describe('RondaPanel', () => {
     const onDone = vi.fn();
     render(<RondaPanel view={{ status: 'live', rows: [rows[2]] }} count={1} actions={{ ...actions(), onConvene }} onDone={onDone} onClose={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Convocar reunião' }));
-    expect(onConvene).toHaveBeenCalledWith({ participants: ['abot'], question: 'A fez uma pergunta' });
+    expect(onConvene).toHaveBeenCalledWith({ participants: ['abot'], question: 'A fez uma pergunta' }, expect.any(Function));
     expect(onDone).not.toHaveBeenCalled();
   });
 
