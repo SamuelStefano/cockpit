@@ -93,6 +93,7 @@ export function EquipePage(p: EquipePageProps) {
         {header}
         <div className="flex min-h-0 flex-1 flex-col p-4 md:p-8">
         <TeamWorld
+          isAdmin={isAdmin}
           state={p.teamState ?? null} connected={connected} onRefresh={p.onTeamStateGet} bots={p.bots} meetings={p.meetings ?? []}
           onMeetingsGet={p.onMeetingsGet ?? (() => {})} onMeetingStart={p.onMeetingStart ?? (() => {})}
           paused={p.teamPaused ?? false} onPauseSet={p.onTeamPauseSet} teamMessages={p.teamMessages}

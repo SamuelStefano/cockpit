@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { TeamBot } from '../../../shared/protocol';
 import type { TeamState } from '../../../shared/team-state';
 import type { TeamMessage } from '../../../shared/team-messages';
@@ -74,6 +74,7 @@ interface TeamWorldProps {
   plant?: PlantBox | null;
   ronda?: TeamWorldRonda;
   villageRound?: VillageRoundApi;
+  isAdmin?: boolean;
   userId?: string;
 }
 
@@ -94,7 +95,7 @@ const chipOn = 'border-emerald-400/40 bg-emerald-500/20 text-emerald-200';
 
 // 2D team world: bots as NPCs on a plaza, projects as houses on a street. The
 // canvas only ever receives names, states and counts (see world-state.ts).
-export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeetingsGet, onMeetingStart, mergedCounts, teamMessages, paused = false, onPauseSet, talk, onTalkOpen, onTalkSend, onTalkClose, watch, onWatchOpen, onWatchClose, onNewChat, teamWall, onTeamWallGet, villagePanel = null, onVillagePanelGet, ronda, villageRound, plant = null, userId }: TeamWorldProps) {
+export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeetingsGet, onMeetingStart, mergedCounts, teamMessages, paused = false, onPauseSet, talk, onTalkOpen, onTalkSend, onTalkClose, watch, onWatchOpen, onWatchClose, onNewChat, teamWall, onTeamWallGet, villagePanel = null, onVillagePanelGet, ronda, villageRound, plant = null, isAdmin = false, userId }: TeamWorldProps) {
   const mobile = useCoarse();
   const demo = useMemo(() => isDemo(location.search), []);
   const v2 = useMemo(() => isWorldV2(location.search, storedV2()), []);
@@ -118,6 +119,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
   const [panel, setPanel] = useState(false);
   const [miniOpen, setMiniOpen] = useState(true);
   const [picked, setPicked] = useState<string[]>([]);
+  const [draft, setDraft] = useState({ question: '', n: 0 });
   const [demoTalk, dispatchDemo] = useReducer(talkReducer, initialTalk);
   const [side, setSide] = useState<'top' | 'bottom'>('bottom');
   const [talkId, setTalkId] = useState<string | null>(null);
@@ -184,9 +186,18 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
     if (!houseFilter || !houseOf || round.view.status !== 'live') return round.view;
     return { status: 'live', rows: round.view.rows.filter((r) => itemHouse(r.item, houseOf) === houseFilter) };
   }, [round.view, houseFilter, ready, view.npcs]);
+  const conveneDone = useRef<(() => void) | undefined>(undefined);
+  useEffect(() => { if (!panel) conveneDone.current = undefined; }, [panel]);
+  const convene = useCallback((d: { participants: string[]; question: string }, onStarted?: () => void) => {
+    conveneDone.current = onStarted;
+    setPicked(d.participants.slice(0, MEETING_LIMITS.maxParticipants));
+    setDraft((p) => ({ question: d.question, n: p.n + 1 }));
+    setPanel(true);
+    round.close();
+  }, [round.close]);
   const rondaActions = useMemo((): RondaActions => (demo
     ? { bots: DEMO_TEAM, questions: [] }
-    : { bots, questions: ronda?.questions ?? [], onAnswer: ronda?.onAnswer, onResume: ronda?.onResume, onResend: ronda?.onResend, onAssign: ronda?.onAssign }), [demo, bots, ronda]);
+    : { bots, questions: ronda?.questions ?? [], onAnswer: ronda?.onAnswer, onResume: ronda?.onResume, onResend: ronda?.onResend, onAssign: ronda?.onAssign, onConvene: isAdmin ? convene : undefined }), [demo, bots, ronda, convene, isAdmin]);
   const [carrierOpen, setCarrierOpen] = useState(false);
   const demoPlant = useDemoPlant(location.search);
   const shownPlant = demo ? demoPlant : plant;
@@ -309,8 +320,9 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
   const roundButton = villageRound && !demo && <RoundButton api={villageRound} className={`${chip} ${chipOff}`} />;
   const meetingPanel = panel && (
     <MeetingPanel
+      key={draft.n} initialQuestion={draft.question}
       bots={demo ? DEMO_TEAM : bots} running={!!meeting} picked={picked} onPick={setPicked} onClose={() => setPanel(false)}
-      onStart={(i) => { if (demo) setDemoMeet(true); else onMeetingStart(i); }}
+      onStart={(i) => { if (demo) setDemoMeet(true); else onMeetingStart(i); conveneDone.current?.(); conveneDone.current = undefined; }}
     />
   );
   const plantCard = plantOpen && shownPlant && !ui.recording && <PlantCard plant={shownPlant} onClose={() => setPlantOpen(false)} />;
