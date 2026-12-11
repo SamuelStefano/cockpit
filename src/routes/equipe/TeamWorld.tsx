@@ -74,6 +74,7 @@ interface TeamWorldProps {
   plant?: PlantBox | null;
   ronda?: TeamWorldRonda;
   villageRound?: VillageRoundApi;
+  userId?: string;
 }
 
 const DEMO_TEAM: TeamBot[] = DEMO_BOTS.map((b) => ({ id: b.id, name: b.name, label: DEMO_ROLES[b.id] ?? '', instructions: '', mascot: { shape: 'blob', color: '#3fd17f' }, profile: 'full', createdAt: 0, updatedAt: 0 }));
@@ -93,7 +94,7 @@ const chipOn = 'border-emerald-400/40 bg-emerald-500/20 text-emerald-200';
 
 // 2D team world: bots as NPCs on a plaza, projects as houses on a street. The
 // canvas only ever receives names, states and counts (see world-state.ts).
-export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeetingsGet, onMeetingStart, mergedCounts, teamMessages, paused = false, onPauseSet, talk, onTalkOpen, onTalkSend, onTalkClose, watch, onWatchOpen, onWatchClose, onNewChat, teamWall, onTeamWallGet, villagePanel = null, onVillagePanelGet, ronda, villageRound, plant = null }: TeamWorldProps) {
+export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeetingsGet, onMeetingStart, mergedCounts, teamMessages, paused = false, onPauseSet, talk, onTalkOpen, onTalkSend, onTalkClose, watch, onWatchOpen, onWatchClose, onNewChat, teamWall, onTeamWallGet, villagePanel = null, onVillagePanelGet, ronda, villageRound, plant = null, userId }: TeamWorldProps) {
   const mobile = useCoarse();
   const demo = useMemo(() => isDemo(location.search), []);
   const v2 = useMemo(() => isWorldV2(location.search, storedV2()), []);
@@ -171,7 +172,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
   }, [feed, demo, bots]);
   const nameOf = useMemo(() => botNamer(demo ? DEMO_TEAM : bots), [demo, bots]);
   const taskTitle = useMemo(() => (id: string) => (demo ? DEMO_TASK_TITLES[id] : ronda?.taskTitles?.get(id)), [demo, ronda?.taskTitles]);
-  const round = useRonda(feed, nameOf, taskTitle);
+  const round = useRonda(feed, nameOf, taskTitle, userId);
   const [houseFilter, setHouseFilter] = useState<string | null>(null);
   const online = demo || connected;
   const presenceKnown = demo || !!teamWall;
@@ -326,7 +327,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
           {shownPlant && <button type="button" className={`${chip} ${chipOff}`} aria-pressed={plantOpen} onClick={() => setPlantOpen((v) => !v)}>Usina</button>}
           {village.carrier && <button type="button" className={`${chip} ${chipOff}`} aria-pressed={carrierOpen} onClick={() => setCarrierOpen((v) => !v)}>{`Recados retidos (${village.carrier.count})`}</button>}
         </div>
-        <RondaMobile view={round.view} count={round.count} actions={rondaActions} onDone={round.markDone} focusKey={new URLSearchParams(location.search).get('ronda')} />
+        <RondaMobile view={round.view} count={round.count} actions={rondaActions} onDone={round.markDone} focusKey={new URLSearchParams(location.search).get('ronda')} summary={round.summary} onDismissSummary={round.dismiss} />
         {meetingPanel}
         {plantCard}
         {carrierCard}
@@ -399,7 +400,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
         />
       )}
       {plantCard}
-      {round.open && !ui.recording && <RondaPanel view={shownView} count={houseFilter && shownView.status === 'live' ? shownView.rows.length : round.count} filter={houseFilter ? { label: `Projeto: ${houseFilter}`, onClear: () => setHouseFilter(null) } : undefined} actions={rondaActions} onDone={round.markDone} onClose={() => round.setOpen(false)} />}
+      {round.open && !ui.recording && <RondaPanel view={shownView} count={houseFilter && shownView.status === 'live' ? shownView.rows.length : round.count} filter={houseFilter ? { label: `Projeto: ${houseFilter}`, onClear: () => setHouseFilter(null) } : undefined} actions={rondaActions} onDone={round.markDone} onClose={round.close} summary={round.summary} onDismissSummary={round.dismiss} />}
       {carrierCard}
       {watchId && watch && watchBot && !ui.recording && <AgentModal bot={watchBot} watch={watch} onClose={closeWatch} onOpenFiles={demo ? undefined : () => { closeWatch(); navigateTo(agentPath(watchBot.id, 'arquivos')); }} />}
       {ui.recording && (

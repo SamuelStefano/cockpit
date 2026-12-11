@@ -56,9 +56,10 @@ interface RouteContentProps {
   agent: AgentNav;
   layout: LayoutState;
   mobile: MobileState;
+  userId?: string;
 }
 
-export function RouteContent({ route, agentRoute, skillRoute, isMobile, isAdmin, capsKnown, isRoot, connected, cockpit, chatProps, termProps, onOpenSession, agent, layout, mobile }: RouteContentProps) {
+export function RouteContent({ route, agentRoute, skillRoute, isMobile, isAdmin, capsKnown, isRoot, connected, cockpit, chatProps, termProps, onOpenSession, agent, layout, mobile, userId }: RouteContentProps) {
   const c = cockpit;
   const { onSendTo, onLaunchAgent, onTeamStateGet } = c;
   const role: NavRole = isRoot ? 'root' : isAdmin ? 'admin' : 'student';
@@ -90,7 +91,7 @@ export function RouteContent({ route, agentRoute, skillRoute, isMobile, isAdmin,
           views={agent.views} connected={connected} isAdmin={isAdmin} capsKnown={capsKnown}
           bots={c.bots} onOpenChat={agent.open} onNewChat={chatProps.onNew}
           cron={{ crons: c.crons, loaded: c.cronsLoaded, onCronsGet: c.onCronsGet, onCronSave: c.onCronSave, onCronDelete: c.onCronDelete, onCronRun: c.onCronRun }}
-          onGo={navigateTo} />
+          onGo={navigateTo} userId={userId} />
       );
     }
     if (route === '/equipe' && isAdmin) {
