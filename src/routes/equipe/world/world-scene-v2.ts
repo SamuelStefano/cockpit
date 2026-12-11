@@ -31,6 +31,8 @@ import type { TeamWallItem } from '../../../../shared/team-wall';
 import { wallBays, wallInView } from './world-wall';
 import { WallView } from './world-wall-view';
 import type { PanelModel } from './world-panel';
+import type { HouseOf } from './house-health';
+import type { RondaItem } from '../../../../shared/ronda';
 import { PanelView } from './world-panel-view';
 import type { BoxPowerState } from '../../../components/power/box-power-view';
 import { hitPlant, PLANT } from './world-plant';
@@ -154,7 +156,7 @@ class WorldSceneV2 extends Phaser.Scene {
   private panelModel: PanelModel | null = null;
   private plantView: PlantView | null = null;
   private plantState: BoxPowerState | null = null;
-  private houseBoxes: { x: number; y: number; w: number; h: number; department: DepartmentId | null }[] | null = null;
+  private houseBoxes: { x: number; y: number; w: number; h: number; department: DepartmentId | null; id: string | null }[] | null = null;
   private speed = 1;
   private traffic: Traffic | null = null;
   private vehicleSprites: Phaser.GameObjects.Sprite[] = [];
@@ -297,6 +299,15 @@ class WorldSceneV2 extends Phaser.Scene {
     this.drawPanel();
   }
 
+  setRonda(items: readonly RondaItem[] | null, offline?: ReadonlySet<string>): void {
+    this.panelView?.setItems(items, offline);
+    this.drawPanel();
+  }
+
+  houseOf(): HouseOf {
+    return this.panelView?.houseOf(this.npcs) ?? (() => null);
+  }
+
   setPanel(model: PanelModel): void {
     this.panelModel = model;
     this.drawPanel();
@@ -354,10 +365,15 @@ class WorldSceneV2 extends Phaser.Scene {
     if (!this.houseBoxes) {
       this.houseBoxes = objects(this.raw).filter((o) => !o.point && propsOf(o).kind === 'house').map((o) => {
         const d = propsOf(o).department;
-        return { x: o.x, y: o.y, w: o.width, h: o.height, department: isDepartmentId(d) ? d : null };
+        const id = propsOf(o).id;
+        return { x: o.x, y: o.y, w: o.width, h: o.height, department: isDepartmentId(d) ? d : null, id: typeof id === 'string' ? id : null };
       });
     }
     return this.houseBoxes;
+  }
+
+  private houseAt(wx: number, wy: number) {
+    return this.houses().find((b) => wx >= b.x && wx < b.x + b.w && wy >= b.y && wy < b.y + b.h);
   }
 
   private houseDepartmentAt(wx: number, wy: number): DepartmentId | null {
@@ -843,6 +859,8 @@ class WorldSceneV2 extends Phaser.Scene {
       if (hit) { if (this.selecting) this.opts.onToggleBot(hit); else this.opts.onOpenBot(hit); return; }
       if (!this.selecting && !this.recording && !this.cars?.driving && pcAt({ x: p.worldX, y: p.worldY }, this.computers)) { this.opts.onUsePc?.(); return; }
       if (this.mode === 'god') {
+        const box = this.houseAt(p.worldX, p.worldY);
+        if (box?.id && this.panelView?.healthOf(box.id)?.count) { this.opts.onOpenHouseRonda?.(box.id); return; }
         const dept = this.houseDepartmentAt(p.worldX, p.worldY);
         if (dept) { this.opts.onOpenHouse?.(dept); return; }
       }
@@ -1161,6 +1179,8 @@ export function createWorldV2(opts: WorldOptions & { onError?: () => void }): Wo
     minimap: () => scene.minimap(),
     setWall: (items) => scene.setWall(items),
     setPanel: (model) => scene.setPanel(model),
+    setRonda: (items, offline) => scene.setRonda(items, offline),
+    houseOf: () => scene.houseOf(),
     setPlant: (state) => scene.setPlant(state),
     refresh: () => game.scale.refresh(),
     destroy: () => { scene.dispose(); game.destroy(true); },
