@@ -64,6 +64,7 @@ interface EquipePageProps {
   onNewChat: () => void;
   onGo: (to: Route) => void;
   capsKnown?: boolean;
+  userId?: string;
 }
 
 export function EquipePage(p: EquipePageProps) {
@@ -100,7 +101,7 @@ export function EquipePage(p: EquipePageProps) {
           onNewChat={p.onNewChat}
           watch={p.watch} onWatchOpen={p.onWatchOpen} onWatchClose={p.onWatchClose}
           teamWall={p.teamWall} onTeamWallGet={p.onTeamWallGet}
-          villagePanel={p.villagePanel} onVillagePanelGet={p.onVillagePanelGet} villageRound={p.villageRound} ronda={p.ronda} plant={plant} />
+          villagePanel={p.villagePanel} onVillagePanelGet={p.onVillagePanelGet} villageRound={p.villageRound} ronda={p.ronda} plant={plant} userId={p.userId} />
         </div>
       </div>
     );

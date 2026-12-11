@@ -5,6 +5,11 @@ import type { RondaActions } from './RondaRowCard';
 import { TeamWorld } from './TeamWorld';
 
 const done = vi.fn();
+const close = vi.fn();
+
+vi.mock('./world/useRonda', () => ({
+  useRonda: () => ({ view: { status: 'live', rows: [] }, count: 0, open: true, setOpen: () => {}, close, markDone: () => {}, dismiss: () => {}, summary: null }),
+}));
 
 vi.mock('../../components/primitives/useCoarse', () => ({ useCoarse: () => true }));
 vi.mock('./RondaMobile', () => ({
@@ -21,11 +26,17 @@ const world = (isAdmin: boolean, onMeetingStart = noop) => (
 );
 
 describe('convening from a Ronda item', () => {
-  afterEach(() => { cleanup(); done.mockClear(); });
+  afterEach(() => { cleanup(); done.mockClear(); close.mockClear(); });
 
   it('offers nothing to a non-admin', () => {
     render(world(false));
     expect(screen.queryByRole('button', { name: 'Convocar reunião' })).toBeNull();
+  });
+
+  it('closes the ronda on convene so what was seen is saved', () => {
+    render(world(true));
+    fireEvent.click(screen.getByRole('button', { name: 'Convocar reunião' }));
+    expect(close).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the item when the meeting is cancelled', () => {
