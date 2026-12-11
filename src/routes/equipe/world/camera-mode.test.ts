@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { clampZoom, fitZoom, initialWorldUi, initialZoom, isDemo, parseFocus, parseInitialMode, stepZoom, wheelStep, worldUiReducer } from './camera-mode';
+import { WALK_STORAGE_KEY, parseWalk, serializeWalk, clampZoom, fitZoom, initialWorldUi, initialZoom, isDemo, parseFocus, parseInitialMode, stepZoom, wheelStep, worldUiReducer } from './camera-mode';
 
 describe('worldUiReducer', () => {
   it('toggles between avatar and god mode', () => {
-    const a = initialWorldUi();
+    const a = initialWorldUi('avatar');
     const g = worldUiReducer(a, { t: 'toggle-mode' });
     expect(g.mode).toBe('god');
     expect(worldUiReducer(g, { t: 'toggle-mode' }).mode).toBe('avatar');
@@ -56,9 +56,21 @@ describe('url flags', () => {
     expect(isDemo('?demo=1')).toBe(true);
     expect(isDemo('?demo=0')).toBe(false);
     expect(parseInitialMode('?mode=god')).toBe('god');
-    expect(parseInitialMode('')).toBe('avatar');
+    expect(parseInitialMode('')).toBe('god');
+    expect(parseInitialMode('?mode=avatar')).toBe('avatar');
+    expect(initialWorldUi().mode).toBe('god');
     expect(parseFocus('?focus=dfl&zoom=3')).toEqual({ house: 'dfl', zoom: 3 });
     expect(parseFocus('?focus=dfl')).toEqual({ house: 'dfl', zoom: 3 });
     expect(parseFocus('')).toBeNull();
+  });
+});
+
+describe('walk opt-in', () => {
+  it('is off unless explicitly stored', () => {
+    expect(parseWalk(null)).toBe(false);
+    expect(parseWalk('0')).toBe(false);
+    expect(parseWalk(serializeWalk(true))).toBe(true);
+    expect(parseWalk(serializeWalk(false))).toBe(false);
+    expect(WALK_STORAGE_KEY).toBe('deck.vila.walk');
   });
 });

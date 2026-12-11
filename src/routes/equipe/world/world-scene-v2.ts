@@ -31,7 +31,12 @@ import type { TeamWallItem } from '../../../../shared/team-wall';
 import { wallBays, wallInView } from './world-wall';
 import { WallView } from './world-wall-view';
 import type { PanelModel } from './world-panel';
+import type { HouseOf } from './house-health';
+import type { RondaItem } from '../../../../shared/ronda';
 import { PanelView } from './world-panel-view';
+import type { BoxPowerState } from '../../../components/power/box-power-view';
+import { hitPlant, PLANT } from './world-plant';
+import { PlantView } from './world-plant-view';
 
 const BASE = import.meta.env.BASE_URL;
 const V2 = `${BASE}world/v2/`;
@@ -149,7 +154,9 @@ class WorldSceneV2 extends Phaser.Scene {
   private wallSeen = false;
   private panelView: PanelView | null = null;
   private panelModel: PanelModel | null = null;
-  private houseBoxes: { x: number; y: number; w: number; h: number; department: DepartmentId | null }[] | null = null;
+  private plantView: PlantView | null = null;
+  private plantState: BoxPowerState | null = null;
+  private houseBoxes: { x: number; y: number; w: number; h: number; department: DepartmentId | null; id: string | null }[] | null = null;
   private speed = 1;
   private traffic: Traffic | null = null;
   private vehicleSprites: Phaser.GameObjects.Sprite[] = [];
@@ -248,6 +255,7 @@ class WorldSceneV2 extends Phaser.Scene {
     this.buildPcs();
     this.buildWall();
     this.buildPanel();
+    this.buildPlant();
     this.buildDust();
     if (this.opts.passeio) this.buildTraffic();
     this.buildAvatar();
@@ -291,9 +299,28 @@ class WorldSceneV2 extends Phaser.Scene {
     this.drawPanel();
   }
 
+  setRonda(items: readonly RondaItem[] | null, offline?: ReadonlySet<string>): void {
+    this.panelView?.setItems(items, offline);
+    this.drawPanel();
+  }
+
+  houseOf(): HouseOf {
+    return this.panelView?.houseOf(this.npcs) ?? (() => null);
+  }
+
   setPanel(model: PanelModel): void {
     this.panelModel = model;
     this.drawPanel();
+  }
+
+  private buildPlant(): void {
+    this.plantView = new PlantView(this, FONT, charDepth(this.depths, PLANT.y), this.depths.labels + 0.5);
+    this.plantView.set(this.plantState);
+  }
+
+  setPlant(state: BoxPowerState | null): void {
+    this.plantState = state;
+    this.plantView?.set(state);
   }
 
   private drawPanel(): void {
@@ -338,10 +365,15 @@ class WorldSceneV2 extends Phaser.Scene {
     if (!this.houseBoxes) {
       this.houseBoxes = objects(this.raw).filter((o) => !o.point && propsOf(o).kind === 'house').map((o) => {
         const d = propsOf(o).department;
-        return { x: o.x, y: o.y, w: o.width, h: o.height, department: isDepartmentId(d) ? d : null };
+        const id = propsOf(o).id;
+        return { x: o.x, y: o.y, w: o.width, h: o.height, department: isDepartmentId(d) ? d : null, id: typeof id === 'string' ? id : null };
       });
     }
     return this.houseBoxes;
+  }
+
+  private houseAt(wx: number, wy: number) {
+    return this.houses().find((b) => wx >= b.x && wx < b.x + b.w && wy >= b.y && wy < b.y + b.h);
   }
 
   private houseDepartmentAt(wx: number, wy: number): DepartmentId | null {
@@ -818,6 +850,7 @@ class WorldSceneV2 extends Phaser.Scene {
       if (Math.hypot(p.x - d.x, p.y - d.y) > 8) return;
       p.updateWorldPoint(this.cameras.main);
       if (!this.cars?.driving && this.panelView?.hitCarrier(p.worldX, p.worldY, this.labelScale)) { this.opts.onOpenCarrier?.(); return; }
+      if (!this.cars?.driving && this.plantState && hitPlant({ x: p.worldX, y: p.worldY })) { this.opts.onOpenPlant?.(); return; }
       if (this.mode === 'avatar' && !this.cars?.driving && this.fishing?.tap({ x: p.worldX, y: p.worldY })) return;
       if (this.mode === 'avatar' && !this.cars?.driving && this.actions?.pointer({ x: p.worldX, y: p.worldY }, p.getDuration())) return;
       if (this.mode === 'avatar' && !this.actions?.seat && this.cars?.tap({ x: p.worldX, y: p.worldY }, p.getDuration())) return;
@@ -826,6 +859,8 @@ class WorldSceneV2 extends Phaser.Scene {
       if (hit) { if (this.selecting) this.opts.onToggleBot(hit); else this.opts.onOpenBot(hit); return; }
       if (!this.selecting && !this.recording && !this.cars?.driving && pcAt({ x: p.worldX, y: p.worldY }, this.computers)) { this.opts.onUsePc?.(); return; }
       if (this.mode === 'god') {
+        const box = this.houseAt(p.worldX, p.worldY);
+        if (box?.id && this.panelView?.healthOf(box.id)?.count) { this.opts.onOpenHouseRonda?.(box.id); return; }
         const dept = this.houseDepartmentAt(p.worldX, p.worldY);
         if (dept) { this.opts.onOpenHouse?.(dept); return; }
       }
@@ -919,7 +954,7 @@ class WorldSceneV2 extends Phaser.Scene {
 
   private keyAxis(): { vx: number; vy: number } {
     const k = this.keys;
-    if (!k || isTypingTarget(document.activeElement as HTMLElement | null)) return { vx: 0, vy: 0 };
+    if (!k || !this.opts.walkKeys?.() || isTypingTarget(document.activeElement as HTMLElement | null)) return { vx: 0, vy: 0 };
     const kx = (k.D.isDown || k.RIGHT.isDown ? 1 : 0) - (k.A.isDown || k.LEFT.isDown ? 1 : 0);
     const ky = (k.S.isDown || k.DOWN.isDown ? 1 : 0) - (k.W.isDown || k.UP.isDown ? 1 : 0);
     this.stickDriven = false;
@@ -1144,6 +1179,9 @@ export function createWorldV2(opts: WorldOptions & { onError?: () => void }): Wo
     minimap: () => scene.minimap(),
     setWall: (items) => scene.setWall(items),
     setPanel: (model) => scene.setPanel(model),
+    setRonda: (items, offline) => scene.setRonda(items, offline),
+    houseOf: () => scene.houseOf(),
+    setPlant: (state) => scene.setPlant(state),
     refresh: () => game.scale.refresh(),
     destroy: () => { scene.dispose(); game.destroy(true); },
   };

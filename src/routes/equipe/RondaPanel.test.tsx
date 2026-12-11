@@ -58,4 +58,11 @@ describe('RondaPanel', () => {
     expect(screen.queryByRole('button', { name: 'Liberar' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Retomar' })).toBeNull();
   });
+
+  it('shows a filter chip that clears the project filter', () => {
+    const onClear = vi.fn();
+    render(<RondaPanel view={{ status: 'live', rows }} count={4} actions={actions()} onDone={vi.fn()} onClose={vi.fn()} filter={{ label: 'Projeto: itera', onClear }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Limpar o filtro de projeto' }));
+    expect(onClear).toHaveBeenCalled();
+  });
 });

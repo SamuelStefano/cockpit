@@ -3,7 +3,6 @@ import { spawn, execSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdtempSync, readdirSync } from 'node:fs';
 
 const home = mkdtempSync('/tmp/th-'), out = mkdtempSync('/tmp/tv-');
-execSync("sed -i 's/127.0.0.1:7777/127.0.0.1:7797/' vite.config.ts");
 const env = { ...process.env, HOME: home, COCKPIT_PORT: '7797', COCKPIT_TOKEN: '', npm_config_cache: out + '/npm' };
 const run = (a) => spawn('npx', a, { env, stdio: 'ignore', detached: true });
 const procs = [run(['tsx', 'server/index.ts']), run(['vite', '--port', '5183'])];
