@@ -1,4 +1,6 @@
 import type Phaser from 'phaser';
+import type { RondaItem } from '../../../../shared/ronda';
+import { healthOfHouse, houseResolver, houseTag, projectHealth, withOfflineHouses, type HealthTone, type HouseHealth, type HouseOf } from './house-health';
 import { nudgePills, type PillBox } from './pill-layout';
 import { houseBalloons, type Balloon, type PanelModel } from './world-panel';
 import type { NpcView } from './world-state';
@@ -23,6 +25,13 @@ const BALLOON_STYLE: Record<Balloon['kind'], { fill: number; ink: string; mark: 
   working: { fill: GREEN, ink: '#0a0908', mark: '>' },
 };
 
+const TONE_STYLE: Record<HealthTone, { fill: number; ink: string }> = {
+  green: { fill: GREEN, ink: '#0a0908' },
+  amber: { fill: AMBER, ink: '#0a0908' },
+  red: { fill: RED, ink: '#ffffff' },
+  unknown: { fill: GREY, ink: '#0a0908' },
+};
+
 interface Tag { c: Phaser.GameObjects.Container; w: number; h: number; anchor: () => Pt | null; bot: boolean; key: string }
 
 export interface PanelViewOptions {
@@ -41,6 +50,9 @@ export class PanelView {
   private readonly houses: Map<string, Pt>;
   private fixed: Tag[] = [];
   private balloons: Tag[] = [];
+  private healthTags: Tag[] = [];
+  private items: readonly RondaItem[] | null = null;
+  private health: Record<string, HouseHealth> | null = null;
   private carrierOn = false;
   private drawn = '';
 
@@ -54,14 +66,37 @@ export class PanelView {
     }));
   }
 
+  private offline: ReadonlySet<string> = new Set();
+
+  setItems(items: readonly RondaItem[] | null, offline: ReadonlySet<string> = new Set()): void {
+    this.items = items;
+    this.offline = offline;
+  }
+
+  houseOf(npcs: readonly NpcView[]): HouseOf {
+    return houseResolver(npcs, new Set(this.houses.keys()));
+  }
+
+  healthOf(id: string): HouseHealth | undefined {
+    return this.health?.[id];
+  }
+
   set(model: PanelModel, npcs: readonly NpcView[]): void {
     const balloons = houseBalloons(model.houses, npcs, new Set(this.houses.keys()));
-    const key = JSON.stringify([model.clock, model.gate, model.carrier?.count ?? null, balloons]);
+    const health = withOfflineHouses(projectHealth(this.items, this.houseOf(npcs)), npcs.map((n) => n.id), this.houseOf(npcs), this.offline);
+    const key = JSON.stringify([model.clock, model.gate, model.carrier?.count ?? null, balloons, health]);
     if (key === this.drawn) return;
     this.drawn = key;
-    for (const t of [...this.fixed, ...this.balloons]) t.c.destroy();
+    this.health = health;
+    for (const t of [...this.fixed, ...this.balloons, ...this.healthTags]) t.c.destroy();
     this.fixed = [];
     this.balloons = [];
+    this.healthTags = [];
+    for (const [id, at] of this.houses) {
+      const h = healthOfHouse(health, id);
+      const s = TONE_STYLE[h.tone];
+      this.healthTags.push(this.tag(`health:${id}`, [houseTag(h)], s.fill, s.ink, () => ({ x: at.x + 46, y: at.y + 6 }), 'down'));
+    }
     this.drawClock(model.clock);
     this.drawGate(model.gate);
     this.drawCarrier(model.carrier?.count ?? null);
@@ -80,6 +115,7 @@ export class PanelView {
       t.c.setScale(scale).setPosition(Math.round(at.x), Math.round(at.y));
       still.push({ ...box(t, at, t.key === 'carrier'), fixed: true });
     }
+    for (const t of this.healthTags) { const at = t.anchor()!; t.c.setScale(scale).setPosition(Math.round(at.x), Math.round(at.y)); }
     const placed = this.balloons.flatMap((t) => { const at = t.anchor(); t.c.setVisible(!!at); return at ? [{ t, at }] : []; });
     for (const { t, at } of placed) if (!t.bot) still.push({ ...box(t, at, true), fixed: true });
     const moved = nudgePills([...still, ...placed.filter((p) => p.t.bot).map((p) => box(p.t, p.at, true))]);
