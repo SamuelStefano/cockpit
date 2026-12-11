@@ -299,8 +299,8 @@ class WorldSceneV2 extends Phaser.Scene {
     this.drawPanel();
   }
 
-  setRonda(items: readonly RondaItem[] | null): void {
-    this.panelView?.setItems(items);
+  setRonda(items: readonly RondaItem[] | null, offline?: ReadonlySet<string>): void {
+    this.panelView?.setItems(items, offline);
     this.drawPanel();
   }
 
@@ -1179,7 +1179,7 @@ export function createWorldV2(opts: WorldOptions & { onError?: () => void }): Wo
     minimap: () => scene.minimap(),
     setWall: (items) => scene.setWall(items),
     setPanel: (model) => scene.setPanel(model),
-    setRonda: (items) => scene.setRonda(items),
+    setRonda: (items, offline) => scene.setRonda(items, offline),
     houseOf: () => scene.houseOf(),
     setPlant: (state) => scene.setPlant(state),
     refresh: () => game.scale.refresh(),

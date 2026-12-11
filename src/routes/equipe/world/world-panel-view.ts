@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import type { RondaItem } from '../../../../shared/ronda';
-import { healthOfHouse, houseResolver, houseTag, projectHealth, type HealthTone, type HouseHealth, type HouseOf } from './house-health';
+import { healthOfHouse, houseResolver, houseTag, projectHealth, withOfflineHouses, type HealthTone, type HouseHealth, type HouseOf } from './house-health';
 import { nudgePills, type PillBox } from './pill-layout';
 import { houseBalloons, type Balloon, type PanelModel } from './world-panel';
 import type { NpcView } from './world-state';
@@ -66,8 +66,11 @@ export class PanelView {
     }));
   }
 
-  setItems(items: readonly RondaItem[] | null): void {
+  private offline: ReadonlySet<string> = new Set();
+
+  setItems(items: readonly RondaItem[] | null, offline: ReadonlySet<string> = new Set()): void {
     this.items = items;
+    this.offline = offline;
   }
 
   houseOf(npcs: readonly NpcView[]): HouseOf {
@@ -80,7 +83,7 @@ export class PanelView {
 
   set(model: PanelModel, npcs: readonly NpcView[]): void {
     const balloons = houseBalloons(model.houses, npcs, new Set(this.houses.keys()));
-    const health = projectHealth(this.items, this.houseOf(npcs));
+    const health = withOfflineHouses(projectHealth(this.items, this.houseOf(npcs)), npcs.map((n) => n.id), this.houseOf(npcs), this.offline);
     const key = JSON.stringify([model.clock, model.gate, model.carrier?.count ?? null, balloons, health]);
     if (key === this.drawn) return;
     this.drawn = key;

@@ -109,7 +109,7 @@ export interface WorldHandle {
   minimap?: () => MinimapSnapshot;
   setWall?: (items: readonly TeamWallItem[]) => void;
   setPanel?: (model: PanelModel) => void;
-  setRonda?: (items: readonly RondaItem[] | null) => void;
+  setRonda?: (items: readonly RondaItem[] | null, offline?: ReadonlySet<string>) => void;
   houseOf?: () => HouseOf;
   setPlant?: (state: BoxPowerState | null) => void;
   refresh: () => void;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RondaItem } from '../../../../shared/ronda';
-import { healthOfHouse, houseResolver, houseTag, itemHouse, projectHealth } from './house-health';
+import { healthOfHouse, houseResolver, houseTag, itemHouse, projectHealth, withOfflineHouses } from './house-health';
 
 const houseOf = (id: string) => ({ a: 'p1', b: 'p1', c: 'p2' } as Record<string, string>)[id] ?? null;
 const q = (agentId: string): RondaItem => ({ kind: 'question', key: `q:${agentId}`, agentId, since: 1 });
@@ -50,5 +50,19 @@ describe('houseResolver', () => {
     expect(of('a')).toBe('p1');
     expect(of('x')).toBeNull();
     expect(of('nope')).toBeNull();
+  });
+});
+
+describe('withOfflineHouses', () => {
+  const houseOf = (id: string) => (id.startsWith('a') ? 'alpha' : 'beta');
+
+  it('marks a house unknown only when every resident is offline', () => {
+    const out = withOfflineHouses({}, ['a1', 'a2', 'b1', 'b2'], houseOf, new Set(['a1', 'a2', 'b1']));
+    expect(out).toEqual({ alpha: { tone: 'unknown', count: 0 } });
+  });
+
+  it('keeps waiting items visible even if the house is offline', () => {
+    const out = withOfflineHouses({ alpha: { tone: 'red', count: 1 } }, ['a1'], houseOf, new Set(['a1']));
+    expect(out?.alpha).toEqual({ tone: 'red', count: 1 });
   });
 });

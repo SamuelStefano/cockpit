@@ -46,3 +46,16 @@ export function projectHealth(items: readonly RondaItem[] | null, houseOf: House
   }
   return out;
 }
+
+// A house with nothing waiting but nobody online cannot be called healthy.
+export function withOfflineHouses(health: Record<string, HouseHealth> | null, agentIds: readonly string[], houseOf: HouseOf, offline: ReadonlySet<string>): Record<string, HouseHealth> | null {
+  if (!health) return null;
+  const reachable = new Map<string, boolean>();
+  for (const id of agentIds) {
+    const house = houseOf(id);
+    if (house) reachable.set(house, reachable.get(house) === true || !offline.has(id));
+  }
+  const out = { ...health };
+  for (const [house, someone] of reachable) if (!someone && !out[house]) out[house] = { tone: 'unknown', count: 0 };
+  return out;
+}
