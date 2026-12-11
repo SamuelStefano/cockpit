@@ -32,3 +32,12 @@ export function rondaView(feed: PanelFeed, nameOf: (id: string) => string, taskT
   const now = feed.panel.clock.now;
   return { status: 'live', rows: buildRonda(feed.panel).map((item) => ({ item, ...describe(item, nameOf, taskTitle), age: ageText(now - item.since) })) };
 }
+
+export function meetingFromItem(item: RondaItem, title: string): { participants: string[]; question: string } {
+  switch (item.kind) {
+    case 'question':
+    case 'house-blocked': return { participants: [item.agentId], question: title };
+    case 'hop': return { participants: item.from === item.to ? [item.from] : [item.from, item.to], question: title };
+    default: return { participants: [], question: title };
+  }
+}

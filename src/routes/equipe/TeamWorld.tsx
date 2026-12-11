@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { TeamBot } from '../../../shared/protocol';
 import type { TeamState } from '../../../shared/team-state';
 import type { TeamMessage } from '../../../shared/team-messages';
@@ -73,6 +73,8 @@ interface TeamWorldProps {
   plant?: PlantBox | null;
   ronda?: TeamWorldRonda;
   villageRound?: VillageRoundApi;
+  isAdmin?: boolean;
+  userId?: string;
 }
 
 const DEMO_TEAM: TeamBot[] = DEMO_BOTS.map((b) => ({ id: b.id, name: b.name, label: DEMO_ROLES[b.id] ?? '', instructions: '', mascot: { shape: 'blob', color: '#3fd17f' }, profile: 'full', createdAt: 0, updatedAt: 0 }));
@@ -90,7 +92,7 @@ const chipOn = 'border-emerald-400/40 bg-emerald-500/20 text-emerald-200';
 
 // 2D team world: bots as NPCs on a plaza, projects as houses on a street. The
 // canvas only ever receives names, states and counts (see world-state.ts).
-export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeetingsGet, onMeetingStart, mergedCounts, teamMessages, paused = false, onPauseSet, talk, onTalkOpen, onTalkSend, onTalkClose, watch, onWatchOpen, onWatchClose, onNewChat, teamWall, onTeamWallGet, villagePanel = null, onVillagePanelGet, ronda, villageRound, plant = null }: TeamWorldProps) {
+export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeetingsGet, onMeetingStart, mergedCounts, teamMessages, paused = false, onPauseSet, talk, onTalkOpen, onTalkSend, onTalkClose, watch, onWatchOpen, onWatchClose, onNewChat, teamWall, onTeamWallGet, villagePanel = null, onVillagePanelGet, ronda, villageRound, plant = null, isAdmin = false, userId }: TeamWorldProps) {
   const mobile = useCoarse();
   const demo = useMemo(() => isDemo(location.search), []);
   const [passeio, setPasseio] = useState(loadPasseio);
@@ -114,6 +116,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
   const [panel, setPanel] = useState(false);
   const [miniOpen, setMiniOpen] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
+  const [draft, setDraft] = useState({ question: '', n: 0 });
   const [demoTalk, dispatchDemo] = useReducer(talkReducer, initialTalk);
   const [side, setSide] = useState<'top' | 'bottom'>('bottom');
   const [talkId, setTalkId] = useState<string | null>(null);
@@ -169,7 +172,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
   }, [feed, demo, bots]);
   const nameOf = useMemo(() => botNamer(demo ? DEMO_TEAM : bots), [demo, bots]);
   const taskTitle = useMemo(() => (id: string) => (demo ? DEMO_TASK_TITLES[id] : ronda?.taskTitles?.get(id)), [demo, ronda?.taskTitles]);
-  const round = useRonda(feed, nameOf, taskTitle);
+  const round = useRonda(feed, nameOf, taskTitle, userId);
   const [houseFilter, setHouseFilter] = useState<string | null>(null);
   const online = demo || connected;
   const presenceKnown = demo || !!teamWall;
@@ -181,9 +184,18 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
     if (!houseFilter || !houseOf || round.view.status !== 'live') return round.view;
     return { status: 'live', rows: round.view.rows.filter((r) => itemHouse(r.item, houseOf) === houseFilter) };
   }, [round.view, houseFilter, ready, view.npcs]);
+  const conveneDone = useRef<(() => void) | undefined>(undefined);
+  useEffect(() => { if (!panel) conveneDone.current = undefined; }, [panel]);
+  const convene = useCallback((d: { participants: string[]; question: string }, onStarted?: () => void) => {
+    conveneDone.current = onStarted;
+    setPicked(d.participants.slice(0, MEETING_LIMITS.maxParticipants));
+    setDraft((p) => ({ question: d.question, n: p.n + 1 }));
+    setPanel(true);
+    round.close();
+  }, [round.close]);
   const rondaActions = useMemo((): RondaActions => (demo
     ? { bots: DEMO_TEAM, questions: [] }
-    : { bots, questions: ronda?.questions ?? [], onAnswer: ronda?.onAnswer, onResume: ronda?.onResume, onResend: ronda?.onResend, onAssign: ronda?.onAssign }), [demo, bots, ronda]);
+    : { bots, questions: ronda?.questions ?? [], onAnswer: ronda?.onAnswer, onResume: ronda?.onResume, onResend: ronda?.onResend, onAssign: ronda?.onAssign, onConvene: isAdmin ? convene : undefined }), [demo, bots, ronda, convene, isAdmin]);
   const [carrierOpen, setCarrierOpen] = useState(false);
   const demoPlant = useDemoPlant(location.search);
   const shownPlant = demo ? demoPlant : plant;
@@ -307,8 +319,9 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
   const roundButton = villageRound && !demo && <RoundButton api={villageRound} className={`${chip} ${chipOff}`} />;
   const meetingPanel = panel && (
     <MeetingPanel
+      key={draft.n} initialQuestion={draft.question}
       bots={demo ? DEMO_TEAM : bots} running={!!meeting} picked={picked} onPick={setPicked} onClose={() => setPanel(false)}
-      onStart={(i) => { if (demo) setDemoMeet(true); else onMeetingStart(i); }}
+      onStart={(i) => { if (demo) setDemoMeet(true); else onMeetingStart(i); conveneDone.current?.(); conveneDone.current = undefined; }}
     />
   );
   const plantCard = plantOpen && shownPlant && !ui.recording && <PlantCard plant={shownPlant} onClose={() => setPlantOpen(false)} />;
@@ -325,7 +338,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
           {shownPlant && <button type="button" className={`${chip} ${chipOff}`} aria-pressed={plantOpen} onClick={() => setPlantOpen((v) => !v)}>Usina</button>}
           {village.carrier && <button type="button" className={`${chip} ${chipOff}`} aria-pressed={carrierOpen} onClick={() => setCarrierOpen((v) => !v)}>{`Recados retidos (${village.carrier.count})`}</button>}
         </div>
-        <RondaMobile view={round.view} count={round.count} actions={rondaActions} onDone={round.markDone} focusKey={new URLSearchParams(location.search).get('ronda')} />
+        <RondaMobile view={round.view} count={round.count} actions={rondaActions} onDone={round.markDone} focusKey={new URLSearchParams(location.search).get('ronda')} summary={round.summary} onDismissSummary={round.dismiss} />
         {meetingPanel}
         {plantCard}
         {carrierCard}
@@ -405,7 +418,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
         />
       )}
       {plantCard}
-      {round.open && !ui.recording && <RondaPanel view={shownView} count={houseFilter && shownView.status === 'live' ? shownView.rows.length : round.count} filter={houseFilter ? { label: `Projeto: ${houseFilter}`, onClear: () => setHouseFilter(null) } : undefined} actions={rondaActions} onDone={round.markDone} onClose={() => round.setOpen(false)} />}
+      {round.open && !ui.recording && <RondaPanel view={shownView} count={houseFilter && shownView.status === 'live' ? shownView.rows.length : round.count} filter={houseFilter ? { label: `Projeto: ${houseFilter}`, onClear: () => setHouseFilter(null) } : undefined} actions={rondaActions} onDone={round.markDone} onClose={round.close} summary={round.summary} onDismissSummary={round.dismiss} />}
       {carrierCard}
       {watchId && watch && watchBot && !ui.recording && <AgentModal bot={watchBot} watch={watch} onClose={closeWatch} onOpenFiles={demo ? undefined : () => { closeWatch(); navigateTo(agentPath(watchBot.id, 'arquivos')); }} />}
       {ui.recording && (
