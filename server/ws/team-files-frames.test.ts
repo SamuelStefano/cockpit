@@ -101,7 +101,17 @@ describe('sendBotComputer preview policy', () => {
     computer.fn.mockResolvedValue({ ...pane, live: { at: 1, status: 'running', step: 'Testing', stepIndex: 1, stepTotal: 2, tool: 'Edit', command: 'x', file: { path: 'a', diff: 'd', truncated: false }, terminal: ['t'] } });
     await sendBotComputer(ws, 'capo1', 'student');
     const live = (sent.fn.mock.calls[0][1] as any).computer.live;
-    expect(live).toEqual({ at: 1, status: 'running', step: 'Testing', stepIndex: 1, stepTotal: 2, tool: 'Edit' });
+    expect(live).toEqual({ at: 1, status: 'running', step: 'Testing', stepIndex: 1, stepTotal: 2, tool: 'editing' });
+  });
+
+  it('student never receives a raw tool name, admin keeps it', async () => {
+    computer.fn.mockResolvedValue({ ...pane, live: { at: 1, status: 'running', tool: 'mcp__secret__thing' } });
+    await sendBotComputer(ws, 'capo1', 'student');
+    await sendBotComputer(ws, 'capo1', 'admin');
+    const [student, admin] = sent.fn.mock.calls.map((c) => c[1] as any);
+    expect(JSON.stringify(student)).not.toContain('mcp__secret__thing');
+    expect(student.computer.live.tool).toBe('tool');
+    expect(admin.computer.live.tool).toBe('mcp__secret__thing');
   });
 
   it('student step is scrubbed in the frame; admin keeps the raw live record', async () => {
