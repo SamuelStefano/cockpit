@@ -1,6 +1,7 @@
 import { Button, EmptyState } from '../../components/primitives';
 import type { RondaView } from './world/ronda-view';
 import type { SinceSummary } from './world/since-last-seen';
+import { RondaSummary } from './RondaSummary';
 import { RondaRowCard, type RondaActions } from './RondaRowCard';
 
 interface RondaPanelProps {
@@ -20,16 +21,7 @@ export function RondaPanel({ view, count, actions, onDone, onClose, summary = nu
         <h2 className="text-sm font-semibold">Precisa de você{count !== null ? ` (${count})` : ''}</h2>
         <Button variant="ghost" size="xs" icon="x" aria-label="Fechar a ronda" onClick={onClose} />
       </div>
-      {summary && (
-        <div role="region" aria-label="Enquanto você dormia" className="mb-2 rounded-lg border border-white/10 bg-white/5 p-2">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="font-semibold">Enquanto você dormia</h3>
-            <Button variant="ghost" size="xs" icon="x" aria-label="Dispensar resumo" onClick={onDismissSummary} />
-          </div>
-          <p className="mt-1 text-neutral-300">{summary.lines[0]}</p>
-          <ul className="mt-1 space-y-0.5 text-neutral-400">{summary.lines.slice(1).map((l) => <li key={l}>{l}</li>)}</ul>
-        </div>
-      )}
+      {summary && <RondaSummary summary={summary} onDismiss={onDismissSummary} />}
       {view.status === 'loading' && <p role="status" className="py-4 text-center text-neutral-400">Carregando a ronda...</p>}
       {view.status === 'offline' && <p role="alert" className="py-4 text-center text-amber-300">Sem sinal do servidor: não dá para saber o que está parado agora.</p>}
       {view.status === 'live' && view.rows.length === 0 && <EmptyState size="sm" icon="check" title="Nada parado" description="Nenhum bot esperando você agora." />}

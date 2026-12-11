@@ -313,7 +313,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
           {shownPlant && <button type="button" className={`${chip} ${chipOff}`} aria-pressed={plantOpen} onClick={() => setPlantOpen((v) => !v)}>Usina</button>}
           {village.carrier && <button type="button" className={`${chip} ${chipOff}`} aria-pressed={carrierOpen} onClick={() => setCarrierOpen((v) => !v)}>{`Recados retidos (${village.carrier.count})`}</button>}
         </div>
-        <RondaMobile view={round.view} count={round.count} actions={rondaActions} onDone={round.markDone} focusKey={new URLSearchParams(location.search).get('ronda')} />
+        <RondaMobile view={round.view} count={round.count} actions={rondaActions} onDone={round.markDone} focusKey={new URLSearchParams(location.search).get('ronda')} summary={round.summary} onDismissSummary={round.dismiss} />
         {meetingPanel}
         {plantCard}
         {carrierCard}
