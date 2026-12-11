@@ -1,3 +1,4 @@
+import { wallStepOfTool } from '../../shared/team-wall';
 import type { WebSocket } from 'ws';
 import type { BotComputer, TeamBot } from '../../shared/protocol';
 import type { Role } from '../auth';
@@ -61,7 +62,7 @@ export const STUDENT_BOT_CWD = 'workspace';
 // Student sees what the bot is doing (step, tool), never its pane, diff, command text
 // or where the workspace lives on the box (COCKPIT_BOTS_DIR can sit outside HOME).
 function studentView(c: BotComputer): BotComputer {
-  const live = c.live ? { at: c.live.at, status: c.live.status, step: studentStep(c.live.step, c.cwd), stepIndex: c.live.stepIndex, stepTotal: c.live.stepTotal, tool: c.live.tool } : undefined;
+  const live = c.live ? { at: c.live.at, status: c.live.status, step: studentStep(c.live.step, c.cwd), stepIndex: c.live.stepIndex, stepTotal: c.live.stepTotal, ...(c.live.tool ? { tool: wallStepOfTool(c.live.tool) } : {}) } : undefined;
   return { ...c, cwd: STUDENT_BOT_CWD, preview: [], ...(live ? { live } : {}) };
 }
 
