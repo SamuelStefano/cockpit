@@ -85,3 +85,39 @@ describe('runChecks', () => {
     expect(by.get('auth_flow')?.status).toBe('fail');
   });
 });
+
+describe('spa_bundle', () => {
+  const html = [
+    '<script type="module" crossorigin src="/assets/index-a.js"></script>',
+    '<link rel="modulepreload" crossorigin href="/assets/useBoxes-b.js">',
+    '<link rel="modulepreload" crossorigin href="https://evil.example/assets/x.js">',
+  ].join('\n');
+
+  const bundle = async (files: Record<string, string>) => {
+    const urls: string[] = [];
+    const f = await runChecks({
+      cfg: { relay: { host: 'x', keyFile: 'y' }, dokploy: null, localRepo: '/x' },
+      runner: async () => ({ code: 255, stdout: '', stderr: '', timedOut: false }),
+      fetchImpl: (async (url: string) => {
+        urls.push(url);
+        const path = new URL(url).pathname;
+        return new Response(path === '/' ? html : files[path] ?? '');
+      }) as never,
+      resolve4: async () => ['163.176.220.63'],
+      wsUpgrade: async () => 101,
+      loginProbe: async () => 4401,
+    }, null, 'synthetic');
+    return { check: f.checks.find((c) => c.id === 'spa_bundle'), urls };
+  };
+
+  it('is ok when only a preloaded chunk has the relay address', async () => {
+    const { check, urls } = await bundle({ '/assets/useBoxes-b.js': 'x="wss://deck-relay.devfellowship.com"' });
+    expect(check).toMatchObject({ status: 'ok', detail: expect.stringContaining('/assets/useBoxes-b.js') });
+    expect(urls.some((u) => u.includes('evil.example'))).toBe(false);
+  });
+
+  it('fails when no chunk has the relay address', async () => {
+    const { check } = await bundle({});
+    expect(check).toMatchObject({ status: 'fail', detail: expect.stringContaining('não contêm') });
+  });
+});
