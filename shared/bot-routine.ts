@@ -7,11 +7,11 @@ export const MIN_BOT_ROUTINE_MINUTES = 5;
 
 const ID_RE = /^[a-z0-9]{4,24}$/;
 
-export function botRoutineError(cron: Pick<Cron, 'botId' | 'schedule' | 'kind' | 'prompt'>, bots: Pick<TeamBot, 'id'>[]): string | null {
+export function botRoutineError(cron: Pick<Cron, 'botId' | 'schedule' | 'kind'> & { prompt?: string }, bots: Pick<TeamBot, 'id'>[]): string | null {
   if (cron.kind !== undefined) {
     if (cron.kind !== 'recado') return 'tipo de cron inválido';
     if (cron.botId === undefined) return 'recado precisa de um bot de destino';
-    if (new TextEncoder().encode(cron.prompt).length > MAX_TEAM_TEXT_BYTES) return 'recado passa de 8KB';
+    if (new TextEncoder().encode(cron.prompt ?? '').length > MAX_TEAM_TEXT_BYTES) return 'recado passa de 8KB';
   }
   if (cron.botId === undefined) return null;
   if (typeof cron.botId !== 'string' || !ID_RE.test(cron.botId)) return 'bot inválido';
