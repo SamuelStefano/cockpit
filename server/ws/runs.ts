@@ -41,7 +41,8 @@ import {
 } from './kill-class';
 import { authHold, isAuthFailure, markAuthBroken, AUTH_MESSAGE } from './auth-health';
 import { threadIsMarathon, MARATHON_AUTO_RESUME_CAP } from './marathon';
-import { bindBotSession, bindBotSideSession, getTeam } from '../team';
+import { bindBotSession, bindBotSideSession, getTeam, getTeamSync } from '../team';
+import { handoffPromptBlock } from '../team-rotate';
 import { refreshAgentSource } from '../agent-source';
 import { botTurnParams, botDenyRules } from '../team-prompt';
 import { executorConfigured } from '../heavy-executor';
@@ -290,13 +291,14 @@ export function drainParked(): void {
   // de trazer o número novo antes do primeiro disparo. A cota é do Claude: um item
   // de agente externo (Grok) segue, porque a conta dele não está nessa janela.
   let fired = 0;
-  for (const { sessionKey, first } of parkedHeads()) {
+  for (const { sessionKey, first: head } of parkedHeads()) {
     if (fired >= MAX_DRAIN_PER_PASS) break;
     // Reavaliado a cada disparo: o turno que acabou de subir pode ter estourado a
     // janela, e o teto lido só no topo do dreno deixaria o resto da fila subir em
     // cima de uma quota que já acabou. Item de agente externo não gasta essa janela.
     // Same for a dead OAuth login: every Claude prompt would die until /login, an agent's would not.
-    if (billsClaudePlan(first.model) && (authHold() || quotaHold() || inResetCooldown())) continue;
+    if (billsClaudePlan(head.model) && (authHold() || quotaHold() || inResetCooldown())) continue;
+    const { item: first, wait } = botParkedItem(sessionKey, head);
     if (first.held) continue;                   // bateu o teto de tentativas: espera o usuário mandar retomar
     // Turno parou numa pergunta: o translate mata o run pra o card ficar respondível,
     // então a sessão fica ociosa e o drainer a via como livre. O item subia como se
@@ -306,6 +308,7 @@ export function drainParked(): void {
     if (isAwaiting(sessionKey)) continue;
     const liveKey = resolveThreadKey(sessionKey);
     if (liveKey && !isBgWaiting(liveKey)) continue; // turno rodando: um por vez
+    if (wait && !liveKey) continue;
     // Busy in the other process, unless it is the Orchestrator's own session: that
     // is an interactive claude (always "busy" in the registry while it works) and
     // its queue items are pasted into its pane, never run headless.
@@ -342,11 +345,12 @@ export function drainParked(): void {
     // ws null: run sem cliente específico (igual cron); o stream vai por broadcast.
     // resumeId = a sessão onde o item foi enfileirado, pra continuar a conversa —
     // se aquele transcript não existe mais, roda como turno novo em vez de morrer.
-    const resume = resumableId(item.resumeId);
-    if (item.resumeId && !resume) recordIncident({ kind: 'parked-resume-morto', sessionKey, sessionId: item.resumeId, detail: `item ${item.id} disparado como turno novo` });
+    const target = botParkedItem(sessionKey, item).item;
+    const resume = resumableId(target.resumeId);
+    if (target.resumeId && !resume) recordIncident({ kind: 'parked-resume-morto', sessionKey, sessionId: target.resumeId, detail: `item ${item.id} disparado como turno novo` });
     // msgId = the item id: startRun echoes the prompt as the user bubble. Without it a
     // drained prompt only showed up after a transcript reload.
-    const delivered = startRun({ ...runParams(item), ws: null, sessionKey, prompt: item.prompt, resumeId: resume, queued: true, msgId: item.id });
+    const delivered = startRun({ ...runParams(target), ws: null, sessionKey, prompt: item.prompt, resumeId: resume, queued: true, msgId: item.id });
     if (delivered === 'pane') { fired++; broadcastQueue(); continue; }
     // Refused for capacity: not the item's fault, so no attempt is counted (three
     // memory refusals in a row used to mark it `held` and freeze the session's queue).
@@ -462,12 +466,13 @@ export function runParkedInBackground(
   // origem, não um turno novo barato. Ainda assim o teto de contexto não barra —
   // clicar "rodar em background" num item da fila é intenção explícita, igual ao
   // envio manual. Quota e cold-busy seguram (janela de verdade acabando).
-  const v = ctxVerdict({ sessionId: peek.resumeId, usage: getLastPlanUsage() });
+  const source = botParkedItem(sessionKey, peek).item;
+  const v = ctxVerdict({ sessionId: source.resumeId, usage: getLastPlanUsage() });
   if (enforceHardCtxCap && v.kind === 'hard') return { reject: 'ctx-grande' };
   if (billsClaudePlan(model ?? peek.model) && (v.kind === 'quota' || v.kind === 'cold-busy')) return { reject: 'sem-quota' };
   // Sem transcript não há o que forkar, e rodar como turno novo perderia justamente
   // o contexto que é o motivo do disparo.
-  const parent = resumableId(peek.resumeId);
+  const parent = resumableId(source.resumeId);
   if (!parent) return { reject: 'sem-contexto' };
   // O fork nasce com chave nova, então nunca "substitui" um run: se o teto de
   // concorrência já está cheio, o startRun recusaria depois do item já ter saído.
@@ -476,7 +481,7 @@ export function runParkedInBackground(
   const item = takeParked(sessionKey, id, role);
   if (!item) return { reject: 'sem-item' };
   const forkId = randomUUID();
-  startRun({ ...runParams(item), model: model ?? item.model, ws: null, sessionKey: forkId, prompt: item.prompt, resumeId: parent, forkId, queued: true, flowHop });
+  startRun({ ...runParams(botParkedItem(sessionKey, item).item), model: model ?? item.model, ws: null, sessionKey: forkId, prompt: item.prompt, resumeId: parent, forkId, queued: true, flowHop });
   // Spawn falhou depois do item já ter saído: devolve pro topo SEM contar tentativa
   // (a falha é do disparo, não do prompt) pra ele não acabar segurado no teto.
   const th = threads.get(forkId);
@@ -536,14 +541,16 @@ export function runParkedNow(sessionKey: string, id: string, role?: Role): { ok:
   // thread counted against the cap, and its onClose drained pending prompts onto
   // the same session while this turn ran (two writers).
   const liveKey = resolveThreadKey(sessionKey) ?? sessionKey;
+  // Before the stop: an unbound bot's session id lives only on the thread.
+  const target = botParkedItem(sessionKey, item).item;
   stopSession(liveKey);
-  const resume = resumableId(item.resumeId);
-  if (item.resumeId && !resume) recordIncident({ kind: 'parked-resume-morto', sessionKey, sessionId: item.resumeId, detail: `item ${item.id} disparado como turno novo` });
+  const resume = resumableId(target.resumeId);
+  if (target.resumeId && !resume) recordIncident({ kind: 'parked-resume-morto', sessionKey, sessionId: target.resumeId, detail: `item ${item.id} disparado como turno novo` });
   // Same frame the 'priority' triage sends: the client drops the interrupted turn's
   // bubble latch, so the new 'started' opens a fresh bubble instead of streaming into
   // the dead one. msgId on startRun echoes the forced prompt as the user bubble.
   broadcast({ t: 'triage', sessionKey: liveKey, action: 'priority', reason: 'enviado agora da fila' });
-  const delivered = startRun({ ...runParams(item), ws: null, sessionKey: liveKey, prompt: item.prompt, resumeId: resume, queued: true, msgId: item.id });
+  const delivered = startRun({ ...runParams(target), ws: null, sessionKey: liveKey, prompt: item.prompt, resumeId: resume, queued: true, msgId: item.id });
   if (delivered === 'pane') { broadcastQueue(); return { ok: true }; }
   const th = threads.get(liveKey);
   if (!th) { unshiftParked(sessionKey, item, false); broadcastQueue(); return { reject: 'falhou' }; }
@@ -786,8 +793,30 @@ function hasRoom(sessionKey: string): boolean {
 
 // The first turn of a bot is where its continuous thread is born: persist the id
 // so the next turn resumes it, and tell every tab the bot now has a thread.
+const bindingBots = new Set<string>();
 function bindBot(botId: string, sessionId: string, side = false): void {
-  void (side ? bindBotSideSession : bindBotSession)(botId, sessionId).then((bots) => { if (bots) broadcast({ t: 'team', bots }); }, () => {});
+  if (!side) bindingBots.add(botId);
+  const done = () => { if (!side) bindingBots.delete(botId); };
+  void (side ? bindBotSideSession : bindBotSession)(botId, sessionId).then((bots) => { done(); if (bots) broadcast({ t: 'team', bots }); }, done);
+}
+
+// A bot item parked while the bot had no session (rotated, quota out) carries no
+// resumeId, and one parked before a rotation carries a retired one. Both take the
+// bot's session as of dispatch time, or every item would open its own thread.
+// `wait`: the bot's first turn is running or its bind is not on disk yet.
+function botParkedItem(sessionKey: string, item: ParkedItem): { item: ParkedItem; wait: boolean } {
+  const asIs = { item, wait: false };
+  if (!item.botId) return asIs;
+  const unbound = !item.resumeId && sessionKey === botThreadKey(item.botId);
+  if (!unbound && !item.resumeId) return asIs;
+  const bot = getTeamSync().find((b) => b.id === item.botId);
+  if (!bot || (!unbound && !bot.previousSessionIds?.includes(item.resumeId!))) return asIs;
+  const live = botLiveKey(bot.id, bot.sessionId);
+  const resumeId = bot.sessionId ?? (live ? threads.get(live)?.sessionId : undefined);
+  const wait = bindingBots.has(bot.id) || (!!live && live !== sessionKey);
+  const handoff = resumeId ? '' : handoffPromptBlock(bot.id);
+  const prompt = item.appendSystemPrompt ?? '';
+  return { item: { ...item, resumeId, ...(handoff && !prompt.includes(handoff) ? { appendSystemPrompt: prompt + handoff } : {}) }, wait };
 }
 
 export function startRun(o: StartRunOptions): 'pane' | 'rejected' | 'parked' | 'locked' | undefined {

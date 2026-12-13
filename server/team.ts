@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { readFile, writeFile, mkdir, rename } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { AgentSourceSync, TeamBot, TeamBotInput } from '../shared/protocol';
@@ -10,6 +11,11 @@ import { teamFile } from './team-log';
 
 export async function getTeam(): Promise<TeamBot[]> {
   try { const j = JSON.parse(await readFile(teamFile(), 'utf8')); return Array.isArray(j) ? j : []; } catch { return []; }
+}
+
+// For the parked drain, which is synchronous end to end.
+export function getTeamSync(): TeamBot[] {
+  try { const j = JSON.parse(readFileSync(teamFile(), 'utf8')); return Array.isArray(j) ? j : []; } catch { return []; }
 }
 
 async function writeTeam(list: TeamBot[]): Promise<void> {
