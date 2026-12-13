@@ -26,13 +26,14 @@ export function pastDates(text: string, writtenAt: number, now: number): string[
   for (const m of text.matchAll(DATE_RE)) {
     const [whole, dd, mm, yy, hh, afterH, afterColon] = m;
     const cued = CUE_RE.test(text.slice(0, m.index));
-    if (!yy && !cued && (mm.length < 2 || COUNT_RE.test(text.slice(m.index + whole.length)))) continue;
+    if (!yy && !cued && (dd.length < 2 || mm.length < 2 || COUNT_RE.test(text.slice(m.index + whole.length)))) continue;
     if (dd === '24' && mm === '7' && !yy) continue;
     const years = yy ? [yy.length === 2 ? 2000 + Number(yy) : Number(yy)] : [written.year - 1, written.year, written.year + 1];
     const days = years.map((y) => calendarDay(y, Number(mm), Number(dd))).filter((d): d is number => d !== null);
     if (!days.length) continue;
     const day = days.reduce((a, b) => (Math.abs(b - written.day) < Math.abs(a - written.day) ? b : a));
     const minutes = hh === undefined ? null : Number(hh) * 60 + Number(afterH ?? afterColon ?? 0);
+    if (day < written.day) continue; // already past when asked: the question knew
     const passed = day < today.day || (day === today.day && minutes !== null && minutes < today.minutes);
     if (passed) found.push(whole.trim());
   }

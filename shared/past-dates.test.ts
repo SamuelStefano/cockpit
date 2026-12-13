@@ -16,19 +16,32 @@ describe('pastDates', () => {
   });
 
   it('uses the Sao Paulo day', () => {
-    expect(past('12/12', NOW, Date.parse('2026-12-13T02:00:00Z'))).toEqual([]);
+    expect(past('12/12', undefined, Date.parse('2026-12-13T02:00:00Z'))).toEqual([]);
   });
 
   it('resolves the year from when the question was asked', () => {
     expect(past('05/01', sp('2026-12-28T10:00:00'), sp('2026-12-30T10:00:00'))).toEqual([]);
-    expect(past('28/12', sp('2027-01-02T10:00:00'), sp('2027-01-03T10:00:00'))).toEqual(['28/12']);
-    expect(past('09/12/2027 e 09/12/25')).toEqual(['09/12/25']);
+    expect(past('28/12', sp('2026-12-27T10:00:00'), sp('2027-01-03T10:00:00'))).toEqual(['28/12']);
+    expect(past('09/12/2027 e 09/12/26')).toEqual(['09/12/26']);
   });
 
   it('skips what is not a date', () => {
     for (const text of ['suporte 24/7', 'metade 1/2', 'passaram 10/12 testes', 'v1.09/12', '31/02', 'src/09/12', '50/60']) {
       expect(past(text), text).toEqual([]);
     }
+  });
+
+  it('needs two digits on both sides without a cue', () => {
+    const asked = sp('2026-01-01T10:00:00');
+    for (const text of ['nota 8/10', 'fase 3/10 concluída', '5/12 aulas prontas', '05/1']) {
+      expect(past(text, asked), text).toEqual([]);
+    }
+    expect(past('qua 9/12')).toEqual(['9/12']);
+  });
+
+  it('warns only when the date passed on or after the day of the question', () => {
+    expect(past('No dia 07/12 você aprovou X. Mantém?')).toEqual([]);
+    expect(past('08/12')).toEqual(['08/12']);
   });
 
   it('accepts a one digit month after a date cue', () => {
