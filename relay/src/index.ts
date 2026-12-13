@@ -273,7 +273,8 @@ export function createRelay(cfg: RelayConfig) {
       if (!wouldBe || wouldBe.role === 'fellow') return wouldBe;
       const emailConfirmed = await emailGate(wouldBe.accountId, wouldBe.email);
       if (!emailConfirmed) console.warn(`[relay] ${wouldBe.role} withheld: e-mail not confirmed server-side`);
-      return validateClaims(payload, { ...opts, emailConfirmed });
+      const granted = validateClaims(payload, { ...opts, emailConfirmed });
+      return granted && !emailConfirmed ? { ...granted, withheld: wouldBe.role } : granted;
     } catch (e) {
       console.error('[relay] identityFrom:', e);
       return null;
@@ -491,7 +492,7 @@ export function createRelay(cfg: RelayConfig) {
       const auth = req.headers.authorization ?? '';
       const id = auth.startsWith('Bearer ') ? await identityFrom(auth.slice(7)) : null;
       if (!id) { res.writeHead(401); res.end('auth'); return; }
-      if (id.role === 'root') { res.writeHead(403); res.end('root account'); return; }
+      if (id.role === 'root' || id.withheld === 'root') { res.writeHead(403); res.end('root account'); return; }
       if (!deleteThrottle(id.accountId)) { res.writeHead(429); res.end('slow down'); return; }
       if (!cfg.store.deleteAccount) { res.writeHead(501); res.end('unsupported'); return; }
       try {

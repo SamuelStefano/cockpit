@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { generateKeyPairSync, sign as edSign } from 'node:crypto';
-import { validateClaims, verifyAgentSignature, makeChallenge, makeEmailGate, isEd25519Spki } from './verify';
+import { validateClaims, verifyAgentSignature, makeChallenge, makeEmailGate, TransientLookupError, isEd25519Spki } from './verify';
 import { parseRootEmails } from '../../shared/identity';
 
 const ISS = 'https://proj.supabase.co/auth/v1';
@@ -100,21 +100,29 @@ describe('makeEmailGate', () => {
     expect(await makeEmailGate(undefined, () => 0)('u', 'boss@dfl.com')).toBe(false);
   });
 
-  it('keeps the last confirmation through a failed lookup, for a day, per account', async () => {
+  it('keeps the last confirmation through a failed lookup, for 10 minutes, per account', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     let now = 0;
-    const down = new Error('503');
+    const down = new TransientLookupError('503');
     const gate = makeEmailGate(answers('a@x', down, down, down), () => now);
     expect(await gate('u', 'a@x')).toBe(true);
     expect(await gate('u', 'a@x')).toBe(true);
     expect(await gate('other', 'a@x')).toBe(false);
-    now = 25 * 3600_000;
+    now = 10 * 60_000;
+    expect(await gate('u', 'a@x')).toBe(false);
+  });
+
+  it('denies and forgets on any other error', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const gate = makeEmailGate(answers('a@x', new Error('401'), new TransientLookupError('503')), () => 0);
+    expect(await gate('u', 'a@x')).toBe(true);
+    expect(await gate('u', 'a@x')).toBe(false);
     expect(await gate('u', 'a@x')).toBe(false);
   });
 
   it('forgets an account the server says is no longer confirmed', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    const gate = makeEmailGate(answers('a@x', null, new Error('503')), () => 0);
+    const gate = makeEmailGate(answers('a@x', null, new TransientLookupError('503')), () => 0);
     expect(await gate('u', 'a@x')).toBe(true);
     expect(await gate('u', 'a@x')).toBe(false);
     expect(await gate('u', 'a@x')).toBe(false);

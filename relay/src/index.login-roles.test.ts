@@ -41,6 +41,21 @@ async function roleOf(confirmed: Record<string, string>, sub: string, email: str
   });
 }
 
+describe('account deletion while the lookup fails', () => {
+  it('still refuses the root account', async () => {
+    const deleteAccount = vi.fn(async () => true);
+    const store = { isAdmin: async () => false, deleteAccount, confirmedEmail: async () => { throw new Error('down'); } } as unknown as RelayStore;
+    const relay = createRelay({ iss: ISS, jwksUrl: 'http://x', rootEmails: 'boss@dfl.com', store, jwksFactory: () => jwks });
+    server = relay.server;
+    await new Promise<void>((r) => server!.listen(0, '127.0.0.1', r));
+    const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/account/delete`, {
+      method: 'POST', headers: { authorization: `Bearer ${await sign('owner', 'boss@dfl.com')}` },
+    });
+    expect(res.status).toBe(403);
+    expect(deleteAccount).not.toHaveBeenCalled();
+  });
+});
+
 describe('browser login roles', () => {
   const confirmed = { owner: 'boss@dfl.com', second: 'second@dfl.com' };
 

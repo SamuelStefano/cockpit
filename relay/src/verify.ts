@@ -13,6 +13,9 @@ export interface Identity {
   // JWT expiry (ms epoch). The browser socket is closed at this instant: a login
   // checked only at open kept a stolen/expired/signed-out token's channel alive.
   expMs?: number;
+  // Role held back because the e-mail could not be confirmed. Grants nothing; it only
+  // keeps protections such as "root cannot be deleted" in force.
+  withheld?: AccountRole;
 }
 
 // Valida os claims já decodificados de um JWT Supabase. PURA (sem rede): checa
@@ -40,11 +43,13 @@ export function validateClaims(
 
 // No JWT claim proves the e-mail: `user_metadata.email_verified` is writable by the user.
 // The proof is auth.users.email_confirmed_at, read by the server (Admin API).
-const STALE_OK_MS = 24 * 3600_000;
+const STALE_OK_MS = 10 * 60_000;
 
-// `lookup` returns the confirmed address, null for "not confirmed", and throws when it
-// could not ask. Only a throw falls back to the last confirmation, so a GoTrue blip does
-// not strip root from whoever already had it.
+// Network failure, timeout or 5xx: the only case where an earlier confirmation still counts.
+export class TransientLookupError extends Error {}
+
+// `lookup` returns the confirmed address or null for "not confirmed". A transient failure
+// falls back to the last confirmation; any other error denies and forgets it.
 export function makeEmailGate(lookup: ((accountId: string) => Promise<string | null>) | undefined, nowMs: () => number) {
   const known = new Map<string, { email: string; at: number }>();
   return async (accountId: string, email: string): Promise<boolean> => {
@@ -60,6 +65,10 @@ export function makeEmailGate(lookup: ((accountId: string) => Promise<string | n
       return false;
     } catch (e) {
       console.error('[relay] e-mail confirmation lookup failed:', e instanceof Error ? e.message : e);
+      if (!(e instanceof TransientLookupError)) {
+        known.delete(accountId);
+        return false;
+      }
       const last = known.get(accountId);
       return !!last && last.email === wanted && nowMs() - last.at < STALE_OK_MS;
     }

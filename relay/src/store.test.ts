@@ -1,3 +1,4 @@
+import { TransientLookupError } from './verify';
 import { describe, it, expect } from 'vitest';
 import { supabaseStore } from './store';
 
@@ -201,6 +202,12 @@ describe('supabaseStore.deleteAccount', () => {
 });
 
 describe('confirmedEmail', () => {
+  // Network errors and timeouts count as transient too.
+  it('marks a rejected fetch as transient', async () => {
+    const store = supabaseStore({ url: 'https://p.supabase.co', serviceKey: 'k', fetchImpl: (async () => { throw new Error('timeout'); }) as typeof fetch });
+    await expect(store.confirmedEmail!(ID)).rejects.toBeInstanceOf(TransientLookupError);
+  });
+
   const ID = '11111111-2222-3333-4444-555555555555';
   const ask = (status: number, body: unknown) => supabaseStore({
     url: 'https://p.supabase.co', serviceKey: 'k',
@@ -211,10 +218,13 @@ describe('confirmedEmail', () => {
     expect(await ask(200, { id: ID, email: 'a@x', email_confirmed_at: '2026-01-01T00:00:00Z' })).toBe('a@x');
     expect(await ask(200, { id: ID, email: 'a@x', email_confirmed_at: null, user_metadata: { email_verified: true } })).toBeNull();
     expect(await ask(404, {})).toBeNull();
+    expect(await ask(200, { id: ID, email: 'a@x', email_confirmed_at: '2026-01-01T00:00:00Z', banned_until: '2999-01-01T00:00:00Z' })).toBeNull();
   });
 
   it('throws when it could not ask, so the caller can tell that apart from a no', async () => {
-    await expect(ask(503, {})).rejects.toThrow();
+    await expect(ask(503, {})).rejects.toBeInstanceOf(TransientLookupError);
+    await expect(ask(401, {})).rejects.not.toBeInstanceOf(TransientLookupError);
+    await expect(ask(403, {})).rejects.not.toBeInstanceOf(TransientLookupError);
     await expect(ask(200, { id: 'someone-else' })).rejects.toThrow();
   });
 });

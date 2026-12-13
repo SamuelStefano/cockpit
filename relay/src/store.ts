@@ -1,5 +1,6 @@
 import { randomBytes, createHash } from 'node:crypto';
 import type { DiagReportRow, RelayStore } from './index';
+import { TransientLookupError } from './verify';
 
 const PAIRING_TTL_MIN = 10;
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -68,11 +69,18 @@ export function supabaseStore(cfg: StoreConfig): RelayStore {
 
     async confirmedEmail(accountId) {
       if (!UUID.test(accountId)) return null;
-      const res = await f(`${cfg.url.replace(/\/$/, '')}/auth/v1/admin/users/${accountId}`, { headers, signal: AbortSignal.timeout(CONFIRM_TIMEOUT_MS) });
+      let res: Response;
+      try {
+        res = await f(`${cfg.url.replace(/\/$/, '')}/auth/v1/admin/users/${accountId}`, { headers, signal: AbortSignal.timeout(CONFIRM_TIMEOUT_MS) });
+      } catch (e) {
+        throw new TransientLookupError(e instanceof Error ? e.message : 'fetch failed');
+      }
       if (res.status === 404) return null;
+      if (res.status >= 500) throw new TransientLookupError(`user read failed: ${res.status}`);
       if (!res.ok) throw new Error(`user read failed: ${res.status}`);
-      const user = (await res.json()) as { id?: string; email?: string; email_confirmed_at?: string | null };
+      const user = (await res.json()) as { id?: string; email?: string; email_confirmed_at?: string | null; banned_until?: string | null };
       if (user.id !== accountId) throw new Error('user mismatch');
+      if (user.banned_until && Date.parse(user.banned_until) > Date.now()) return null;
       return user.email && user.email_confirmed_at ? user.email : null;
     },
 

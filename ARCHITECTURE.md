@@ -400,10 +400,10 @@ modo listen — o listen é o dono da box, sempre `admin` no engine e `root` no 
 3. Decidir quem vira `admin` de conta: `accounts-list` devolve o e-mail de TODAS as contas pra
    qualquer `admin`, não só root (`relay/src/store.ts`).
 4. **Ligar "Confirm email" no Supabase `deck-relay` — e isto é o que protege, não o código.**
-   `roleFromIdentity` (`shared/identity.ts`) exige `email_verified` pra conceder root ou admin,
-   lendo o claim de topo ou o `user_metadata` (`emailVerified` em `relay/src/verify.ts`). **Mas o
-   GoTrue com autoconfirm (Confirm email OFF) já cria a conta confirmada**, então o claim vem
-   `true` e o gate deixa passar. Ou seja: com a confirmação desligada, quem souber um e-mail da
+   `roleFromIdentity` (`shared/identity.ts`) só concede root ou admin com
+   `auth.users.email_confirmed_at`, lido pela Admin API (`makeEmailGate` em `relay/src/verify.ts`); nenhum claim do token vale. **Mas o
+   GoTrue com autoconfirm (Confirm email OFF) já cria a conta confirmada**, então o campo vem
+   preenchido e o gate deixa passar. Ou seja: com a confirmação desligada, quem souber um e-mail da
    allowlist `COCKPIT_ROOT_EMAILS` ainda se cadastra com ele e vira root. A checagem no código é
    defesa em profundidade — cobre o caso "sessão existe sem e-mail confirmado" e impede o relay de
    confiar cegamente no claim —, **não substitui ligar a confirmação no projeto**. Enquanto o
