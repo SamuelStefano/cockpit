@@ -377,7 +377,9 @@ async function sendText(full: string, text: string, flags: Flags): Promise<void>
     client.close();
     if (!ack) fail('no ack from server for queue-add (timeout)');
     if (ack.t === 'queue-reject') fail(`queue-add rejected: ${ack.message}`);
-    console.log(`session ${shortId(full)} is busy — queued (queue length: ${ack.items.length})`);
+    // The snapshot carries every session's queue; report only the recipient's.
+    const own = ack.items.filter((it) => it.sessionKey === full).length;
+    console.log(`session ${shortId(full)} is busy — queued (queue length: ${own})`);
     return;
   }
 
