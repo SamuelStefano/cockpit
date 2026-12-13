@@ -48,7 +48,8 @@ describe('deliverTeamMessage', () => {
     const opts = runs.startRun.mock.calls[0][0];
     expect(opts).toMatchObject({
       ws: null, sessionKey: 'bot-ativ1', resumeId: SID, botId: 'ativ1', teamHop: 2, model: 'sonnet', effort: 'low', msgId: 'team-mabc1234',
-      prompt: '[Mensagem de growth-lead]\nproponha 1 ação',
+      teamMsg: true,
+      prompt: '[Mensagem de growth-lead]\n(enviada 31/12, 21:00, horário de São Paulo)\nproponha 1 ação',
     });
     expect(opts.appendSystemPrompt).toMatch(/Você é growth-ativacao/);
   });
@@ -111,5 +112,20 @@ describe('deliverTeamMessage', () => {
 
   it('fails when the recipient left the team', async () => {
     expect(await deliverTeamMessage({ ...msg, to: 'ghost1' }, team)).toBe('failed');
+  });
+});
+
+describe('deliverTeamMessage batching mark', () => {
+  it('marks plain messages, not handoffs or village rounds, on every queue', async () => {
+    threads.set('some-tab-key', fakeThread(SID));
+    const handoff = { taskId: 't', done: 'd', pending: 'p', reason: 'r', switchPoint: 's' };
+    await deliverTeamMessage(msg, team);
+    await deliverTeamMessage({ ...msg, handoff }, team);
+    await deliverTeamMessage({ ...msg, from: 'village' }, team);
+    runs.isDrainerEnabled.mockReturnValue(true);
+    await deliverTeamMessage(msg, team);
+    const queuedLive = pending.enqueuePending.mock.calls.map((c) => (c as unknown as [string, { teamMsg?: boolean }])[1].teamMsg);
+    expect(queuedLive).toEqual([true, undefined, undefined]);
+    expect(parked.addParked).toHaveBeenCalledWith(SID, expect.objectContaining({ teamMsg: true }));
   });
 });

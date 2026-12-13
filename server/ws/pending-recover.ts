@@ -30,6 +30,7 @@ export function recoverPending(): number {
           const r = addParked(sessionKey, {
             ...runParams(it), prompt: framePrompt(it.merge, it.prompt),
             resumeId: it.resumeId ?? (UUID.test(sessionKey) ? sessionKey : undefined),
+            ...(it.teamMsg ? { teamMsg: true } : {}),
           }, it.qid);
           if (!('reject' in r)) moved++;
           else if (expired(it.at ?? 0)) discarded(sessionKey, r.reject);

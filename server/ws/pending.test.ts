@@ -108,3 +108,35 @@ describe('takePendingBatch size cap', () => {
     expect(takePendingBatch('s')!.text).toBe('a\n\nb');
   });
 });
+
+describe('takePendingBatch — bot messages', () => {
+  const bot = (prompt: string, teamHop: number, extra: Partial<QueuedSend> = {}) => item(prompt, { ws: null, teamMsg: true, teamHop, botId: 'b', ...extra });
+
+  it('batches different hops and runs at the highest', () => {
+    for (const [p, h] of [['um', 2], ['dois', 5], ['três', 1]] as const) enqueuePending('s', bot(p, h));
+    const batch = takePendingBatch('s')!;
+    expect(batch.text).toBe('um\n\ndois\n\ntrês');
+    expect(batch.first.teamHop).toBe(5);
+  });
+
+  it('never crosses a human message', () => {
+    enqueuePending('s', bot('um', 1));
+    enqueuePending('s', item('humano', { botId: 'b' }));
+    enqueuePending('s', bot('dois', 1));
+    expect([1, 2, 3].map(() => takePendingBatch('s')!.text)).toEqual(['um', 'humano', 'dois']);
+  });
+
+  it.each([{ botSide: true }, { allowWorkflow: true }, { mode: 'plan' }, { model: 'opus' }, { bypass: true }, { disallowedSkills: ['x'] }, { profile: 'restricted' as const }])('splits on %o', (diff) => {
+    enqueuePending('s', bot('um', 1));
+    enqueuePending('s', bot('dois', 1, diff));
+    expect(takePendingBatch('s')!.text).toBe('um');
+    expect(takePendingBatch('s')!.text).toBe('dois');
+  });
+
+  it('stops at the batch byte cap without dropping anything', () => {
+    const big = 'x'.repeat(8000);
+    for (let i = 0; i < 6; i++) enqueuePending('s', bot(big, 1));
+    expect(takePendingBatch('s')!.text.split('\n\n')).toHaveLength(4);
+    expect(takePendingBatch('s')!.text.split('\n\n')).toHaveLength(2);
+  });
+});

@@ -1,6 +1,6 @@
 import type { TeamBot } from '../../shared/protocol';
 import { botThreadKey } from '../../shared/team';
-import { botName, teamPrompt } from '../../shared/team-messages';
+import { botName, teamPrompt, VILLAGE_SENDER } from '../../shared/team-messages';
 import { botTurnParams, botDenyRules } from '../team-prompt';
 import { executorConfigured } from '../heavy-executor';
 import { readMemoriesSafe } from '../memories';
@@ -18,7 +18,7 @@ import { resumableId } from './resume';
 import { botLiveKey, isDrainerEnabled, startRun } from './runs';
 import { threads, type RunParams } from './threads';
 
-function park(key: string, params: RunParams, prompt: string, resumeId: string | undefined): Delivery {
+function park(key: string, params: RunParams & { teamMsg?: boolean }, prompt: string, resumeId: string | undefined): Delivery {
   try { return 'reject' in addParked(key, { ...params, prompt, resumeId }) ? 'failed' : 'queued'; }
   catch { return 'failed'; }
 }
@@ -36,8 +36,11 @@ export async function deliverTeamMessage(m: SpoolMessage, team: TeamBot[]): Prom
   // The drainer finds a live turn by key or by session id, so a disk item keyed
   // by the session still waits for a tab's turn on it.
   const parkKey = resume ?? key;
-  const prompt = teamPrompt(botName(team, m.from), m.text);
-  const params: RunParams = {
+  const prompt = teamPrompt(botName(team, m.from), m.text, m.ts);
+  // A handoff and a village round keep a turn of their own.
+  const teamMsg = !m.handoff && m.from !== VILLAGE_SENDER;
+  const params: RunParams & { teamMsg?: boolean } = {
+    ...(teamMsg ? { teamMsg } : {}),
     mode: turn.mode, model: turn.model, effort: turn.effort ?? 'low',
     botId: turn.botId, appendSystemPrompt: turn.appendSystemPrompt, teamHop: m.hop,
     // Without this a restricted bot woken by a team message would run unlocked.

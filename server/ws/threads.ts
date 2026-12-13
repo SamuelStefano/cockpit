@@ -45,6 +45,17 @@ export function runParams(o: RunParams): RunParams {
   return p as RunParams;
 }
 
+// Bot messages may share a turn when only the chain depth differs; the caller
+// runs the batch at the highest one.
+export function sameBotRun(a: RunParams, b: RunParams): boolean {
+  return (a.teamHop === undefined) === (b.teamHop === undefined) && sameParams({ ...a, teamHop: 0 }, { ...b, teamHop: 0 });
+}
+
+export function maxHop(items: RunParams[]): number | undefined {
+  const hops = items.flatMap((x) => (x.teamHop === undefined ? [] : [x.teamHop]));
+  return hops.length ? Math.max(...hops) : undefined;
+}
+
 // Dois turnos podem ser fundidos num só --resume? Só com config idêntica.
 export function sameParams(a: RunParams, b: RunParams): boolean {
   return RUN_PARAM_KEYS.every((k) => JSON.stringify(a[k]) === JSON.stringify(b[k]));
