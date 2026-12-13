@@ -3,7 +3,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { WebSocketServer, WebSocket } from 'ws';
 import { Registry } from './routing';
 import {
-  makeJwks, verifyJwtSignature, validateClaims, makeChallenge, verifyAgentSignature, isEd25519Spki,
+  makeJwks, verifyJwtSignature, validateClaims, makeChallenge, verifyAgentSignature, isEd25519Spki, makeEmailGate,
   type JwksFn, type Identity,
 } from './verify';
 import { slidingWindow } from './throttle';
@@ -31,6 +31,9 @@ export interface RelayStore {
   agentById(agentId: string): Promise<{ accountId: string; publicKey: string; pairedAt?: string } | null>;
   // is_admin da conta (pra resolver role admin); root vem do env, não daqui.
   isAdmin(accountId: string): Promise<boolean>;
+  // auth.users e-mail when confirmed, else null; throws when it cannot ask. Absent = no
+  // account ever gets a privileged role.
+  confirmedEmail?(accountId: string): Promise<string | null>;
   // Todas as contas (painel admin: listar usuários). Service-role; só root/admin
   // chamam via relay. lastSeen = agente VPS mais recente da conta.
   listAccounts(): Promise<Array<{ id: string; email: string; isAdmin: boolean }>>;
@@ -157,6 +160,7 @@ export function createRelay(cfg: RelayConfig) {
   const newJwks = () => (cfg.jwksFactory ?? makeJwks)(cfg.jwksUrl);
   // Swapped after a stalled verification: a fetch stuck inside the old instance must not wedge later logins.
   let jwks: JwksFn = newJwks();
+  const emailGate = makeEmailGate(cfg.store.confirmedEmail?.bind(cfg.store), nowMs);
   const STALLED = Symbol('auth-stalled');
   const authStallMs = cfg.browserAuthStallMs ?? 8_000;
   async function identityWithDeadline(token: string | null): Promise<Identity | null | typeof STALLED> {
@@ -263,7 +267,13 @@ export function createRelay(cfg: RelayConfig) {
       if (!token) return null;
       const payload = await verifyJwtSignature(token, jwks, cfg.iss);
       const isAdmin = payload?.sub ? await cfg.store.isAdmin(String(payload.sub)) : false;
-      return validateClaims(payload, { iss: cfg.iss, nowSec: Math.floor(nowMs() / 1000), rootEmails: roots, rootUserIds: rootIds, isAdmin });
+      const opts = { iss: cfg.iss, nowSec: Math.floor(nowMs() / 1000), rootEmails: roots, rootUserIds: rootIds, isAdmin };
+      // Asked only when the answer would change the role: fellows cost no extra call.
+      const wouldBe = validateClaims(payload, { ...opts, emailConfirmed: true });
+      if (!wouldBe || wouldBe.role === 'fellow') return wouldBe;
+      const emailConfirmed = await emailGate(wouldBe.accountId, wouldBe.email);
+      if (!emailConfirmed) console.warn(`[relay] ${wouldBe.role} withheld: e-mail not confirmed server-side`);
+      return validateClaims(payload, { ...opts, emailConfirmed });
     } catch (e) {
       console.error('[relay] identityFrom:', e);
       return null;

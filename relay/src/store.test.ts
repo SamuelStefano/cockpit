@@ -199,3 +199,22 @@ describe('supabaseStore.deleteAccount', () => {
     expect(hits).toEqual([]);
   });
 });
+
+describe('confirmedEmail', () => {
+  const ID = '11111111-2222-3333-4444-555555555555';
+  const ask = (status: number, body: unknown) => supabaseStore({
+    url: 'https://p.supabase.co', serviceKey: 'k',
+    fetchImpl: (async () => new Response(JSON.stringify(body), { status })) as typeof fetch,
+  }).confirmedEmail!(ID);
+
+  it('returns the address only when auth.users says it is confirmed', async () => {
+    expect(await ask(200, { id: ID, email: 'a@x', email_confirmed_at: '2026-01-01T00:00:00Z' })).toBe('a@x');
+    expect(await ask(200, { id: ID, email: 'a@x', email_confirmed_at: null, user_metadata: { email_verified: true } })).toBeNull();
+    expect(await ask(404, {})).toBeNull();
+  });
+
+  it('throws when it could not ask, so the caller can tell that apart from a no', async () => {
+    await expect(ask(503, {})).rejects.toThrow();
+    await expect(ask(200, { id: 'someone-else' })).rejects.toThrow();
+  });
+});
