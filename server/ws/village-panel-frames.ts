@@ -26,8 +26,12 @@ export async function villagePanelSnapshot(now = Date.now()): Promise<VillagePan
     now,
   });
   // The shared builder cannot mask: flag here what a release would send unmasked.
-  const secret = new Set(log.filter((m) => redactSecrets(m.text) !== m.text).map((m) => m.id));
-  const items = panel.blocked.items.map((h) => (secret.has(h.id) ? { ...h, masked: true } : h));
+  // Only the items shown: redacting the whole log on every snapshot cost ~55 ms.
+  const textById = new Map(log.map((m) => [m.id, m.text]));
+  const items = panel.blocked.items.map((h) => {
+    const text = textById.get(h.id);
+    return text !== undefined && redactSecrets(text) !== text ? { ...h, masked: true } : h;
+  });
   return { ...panel, blocked: { ...panel.blocked, items } };
 }
 
