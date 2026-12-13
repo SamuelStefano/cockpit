@@ -19,6 +19,7 @@ export const ROOT_ONLY: ReadonlySet<ClientMsg['t']> = new Set<ClientMsg['t']>([
   'versions-restore',
   'team-ws-repos-get', 'team-ws-connect',
   'vault-put', 'vault-list', 'vault-rm',
+  'incidents-get',
 ]);
 
 // A frame whose own prefix says it belongs to the owner, even if a future one is

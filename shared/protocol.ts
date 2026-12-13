@@ -591,6 +591,10 @@ export interface DeckPowerInfo { platform: 'windows' | 'wsl'; onCommand: string 
 // power is set only on boxes that can be switched off from the app (Windows and WSL).
 export interface DeckInfo { bootCommit: string; headCommit: string; inFlight: number; restartArmed: boolean; power?: DeckPowerInfo }
 
+// Counts only: `detail` never leaves the box.
+export interface IncidentGroup { kind: string; count24h: number; count7d: number; sessions7d: number; lastAt: string }
+export interface IncidentSummary { since: string | null; groups: IncidentGroup[]; error?: boolean }
+
 export interface AdminHealth {
   claudeAuth: boolean;         // ~/.claude/.credentials.json existe?
   wsAuth: boolean;             // COCKPIT_TOKEN configurado? false = WS aberto a quem alcançar a porta
@@ -957,6 +961,7 @@ export type ClientMsg =
   | { t: 'claude-import-scan'; path?: string }
   | { t: 'claude-import-apply'; path?: string; kinds: ImportKind[] }
   | { t: 'admin-health' }
+  | { t: 'incidents-get' }
   // Machine health (shared/box-health.ts): a fresh report, and one tiny real prompt.
   | { t: 'box-health-get' }
   | { t: 'box-smoke-test' }
@@ -1269,6 +1274,7 @@ export type ServerMsg =
   | { t: 'compact'; sessionKey: string; trigger?: string; preTokens?: number; kind?: 'wakeup' | 'pr' | 'bg-task'; label?: string }
   | { t: 'usage-stats'; stats: UsageStats }
   | { t: 'health'; health: AdminHealth }
+  | { t: 'incidents'; summary: IncidentSummary }
   | { t: 'admin-op'; ok: boolean; message: string }
   | BoxPowerResult
   | { t: 'mcps'; state: McpsState }

@@ -32,11 +32,15 @@ AGENT_LOG="${COCKPIT_AGENT_LOG:-/tmp/deck-agent.out}"
 exec 9>"$LOCK"
 flock -n 9 || exit 0   # um triador por vez; o anterior ainda está pensando
 
+# No key, nothing to do: silent, and the watermark stays put.
+CREDS="${COCKPIT_ANTHROPIC_CREDENTIALS:-$HOME/.config/anthropic/credentials}"
+key=$(grep '^ANTHROPIC_API_KEY=' "$CREDS" 2>/dev/null | cut -d= -f2-)
+[ -n "$key" ] || exit 0
+
 ts() { date -Is; }
 log() { echo "[$(ts)] $*" >>"$LOG"; }
 
-# O cron acorda a cada 15 min e SEMPRE escreve aqui (nem que seja pra dizer que abortou),
-# então sem teto este arquivo só cresce — chegou a 237 KB de linha repetida antes disto.
+# O cron acorda a cada 15 min e pode escrever aqui a cada passada, então sem teto este arquivo só cresce — chegou a 237 KB de linha repetida antes disto.
 LOG_CAP=$((512 * 1024))
 LOG_KEEP=400
 # Corta por BYTE antes de cortar por linha: a saída crua do `claude` cai aqui via `>>`,
@@ -67,13 +71,6 @@ if [ -z "$batch" ]; then
   exit 0
 fi
 log "$new incidente(s) novo(s); acordando o triador"
-
-CREDS="${COCKPIT_ANTHROPIC_CREDENTIALS:-$HOME/.config/anthropic/credentials}"
-key=$(grep '^ANTHROPIC_API_KEY=' "$CREDS" 2>/dev/null | cut -d= -f2-)
-if [ -z "$key" ]; then
-  log "ABORT: sem ANTHROPIC_API_KEY (não uso a quota do plano pra watchdog)"
-  exit 0
-fi
 
 # Working tree sujo = tem trabalho humano em voo; o triador não mexe por cima.
 if [ -n "$(git -C "$REPO" status --porcelain)" ]; then
@@ -115,7 +112,7 @@ Seja conciso.
 EOF
 )
 
-# Watermark só agora: se abortei acima (sem key, tree sujo), o incidente continua
+# Watermark só agora: se abortei acima (tree suja, fora da main), o incidente continua
 # "novo" e a próxima passada tenta de novo em vez de perdê-lo.
 echo "$total" >"$STATE"
 

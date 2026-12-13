@@ -10,7 +10,7 @@ afterEach(cleanup);
 const noop = () => {};
 const cockpit = {
   usageStats: null, onUsageList: noop, sessions: [], rate: null, accounts: [], accountsLoaded: true, onAccountsList: noop, onSetAdmin: noop,
-  stats: null, health: null, onHealthList: noop, adminOp: null, onEnvSet: () => true, onEnvUnset: noop, onMcpAdd: noop, onMcpRemove: noop,
+  stats: null, health: null, onHealthList: noop, incidents: null, onIncidentsGet: noop, adminOp: null, onEnvSet: () => true, onEnvUnset: noop, onMcpAdd: noop, onMcpRemove: noop,
   onCliInstall: noop, onCliUpdate: noop, onDeckRestart: noop, caps: { role: 'admin', canBypass: true }, bypass: false, setBypass: noop,
   claudeAccount: null, claudeLogin: { state: 'idle' }, onClaudeAccountGet: noop, onClaudeLogout: noop,
   onClaudeLoginStart: noop, onClaudeLoginCode: noop, onClaudeLoginCancel: noop,

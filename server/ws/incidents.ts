@@ -6,7 +6,7 @@ import { homedir } from 'node:os';
 // apareciam (ou não) na tela e sumiam — não havia o que monitorar depois. Este
 // arquivo é o log que o triador de incidentes (scripts/incident-ai.sh) lê pra
 // acordar quando algo quebra e investigar com o histórico na mão.
-const INCIDENTS_PATH = process.env.COCKPIT_INCIDENTS ?? join(homedir(), '.cockpit', 'incidents.jsonl');
+export const INCIDENTS_PATH = process.env.COCKPIT_INCIDENTS ?? join(homedir(), '.cockpit', 'incidents.jsonl');
 
 // Teto do arquivo: é lido por um one-shot de IA, e log sem teto vira prompt caro
 // (e engole o disco da box, que é pequena).

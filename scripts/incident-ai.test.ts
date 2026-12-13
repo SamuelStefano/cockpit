@@ -95,9 +95,11 @@ describe('incident-ai: guardas antes de gastar token', () => {
     expect(git(repo, 'branch', '--show-current').trim()).toBe('feat/trabalho-do-samuel');
   });
 
-  it('aborta sem ANTHROPIC_API_KEY em vez de cair na quota do plano', () => {
+  it('exits silently without ANTHROPIC_API_KEY, leaving log and watermark untouched', () => {
     writeFileSync(join(tmp, 'creds'), '');
-    expect(run()).toContain('sem ANTHROPIC_API_KEY');
+    expect(run()).toBe('');
+    expect(existsSync(logFile)).toBe(false);
+    expect(existsSync(join(tmp, 'offset'))).toBe(false);
     expect(existsSync(argvFile)).toBe(false);
   });
 
