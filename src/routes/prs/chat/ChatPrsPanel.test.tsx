@@ -89,6 +89,13 @@ describe('ChatPrsPanel states', () => {
     expect(screen.queryByText(/recebida às/)).toBeNull();
   });
 
+  it('partial list counts how many of the PRs are shown', () => {
+    render(<Harness />);
+    frame({ prs: [pr(1), pr(2)], createdUrls: [pr(1).url, pr(2).url, pr(3).url], error: 'x' });
+    open();
+    expect(screen.getByText(/2 de 3 PRs/)).toBeTruthy();
+  });
+
   it('partial list stays partial after an error-only answer', () => {
     render(<Harness />);
     frame({ prs: [pr(1)], error: 'x' });
@@ -104,7 +111,7 @@ describe('ChatPrsPanel states', () => {
     frame({ error: 'down' });
     open();
     expect(screen.getByText(/Atualização falhou · Lista recebida às \d\d:\d\d/)).toBeTruthy();
-    expect(screen.getByText('Tentar')).toBeTruthy();
+    expect(screen.getByText('Tentar de novo')).toBeTruthy();
     expect(screen.getByText('PR 1')).toBeTruthy();
   });
 
@@ -226,23 +233,15 @@ describe('PrDiffFileCard paths', () => {
   const file = { path: 'src/very/long/directory/name/component.tsx', additions: 1, deletions: 0, change: 'modified' as const };
   const props = { file, rows: [], open: false, viewed: false, prUrl: 'https://github.com/a/b/pull/1', threads: [], wrap: false, onToggle: vi.fn(), onViewed: vi.fn() };
 
-  it('wrapPaths shows the whole path on one wrapping line that breaks only after a slash', () => {
+  it('wrapPaths puts the directory on one line and the name beside stats and actions', () => {
     const long = { ...file, path: 'src/features/search/AdvancedSearchFilterPanel.test.tsx' };
     const { container } = render(<PrDiffFileCard {...props} file={long} wrapPaths />);
-    const path = container.querySelector('button[aria-expanded]')!;
-    expect(path.textContent).toBe(long.path);
-    expect(container.querySelectorAll('wbr')).toHaveLength(3);
-    expect(container.querySelector('[dir="rtl"]')).toBeNull();
-    expect(path.innerHTML).not.toContain('truncate');
-  });
-
-  it('wrapPaths keeps the file name in the bright tone and puts stats and actions on a second row', () => {
-    const { container } = render(<PrDiffFileCard {...props} wrapPaths />);
-    const name = [...container.querySelectorAll('span')].find((s) => s.textContent === 'component.tsx')!;
-    expect(name.className).toContain('text-neutral-100');
-    const header = container.querySelector('header')!;
-    expect(header.className).toContain('flex-col');
-    expect(header.textContent).toContain('+1');
+    const toggle = container.querySelector('button[aria-expanded]')!;
+    expect(toggle.getAttribute('aria-label')).toBe(long.path);
+    expect(toggle.textContent).toBe('AdvancedSearchFilterPanel.test.tsx');
+    expect(container.querySelector('[dir="rtl"]')!.textContent).toBe('src/features/search/');
+    expect(toggle.parentElement!.textContent).toContain('+1');
+    expect(toggle.parentElement!.querySelector('[aria-label="Marcar como visto"]')).toBeTruthy();
   });
 
   it('wrapPaths header icons are 44px touch targets', () => {
@@ -331,9 +330,9 @@ describe('chat visual details', () => {
     expect(mark.className).toContain('text-red-400');
   });
 
-  it('Revisar com IA is a ghost button next to the actions', () => {
+  it('Revisar com IA is bordered like the other actions', () => {
     panel(true);
-    expect(screen.getByText('Revisar com IA').closest('button')!.className).not.toContain('border');
+    expect(screen.getByText('Revisar com IA').closest('button')!.className).toContain('border');
   });
 
   it('author sits in the same nowrap group as the PR number', () => {

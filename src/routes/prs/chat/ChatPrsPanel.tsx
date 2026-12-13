@@ -50,11 +50,13 @@ export function ChatPrsPanel({ state: s, deps }: ChatPrsPanelProps) {
 
   const detailScreen = !wide && !!s.selected;
   const listScreen = wide || !s.selected;
-  const summary = repos > 0 ? `${repos} ${repos === 1 ? 'repositório' : 'repositórios'} · ${s.count} ${s.count === 1 ? 'PR' : 'PRs'}` : '';
+  const shown = s.groups.reduce((n, g) => n + g.prs.length, 0);
+  const total = s.partial && shown < s.count ? `${shown} de ${s.count}` : `${s.count}`;
+  const summary = repos > 0 ? `${repos} ${repos === 1 ? 'repositório' : 'repositórios'} · ${total} ${s.count === 1 ? 'PR' : 'PRs'}` : '';
   const received = s.receivedAt && !s.partial && !s.stale ? `Lista recebida às ${clock(s.receivedAt)}` : '';
 
   let list;
-  if (s.loading) list = <SkeletonCards count={3} />;
+  if (s.loading) list = <SkeletonCards count={3} stacked />;
   else if (!repos && s.error) {
     list = (
       <EmptyState icon="alertTriangle" size="sm" title={s.unavailable ? 'PRs indisponíveis nesta máquina' : 'Não deu para carregar as PRs'} description={s.unavailable ? s.error : 'Suas PRs continuam lá.'}>
@@ -83,7 +85,7 @@ export function ChatPrsPanel({ state: s, deps }: ChatPrsPanelProps) {
           <Notice tone="warn">
             <Icon name="alertTriangle" size={13} className="shrink-0" />
             <span className="min-w-0 flex-1">Atualização falhou{s.receivedAt ? ` · Lista recebida às ${clock(s.receivedAt)}` : ''}</span>
-            <Button variant="ghost" size="xs" onClick={s.refresh} className={touch}>Tentar</Button>
+            <Button variant="ghost" size="xs" onClick={s.refresh} className={touch}>Tentar de novo</Button>
           </Notice>
         )}
         <div className="space-y-5">

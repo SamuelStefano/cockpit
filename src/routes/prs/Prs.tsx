@@ -31,7 +31,7 @@ export function Prs({ connected, ...deps }: PrsProps) {
 
   let body;
   if (!snap && s.unavailable) body = <PrsUnavailable kind={s.unavailable} loading={s.loading} onRetry={s.refresh} />;
-  else if (!snap) body = s.loading || !connected ? <SkeletonCards count={4} /> : <EmptyState icon="gitPullRequest" size="sm" title="Sem dados ainda" description="Aguardando o servidor." />;
+  else if (!snap) body = s.loading || !connected ? <SkeletonCards count={4} stacked /> : <EmptyState icon="gitPullRequest" size="sm" title="Sem dados ainda" description="Aguardando o servidor." />;
   else if (snap.error && !snap.mine.length && !snap.merged.length && !snap.review.length) body = <EmptyState icon="alertTriangle" size="sm" title="Não deu pra carregar as PRs" description={snap.error}><Button variant="secondary" size="sm" icon="rotate" onClick={s.refresh}>Tentar de novo</Button></EmptyState>;
   else if (!s.visible.length) body = <EmptyState icon="gitPullRequest" size="sm" title="Nenhuma PR aqui" />;
   else body = <PrList tab={s.tab} prs={s.visible} days={s.days} selectedUrl={s.selectedUrl} onSelect={s.select} />;
