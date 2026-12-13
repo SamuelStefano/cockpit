@@ -3,6 +3,7 @@ import { Button, Input } from '../../components/primitives';
 import { tokens } from '../../components/primitives/tokens';
 import { hasUpcomingDate, isOnlyDates, pastDates } from '../../../shared/past-dates';
 import type { TeamPendingQuestion } from '../../../shared/protocol';
+import { readDraft, saveDraft, type RondaDraft } from './ronda-drafts';
 
 export type SendAnswer = (text: string) => boolean | void;
 
@@ -12,21 +13,20 @@ export function isPastOption(option: { label: string; description?: string }, wr
 }
 
 export function RondaAnswer({ question, onAnswer }: { question: TeamPendingQuestion; onAnswer: SendAnswer }) {
-  const [text, setText] = useState('');
+  const [{ text, filled }, setDraft] = useState(() => readDraft(question));
   const [failed, setFailed] = useState(false);
-  // True while the box holds an option we put there, which the next tap may replace.
-  const [filled, setFilled] = useState(false);
   const [retry, setRetry] = useState(true);
   const q = question.questions[0];
   if (!q) return null;
   const now = Date.now();
+  const write = (draft: RondaDraft) => {
+    setDraft(draft);
+    saveDraft(question, draft);
+  };
   const send = (value: string) => {
-    if (onAnswer(value) !== false) return setFailed(false);
     const keepTyped = !filled && !!text.trim() && text.trim() !== value;
-    if (!keepTyped && text.trim() !== value) {
-      setText(value);
-      setFilled(true);
-    }
+    if (!keepTyped && text.trim() !== value) write({ text: value, filled: true });
+    if (onAnswer(value) !== false) return setFailed(false);
     setRetry(!keepTyped);
     setFailed(true);
   };
@@ -39,7 +39,7 @@ export function RondaAnswer({ question, onAnswer }: { question: TeamPendingQuest
             return (
               <span key={o.label} className="inline-flex max-w-full items-center gap-1.5">
                 <Button size="xs" variant="outline" className={`${tokens.buttonTouch} ${past ? 'line-through disabled:opacity-45!' : ''}`} disabled={past} onClick={() => send(o.label)}>{o.label}</Button>
-                {past && <span className="text-xs text-neutral-400">já passou</span>}
+                {past && <span className="shrink-0 whitespace-nowrap text-xs text-neutral-400">já passou</span>}
               </span>
             );
           })}
@@ -47,7 +47,7 @@ export function RondaAnswer({ question, onAnswer }: { question: TeamPendingQuest
       )}
       <form onSubmit={(e) => { e.preventDefault(); if (text.trim()) send(text.trim()); }}>
         <div className="flex items-center gap-2">
-          <Input value={text} onChange={(e) => { setText(e.target.value); setFailed(false); setFilled(false); }} placeholder="Outra resposta" aria-label="Responder" maxLength={2000} className="placeholder:text-neutral-400!" />
+          <Input value={text} onChange={(e) => { write({ text: e.target.value, filled: false }); setFailed(false); }} placeholder="Outra resposta" aria-label="Responder" maxLength={2000} className="placeholder:text-neutral-400!" />
           <Button size="xs" type="submit" className={tokens.buttonTouch} disabled={!text.trim()}>{failed && retry ? 'Tentar de novo' : 'Enviar'}</Button>
         </div>
         {failed && <p role="alert" className="mt-2 text-xs text-red-400">Não foi enviado. Sem conexão.</p>}

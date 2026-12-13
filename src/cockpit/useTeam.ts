@@ -5,6 +5,7 @@ import type { ExecutorState, HeavyJob, JobInput } from '../../shared/heavy-job';
 import type { TeamState } from '../../shared/team-state';
 import { initialTalk, talkReducer, type TalkState } from '../routes/equipe/world/talk-state';
 import { initialWatch, watchReducer, type WatchView } from '../routes/equipe/world/watch-state';
+import { pruneDrafts } from '../routes/equipe/ronda-drafts';
 import { mergeTeamMessages, type TeamMessage } from '../../shared/team-messages';
 import { toast } from '../components/primitives/toast-bus';
 
@@ -114,6 +115,7 @@ export function useTeam(send: (m: ClientMsg) => boolean): Team {
         if (!msg.ok) toast(msg.error ? `Não deu pra começar do zero: ${msg.error}` : 'Não deu pra começar do zero.', { tone: 'error' });
         return true;
       case 'team-pending':
+        pruneDrafts(msg.items);
         setPendingQuestions(msg.items);
         return true;
       default:
