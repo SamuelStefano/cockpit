@@ -3,14 +3,14 @@ import { join } from 'node:path';
 import type { TeamBot } from '../shared/protocol';
 import { judgeTeamMessage, MAX_TEAM_HOPS, MAX_TEAM_TEXT_BYTES, TEAM_MSG_ID_RE, VILLAGE_SENDER, type TeamMessage, type TeamMessageStatus } from '../shared/team-messages';
 import { appendTeamLog, hasLogged, isTeamPaused, readTeamLog, readTeamLogSince, sentSince, teamLogFile, teamLogSize, teamOutboxDir } from './team-log';
-import { holdMessage, settleHeld } from './team-held';
+import { holdMessage, noticeHeld, settleHeld } from './team-held';
 import { withFileLockAsync } from './ws/file-lock';
 import { recordWallEvent } from './wall-events';
 
 // What team-mcp.mjs drops in the outbox, one file per message.
 export interface SpoolHandoff { taskId: string; done: string; pending: string; reason: string; switchPoint: string }
 export interface SpoolTaskDone { taskId: string; summary: string }
-export interface SpoolMessage { id: string; from: string; to: string; text: string; hop: number; ts: number; handoff?: SpoolHandoff; taskDone?: SpoolTaskDone }
+export interface SpoolMessage { id: string; from: string; to: string; text: string; hop: number; ts: number; handoff?: SpoolHandoff; taskDone?: SpoolTaskDone; notice?: true }
 
 export type HandoffOutcome = { ok: true; text: string } | { ok: false; reason: string };
 
@@ -88,7 +88,9 @@ export function parseSpool(raw: string): SpoolMessage | null {
     const td = r.taskDone as Partial<SpoolTaskDone> | undefined;
     const taskDone = td && typeof td.taskId === 'string' && typeof td.summary === 'string' ? { taskId: td.taskId, summary: td.summary } : undefined;
     const hop = Number.isInteger(r.hop) && (r.hop as number) > 0 ? (r.hop as number) : 1;
-    return { id: r.id, from: r.from, to: r.to, text: r.text, hop, ts: typeof r.ts === 'number' ? r.ts : Date.now(), ...(handoff ? { handoff } : {}), ...(taskDone ? { taskDone } : {}) };
+    // The Deck's own held-message notice; its depth is fixed, never read from disk.
+    const notice = r.notice === true && r.from === VILLAGE_SENDER;
+    return { id: r.id, from: r.from, to: r.to, text: r.text, ...(notice ? { notice } : {}), hop: notice ? MAX_TEAM_HOPS : hop, ts: typeof r.ts === 'number' ? r.ts : Date.now(), ...(handoff ? { handoff } : {}), ...(taskDone ? { taskDone } : {}) };
   } catch { return null; }
 }
 
@@ -125,10 +127,14 @@ async function judgeAndDeliver(spool: SpoolMessage, team: TeamBot[], log: TeamMe
   if (spool.taskDone) return applyDone({ ...spool, taskDone: spool.taskDone }, team, deps);
   const bad = invalid(spool, team);
   if (bad) return { status: 'blocked', reason: bad, text: spool.text };
-  const verdict = judgeTeamMessage({ paused: isTeamPaused(), hop: spool.hop, sentLastHour: sentSince(log, spool.from, nowMs - HOUR_MS) });
+  const verdict = judgeTeamMessage({ paused: isTeamPaused(), hop: spool.notice ? 0 : spool.hop, sentLastHour: sentSince(log, spool.from, nowMs - HOUR_MS) });
   if (!verdict.ok) {
     // Only the hop brake is held for the owner. A handoff is not: it would apply to a task that moved on.
-    if (!spool.handoff && !isTeamPaused() && spool.hop >= MAX_TEAM_HOPS) await holdMessage(spool, log, nowMs).catch((e) => console.error('[team-held]', (e as Error).message));
+    if (!spool.handoff && !spool.notice && !isTeamPaused() && spool.hop >= MAX_TEAM_HOPS) {
+      // Past the limit means it was sent from a notice turn: held, but not announced again.
+      const announce = spool.hop === MAX_TEAM_HOPS ? () => noticeHeld(spool, team, nowMs) : undefined;
+      await holdMessage(spool, log, nowMs, announce).catch((e) => console.error('[team-held]', (e as Error).message));
+    }
     return { status: 'blocked', reason: verdict.reason, text: spool.text };
   }
   const handoff = await resolveHandoff(spool, team, deps);
