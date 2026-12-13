@@ -84,3 +84,11 @@ describe('app CSP hosts (vercel.json and deploy/web/nginx.conf)', () => {
     }
   });
 });
+
+describe('nginx compression', () => {
+  it('gzips the bundle, which nginx leaves raw by default', () => {
+    const conf = readFileSync(resolve(__dirname, '../../deploy/web/nginx.conf'), 'utf8');
+    expect(conf).toMatch(/^\s*gzip on;/m);
+    expect(/gzip_types ([^;]+);/.exec(conf)?.[1].split(' ')).toEqual(expect.arrayContaining(['application/javascript', 'text/css']));
+  });
+});
