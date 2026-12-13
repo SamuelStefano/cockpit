@@ -20,6 +20,7 @@ import { useCompacting } from './chat/useCompacting';
 import { TurnBanners } from './chat/TurnBanners';
 import { SaturationBanner } from './chat/SaturationBanner';
 import { DeployHoldLine } from './chat/DeployHoldLine';
+import { DeployWaitLine } from './chat/DeployWaitLine';
 import { useChatPanel, type Phase } from './chat/useChatPanel';
 import { useFileDrop } from './chat/useFileDrop';
 import { useTurnBit } from './chat/useTurnBit';
@@ -33,7 +34,7 @@ import { canUseTerminal } from '../cockpit/terminal-access';
 
 export type { Phase };
 
-export function ChatPanel({ session, messages, phase, settled = false, terminalBusy = false, draft, setDraft, onSend, onPrompt, onApproveWorkflow, onStop, mode, setMode, caps, claudeReady = true, bypass, setBypass, model, setModel, modelLocked, models, onRefreshModels, effort, setEffort, skills, selectedSkills, setSelectedSkills, mcpServers, selectedMcps, setSelectedMcps, slashCommands, contextTokens, contextModel = null, sendCost, liveTurnTokens, turnStartedAt, bgAgents, lastTurn, lastEnd, onNew, onHandoff, handoffBusy = false, attachments, onUpload, onRemoveAttachment, attPreview = null, onAttOpen, onAttClose, attThumbs, onAttThumb, onEditUser, onQuote, onMemorize, onRename, onDelete, onOpenFull, onLoadOlder, onOpenSummary, truncated, onShowHelp, focusSignal = 0, onTerminal, terminalRunning, terminalOpen, usage, isMobile = false, onMenu, keyboardOpen = false, quotaPaused = false, capacityFull = false, quotaResetsAt = null, queue, queueAdd, queueRetarget, queueRemove, queueEdit, queueMove, queueClear, queuePaused, queueReleaseAt = 0, queueSetPaused, queueRetry, queueRunBg, queueRunNow, queueForce, resumeOffer = null, resumeRun, turnStatus, teamSlot, agentSwitch, phoneTeam, footer, restoring = false, botDecor, conn, call }: ChatPanelProps) {
+export function ChatPanel({ session, messages, phase, settled = false, terminalBusy = false, draft, setDraft, onSend, onPrompt, onApproveWorkflow, onStop, mode, setMode, caps, claudeReady = true, bypass, setBypass, model, setModel, modelLocked, models, onRefreshModels, effort, setEffort, skills, selectedSkills, setSelectedSkills, mcpServers, selectedMcps, setSelectedMcps, slashCommands, contextTokens, contextModel = null, sendCost, liveTurnTokens, turnStartedAt, bgAgents, lastTurn, lastEnd, onNew, onHandoff, handoffBusy = false, attachments, onUpload, onRemoveAttachment, attPreview = null, onAttOpen, onAttClose, attThumbs, onAttThumb, onEditUser, onQuote, onMemorize, onRename, onDelete, onOpenFull, onLoadOlder, onOpenSummary, truncated, onShowHelp, focusSignal = 0, onTerminal, terminalRunning, terminalOpen, usage, isMobile = false, onMenu, keyboardOpen = false, quotaPaused = false, capacityFull = false, quotaResetsAt = null, queue, queueAdd, queueRetarget, queueRemove, queueEdit, queueMove, queueClear, queuePaused, queueReleaseAt = 0, queueSetPaused, queueRetry, queueRunBg, queueRunNow, queueForce, resumeOffer = null, resumeRun, turnStatus, teamSlot, agentSwitch, phoneTeam, footer, restoring = false, botDecor, conn, call, deployWait }: ChatPanelProps) {
   const c = useChatPanel({ session, messages, phase, models, model, lastEnd, onSend, queue, queueAdd, queueRetarget, queueRemove, queueEdit, queueMove, queueClear, queueRetry, queueRunBg, queueRunNow });
   // Modo iterativo: um refino pedido de dentro de um live preview vira o próximo
   // prompt (o card não tem acesso ao compositor — publica no [[refine-bus]]).
@@ -152,6 +153,8 @@ export function ChatPanel({ session, messages, phase, settled = false, terminalB
       )}
 
       {!keyboardOpen && <DeployHoldLine until={usage?.stats?.deployHoldUntil} />}
+
+      {!keyboardOpen && deployWait && <DeployWaitLine view={deployWait} />}
 
       <FocusCollapse hidden={focus}>{turnStatus}</FocusCollapse>
 
