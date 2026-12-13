@@ -35,7 +35,7 @@ export function PlannerCard({ task, bots, dragging, coarse, dropBefore, onOpen, 
           {coarse && <CardMoveMenu column={task.column} onMoveTo={onMoveTo} />}
         </div>
         {task.description && <p className="mt-1 truncate text-[12px] text-neutral-500">{task.description.split('\n').find((l) => l.trim())}</p>}
-        <CardMeta task={task} bots={bots} onToggleReady={done ? undefined : onToggleReady} />
+        <CardMeta task={task} bots={bots} onToggleReady={done ? undefined : onToggleReady} onComplete={() => onMoveTo('done')} />
       </div>
     </div>
   );

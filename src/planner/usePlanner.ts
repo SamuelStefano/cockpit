@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
+import type { PlannerPrStates } from '../../shared/planner-prs';
 import type { ClientMsg, ServerMsg } from '../../shared/protocol';
 import type { PlannerColumn, PlannerMove, PlannerTask } from '../../shared/planner';
 import { applyMovesLocal, planMove } from './planner-logic';
@@ -6,6 +7,7 @@ import { applyMovesLocal, planMove } from './planner-logic';
 export interface PlannerApi {
   tasks: PlannerTask[];
   loaded: boolean;
+  prStates: PlannerPrStates;
   onPlannerGet: () => void;
   onPlannerSave: (task: PlannerTask) => void;
   onPlannerReady: (id: string, ready: boolean) => void;
@@ -17,6 +19,7 @@ export interface PlannerApi {
 export function usePlanner(send: (m: ClientMsg) => boolean): PlannerApi {
   const [tasks, setTasks] = useState<PlannerTask[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [prStates, setPrStates] = useState<PlannerPrStates>({});
   const latest = useRef(tasks);
   latest.current = tasks;
 
@@ -45,6 +48,10 @@ export function usePlanner(send: (m: ClientMsg) => boolean): PlannerApi {
   }, [send]);
 
   const onMsg = useCallback((msg: ServerMsg) => {
+    if (msg.t === 'planner-prs') {
+      setPrStates((prev) => ({ ...prev, ...msg.states }));
+      return true;
+    }
     if (msg.t !== 'planner-board') return false;
     setTasks(msg.tasks);
     setLoaded(true);
@@ -52,7 +59,7 @@ export function usePlanner(send: (m: ClientMsg) => boolean): PlannerApi {
   }, []);
 
   return useMemo(
-    () => ({ tasks, loaded, onPlannerGet, onPlannerSave, onPlannerReady, onPlannerDelete, onPlannerMove, onMsg }),
-    [tasks, loaded, onPlannerGet, onPlannerSave, onPlannerReady, onPlannerDelete, onPlannerMove, onMsg],
+    () => ({ tasks, loaded, prStates, onPlannerGet, onPlannerSave, onPlannerReady, onPlannerDelete, onPlannerMove, onMsg }),
+    [tasks, loaded, prStates, onPlannerGet, onPlannerSave, onPlannerReady, onPlannerDelete, onPlannerMove, onMsg],
   );
 }

@@ -28,9 +28,14 @@ export function useTaskEditor(task: PlannerTask, onSave: (t: PlannerTask) => voi
     onSave(finalizeDraft(draft));
     onBack();
   }, [valid, refInvalid, draft, onSave, onBack]);
+  const complete = useCallback(() => {
+    if (!valid || refInvalid) return;
+    onSave(finalizeDraft({ ...draft, column: 'done' }));
+    onBack();
+  }, [valid, refInvalid, draft, onSave, onBack]);
   useEscapeLayer(true, onBack);
   const onKeyDown = useCallback((e: KeyboardEvent) => {
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); save(); }
   }, [save]);
-  return { draft, patch, valid: valid && !refInvalid, refInvalid, save, onKeyDown };
+  return { draft, patch, valid: valid && !refInvalid, refInvalid, save, complete, onKeyDown };
 }

@@ -7,6 +7,7 @@ import type { BoxPowerAction, BoxPowerResult } from './box-power';
 import type { AreaBudget, AreaId, CanvasBoard, CanvasCard, CanvasFlow, CanvasFlowRun, CanvasGraph, CanvasPos, CardPlain, CardStatus, OrchestratorActivity, OrchestratorInfo, SessionPeek, TermStats } from './canvas';
 import type { DepartmentId } from './departments';
 import type { AreaUsage } from './canvas-budget';
+import type { PlannerPrStates } from './planner-prs';
 import type { PlannerMove, PlannerTask, TaskHandoff } from './planner';
 import type { DflDraft, DraftOp } from './dfl-drafts';
 import type { McpsState } from './mcps';
@@ -1280,6 +1281,7 @@ export type ServerMsg =
   | { t: 'graphs'; items: GraphMeta[] }
   | { t: 'canvas-graph'; graph: CanvasGraph }
   | { t: 'planner-board'; tasks: PlannerTask[] }
+  | { t: 'planner-prs'; states: PlannerPrStates }
   | { t: 'orchestrator-info'; info?: OrchestratorInfo }
   | { t: 'orchestrator-activity'; activity: OrchestratorActivity }
   | { t: 'canvas-term-stats'; stats: Record<string, TermStats> }

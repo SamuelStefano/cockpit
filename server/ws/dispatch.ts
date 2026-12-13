@@ -111,7 +111,7 @@ import {
 import { activeFlowRuns } from '../canvas/flow-runs';
 import { startCanvasFlows } from '../canvas/flows';
 import { registerCanvasClient, emitCanvasMsg } from './canvas-clients';
-import { registerPlannerClient, emitPlannerMsg } from './planner-clients';
+import { registerPlannerClient, emitPlannerMsg, sendPlannerPrs } from './planner-clients';
 import { applyHandoff } from '../../shared/task-handoff';
 import { applyMoves, markReady, readTasksChained, readyAttempt, sanitizeTask, updateTasks, upsertTask } from '../planner/store';
 import { CARD_STATUSES, type CanvasBoard, type CardStatus } from '../../shared/canvas';
@@ -506,7 +506,9 @@ export async function handle(ws: WebSocket, msg: ClientMsg, role?: Role, ctx: Ha
     }
     case 'planner-get': {
       registerPlannerClient(ws);
-      send(ws, { t: 'planner-board', tasks: await readTasksChained() });
+      const tasks = await readTasksChained();
+      send(ws, { t: 'planner-board', tasks });
+      void sendPlannerPrs(tasks, [ws]);
       return;
     }
     case 'planner-task-save': {
