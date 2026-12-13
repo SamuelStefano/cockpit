@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -16,7 +16,9 @@ vi.mock('../canvas/cv-liveness', () => ({ readBusyElsewhereSessionIds: vi.fn(asy
 vi.mock('../canvas/orchestrator', () => ({ readOrchestratorSync: () => undefined, isTmuxAliveSync: () => true, paneLostClaudeSync: () => false, tmuxStateSync: () => 'alive' }));
 vi.mock('../terminals', () => ({ hasTerm: vi.fn(() => false), openTerm: vi.fn(() => false), inputTerm: vi.fn() }));
 vi.mock('../db', () => ({ lastUsageOf: () => null }));
-vi.mock('../engine/claude', () => ({
+vi.mock('../engine/claude', async (importOriginal) => ({
+  resolveMode: (await importOriginal<typeof import('../engine/claude')>()).resolveMode,
+  withWorkflowGrant: (await importOriginal<typeof import('../engine/claude')>()).withWorkflowGrant,
   run: vi.fn(() => ({ kill: vi.fn(), send: vi.fn(() => false) })),
   resolveMcpSelection: vi.fn(() => undefined),
 }));
@@ -39,6 +41,7 @@ import { threads, type RunParams, type Thread } from './threads';
 import { classify } from '../engine/triage';
 import { takeAllPending } from './pending';
 import type { WebSocket } from 'ws';
+import { CONFIG } from '../config';
 import { addParked, clearParked, parkedView } from './parked';
 import { run } from '../engine/claude';
 import { broadcast } from './broadcast';
@@ -90,7 +93,8 @@ describe('queue drainer and a turn waiting on a background task', () => {
   function bgWaitTurn(teamHop?: number, params: RunParams = { role: 'admin' }) {
     const send = vi.fn(() => true);
     const raiseHop = vi.fn(() => true);
-    vi.mocked(run).mockReturnValueOnce({ kill: vi.fn(), send, raiseHop });
+    const kill = vi.fn();
+    vi.mocked(run).mockReturnValueOnce({ kill, send, raiseHop });
     startRun({ ...params, ws: null, sessionKey: S, prompt: 'old', resumeId: S, teamHop });
     const opts = vi.mocked(run).mock.calls[0][0];
     const emit = (ev: object) => opts.onEvent(ev as never);
@@ -100,7 +104,7 @@ describe('queue drainer and a turn waiting on a background task', () => {
     vi.mocked(markRunLive).mockClear();
     vi.mocked(clearRunLive).mockClear();
     vi.mocked(run).mockClear();
-    return { send, raiseHop, emit, close: opts.onClose };
+    return { send, raiseHop, kill, emit, close: opts.onClose };
   }
 
   it('raises the live turn to the hop of the bot message it takes', () => {
@@ -169,22 +173,53 @@ describe('queue drainer and a turn waiting on a background task', () => {
     expect(parkedView()).toEqual([]);
   });
 
-  it('leaves a queued item whose role differs from the live process on the queue', () => {
-    const { send } = bgWaitTurn(undefined, { role: 'admin' });
-    addParked(S, { prompt: 'student item', role: 'student', resumeId: S });
-    drainParked();
-    expect(send).not.toHaveBeenCalled();
-    expect(parkedView().map((p) => p.text)).toEqual(['student item']);
-  });
+  // live process params, message params, written onto the live stdin?
+  const cases: [string, RunParams, RunParams, boolean][] = [
+    ['admin process, student message', { role: 'admin' }, { role: 'student' }, false],
+    ['admin process, message without role', { role: 'admin' }, {}, false],
+    ['role-less bot process, admin human message', { botId: 'b1', profile: 'full', teamHop: 1 }, { role: 'admin', botId: 'b1', profile: 'full' }, true],
+    ['unrestricted process, restricted message', { role: 'admin', botId: 'b1', profile: 'full' }, { role: 'admin', botId: 'b1', profile: 'restricted' }, false],
+    ['restricted process, unrestricted message', { role: 'admin', botId: 'b1', profile: 'restricted' }, { role: 'admin', botId: 'b1', profile: 'full' }, true],
+    ['restricted process, restricted plan message', { role: 'admin', botId: 'b1', profile: 'restricted' }, { role: 'admin', botId: 'b1', profile: 'restricted', mode: 'plan' }, false],
+    ['acceptEdits process, plan message', { role: 'admin', mode: 'acceptEdits' }, { role: 'admin', mode: 'plan' }, false],
+    ['plan process, acceptEdits message', { role: 'admin', mode: 'plan' }, { role: 'admin', mode: 'acceptEdits' }, true],
+    ['effective bypass process, message without bypass', { role: 'admin', mode: 'acceptEdits', bypass: true }, { role: 'admin', mode: 'acceptEdits' }, false],
+    ['Workflow granted process, message without it', { role: 'admin', mode: 'acceptEdits', allowWorkflow: true }, { role: 'admin', mode: 'acceptEdits' }, false],
+  ];
+  const bypassOn = (on: boolean) => { CONFIG.allowBypass = on; CONFIG.localOnly = true; };
 
-  it('leaves a restricted item queued behind an unrestricted live process, and runs it with its own profile after', () => {
-    const { send, close } = bgWaitTurn(undefined, { role: 'admin', botId: 'b1', profile: 'full' });
-    addParked(S, { prompt: 'locked bot', role: 'admin', resumeId: S, botId: 'b1', profile: 'restricted' });
-    drainParked();
-    expect(send).not.toHaveBeenCalled();
-    vi.mocked(run).mockReturnValueOnce({ kill: vi.fn(), send: vi.fn(() => true) });
-    close();
-    expect(run).toHaveBeenCalledWith(expect.objectContaining({ prompt: 'locked bot', profile: 'restricted' }));
+  describe('a queued item and the live process permissions', () => {
+    afterEach(() => bypassOn(false));
+    it.each(cases)('%s', (_name, live, msg, writes) => {
+      bypassOn(true);
+      const { send, kill } = bgWaitTurn(live.teamHop, live);
+      addParked(S, { ...msg, prompt: 'next', resumeId: S });
+      drainParked();
+      expect(send).toHaveBeenCalledTimes(writes ? 1 : 0);
+      expect(kill).not.toHaveBeenCalled();
+      expect(parkedView().map((p) => p.text)).toEqual(writes ? [] : ['next']);
+    });
+
+    it('writes when the server refuses bypass and only the raw flag differs', () => {
+      bypassOn(false);
+      const { send } = bgWaitTurn(undefined, { role: 'admin', mode: 'acceptEdits', bypass: true });
+      addParked(S, { role: 'admin', mode: 'acceptEdits', prompt: 'next', resumeId: S });
+      drainParked();
+      expect(send).toHaveBeenCalledWith('next');
+    });
+
+    it('holds a team message (sent without a role) behind an admin process until it closes, then runs it on its own', () => {
+      const { send, close } = bgWaitTurn(undefined, { role: 'admin', botId: 'b1', profile: 'full' });
+      addParked(S, { prompt: 'from bot', resumeId: S, botId: 'b1', profile: 'full', teamHop: 2, teamMsg: true });
+      drainParked();
+      expect(send).not.toHaveBeenCalled();
+      expect(parkedView().map((p) => p.text)).toEqual(['from bot']);
+      vi.mocked(run).mockReturnValueOnce({ kill: vi.fn(), send: vi.fn(() => true) });
+      close();
+      const spawned = vi.mocked(run).mock.calls.find(([o]) => o.prompt === 'from bot')?.[0];
+      expect(spawned).toBeDefined();
+      expect(spawned!.role).toBeUndefined();
+    });
   });
 
   describe('a message sent while the turn waits on a background task', () => {
@@ -194,26 +229,33 @@ describe('queue drainer and a turn waiting on a background task', () => {
       vi.mocked(classify).mockResolvedValue({ action: 'wait', reason: '' } as never);
       takeAllPending(S);
     });
+    afterEach(() => bypassOn(false));
 
-    it('goes onto the live stdin when role and profile match', async () => {
-      const { send } = bgWaitTurn();
-      await routeSend({ ws, sessionKey: S, prompt: 'hi', role: 'admin', msgId: 'm1' });
+    it.each(cases)('%s', async (_name, live, msg, writes) => {
+      bypassOn(true);
+      const { send, kill } = bgWaitTurn(live.teamHop, live);
+      await routeSend({ ...msg, ws, sessionKey: S, prompt: 'hi', msgId: 'm1' });
+      expect(send).toHaveBeenCalledTimes(writes ? 1 : 0);
+      expect(classify).toHaveBeenCalledTimes(writes ? 0 : 1);
+      expect(kill).not.toHaveBeenCalled();
+      expect(takeAllPending(S).map((q) => q.prompt)).toEqual(writes ? [] : ['hi']);
+    });
+
+    it('writes when the server refuses bypass and only the raw flag differs', async () => {
+      bypassOn(false);
+      const { send } = bgWaitTurn(undefined, { role: 'admin', mode: 'acceptEdits', bypass: true });
+      await routeSend({ ws, sessionKey: S, prompt: 'hi', role: 'admin', mode: 'acceptEdits', msgId: 'm1' });
       expect(send).toHaveBeenCalledWith('hi');
       expect(classify).not.toHaveBeenCalled();
     });
 
-    it('is queued, not written, when its role differs', async () => {
-      const { send } = bgWaitTurn();
-      await routeSend({ ws, sessionKey: S, prompt: 'hi', role: 'student', msgId: 'm1' });
-      expect(send).not.toHaveBeenCalled();
-      expect(takeAllPending(S).map((q) => [q.prompt, q.role])).toEqual([['hi', 'student']]);
-    });
-
-    it('is queued, not written, when its profile differs', async () => {
-      const { send } = bgWaitTurn(undefined, { role: 'admin', profile: 'full' });
-      await routeSend({ ws, sessionKey: S, prompt: 'hi', role: 'admin', profile: 'restricted', msgId: 'm1' });
-      expect(send).not.toHaveBeenCalled();
-      expect(takeAllPending(S).map((q) => [q.prompt, q.profile])).toEqual([['hi', 'restricted']]);
+    it('writes an admin message into a team-born process with no triage and no kill, even when triage would say priority', async () => {
+      vi.mocked(classify).mockResolvedValue({ action: 'priority', reason: '' } as never);
+      const { send, kill } = bgWaitTurn(1, { botId: 'b1', profile: 'full', teamHop: 1 });
+      await routeSend({ ws, sessionKey: S, prompt: 'hi', role: 'admin', botId: 'b1', profile: 'full', msgId: 'm1' });
+      expect(send).toHaveBeenCalledWith('hi');
+      expect(classify).not.toHaveBeenCalled();
+      expect(kill).not.toHaveBeenCalled();
     });
   });
 });
