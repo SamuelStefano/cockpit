@@ -17,7 +17,9 @@ export interface TeamMessage {
 }
 
 // A hop-refused message waiting for the owner; names resolved, secrets masked.
-export interface HeldTeamMessage { id: string; from: string; to: string; text: string; ts: number }
+// `masked`: the recipient would get more than `text` shows. It stays listed while
+// `sending` and after a `failure`, until a delivery actually goes through.
+export interface HeldTeamMessage { id: string; from: string; to: string; text: string; ts: number; masked?: boolean; sending?: boolean; failure?: string }
 
 export const MAX_TEAM_HOPS = 6;
 export const MAX_TEAM_MSGS_PER_HOUR = 30;

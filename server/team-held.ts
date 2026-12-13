@@ -15,12 +15,35 @@ interface Held { id: string; from: string; to: string; text: string; ts: number 
 
 const heldFile = () => join(dirname(teamLogFile()), 'team-held.json');
 
+// Each retry needs a fresh id (the outbox drops a logged one), derived from the
+// previous attempt so that every release path still lands on the same file.
+function attemptsOf(heldId: string, log: TeamMessage[]) {
+  let from = heldId;
+  let last: TeamMessage | undefined;
+  for (;;) {
+    const next = resendIdOf(from);
+    const entry = log.find((m) => m.id === next);
+    if (!entry) return { from, next, last };
+    from = next;
+    last = entry;
+  }
+}
+
+const wentOut = (m?: TeamMessage) => m?.status === 'delivered' || m?.status === 'queued';
+
+// Attempts written to the outbox and not yet logged, claimed ones included.
+async function spooledIds(): Promise<Set<string>> {
+  const dirs = [teamOutboxDir(), join(teamOutboxDir(), 'processing')];
+  const names = (await Promise.all(dirs.map((d) => readdir(d).catch(() => [] as string[])))).flat();
+  return new Set(names.filter((n) => n.endsWith('.json')).map((n) => n.split('.')[0]));
+}
+
 async function load(now: number, log: TeamMessage[]): Promise<Held[]> {
   let raw: unknown;
   try { raw = JSON.parse(await readFile(heldFile(), 'utf8')); } catch { return []; }
   if (!Array.isArray(raw)) return [];
   return (raw as Held[]).filter((h) => h && typeof h.id === 'string' && typeof h.text === 'string'
-    && now - h.ts <= HELD_TTL_MS && !hasLogged(log, resendIdOf(h.id)));
+    && now - h.ts <= HELD_TTL_MS && !wentOut(attemptsOf(h.id, log).last));
 }
 
 async function save(items: Held[]): Promise<void> {
@@ -40,10 +63,19 @@ export async function holdMessage(m: Held, log: TeamMessage[], now = Date.now())
 }
 
 export async function listHeld(team: TeamBot[], now = Date.now()): Promise<HeldTeamMessage[]> {
-  const spooled = await readdir(teamOutboxDir()).catch(() => [] as string[]);
-  return (await load(now, await readTeamLog()))
-    .filter((h) => !spooled.includes(`${resendIdOf(h.id)}.json`))
-    .map((h) => ({ id: h.id, from: botName(team, h.from), to: botName(team, h.to), text: redactSecrets(h.text), ts: h.ts }));
+  // Spool before log: an attempt handled in between reads as logged, not as idle.
+  const spooled = await spooledIds();
+  const log = await readTeamLog();
+  return (await load(now, log)).map((h) => {
+    const { next, last } = attemptsOf(h.id, log);
+    const text = redactSecrets(h.text);
+    const sending = spooled.has(next);
+    return {
+      id: h.id, from: botName(team, h.from), to: botName(team, h.to), text, ts: h.ts,
+      ...(text !== h.text ? { masked: true } : {}),
+      ...(sending ? { sending } : last ? { failure: redactSecrets(last.reason ?? 'não consegui entregar') } : {}),
+    };
+  });
 }
 
 export type ReleaseResult = { ok: true; id: string } | { ok: false; reason: string };
@@ -64,19 +96,21 @@ export async function releaseToOutbox(m: { id: string; from: string; to: string;
   return { ok: true, id: next };
 }
 
-export async function deliverHeld(id: unknown, team: TeamBot[], now = Date.now()): Promise<ReleaseResult> {
+// `confirmed`: the owner accepted that a masked text is delivered as written.
+export async function deliverHeld(id: unknown, team: TeamBot[], now = Date.now(), confirmed = false): Promise<ReleaseResult> {
   return withFileLockAsync(heldFile(), async (): Promise<ReleaseResult> => {
+    const spooled = await spooledIds();
     const log = await readTeamLog();
-    const items = await load(now, log);
-    const held = items.find((h) => h.id === id);
+    const held = (await load(now, log)).find((h) => h.id === id);
     if (!held) return { ok: false, reason: 'mensagem não está mais retida' };
+    const { from, next } = attemptsOf(held.id, log);
+    if (spooled.has(next)) return { ok: false, reason: 'entrega em andamento' };
+    if (!confirmed && redactSecrets(held.text) !== held.text) return { ok: false, reason: 'confirme a entrega do possível segredo' };
     // Refused here, it stays held; the outbox would drop it.
     const verdict = judgeTeamMessage({ paused: isTeamPaused(), hop: 1, sentLastHour: sentSince(log, held.from, now - 3_600_000) });
     if (!verdict.ok) return { ok: false, reason: verdict.reason };
     if (!team.some((b) => b.id === held.to)) return { ok: false, reason: 'destinatário não é da equipe' };
-    const released = await releaseToOutbox(held, log, now);
-    await save(items.filter((h) => h.id !== held.id));
-    return released;
+    return releaseToOutbox({ ...held, id: from }, log, now);
   });
 }
 

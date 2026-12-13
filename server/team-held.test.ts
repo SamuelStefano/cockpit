@@ -84,4 +84,28 @@ describe('held team messages', () => {
     await drain();
     expect(await listHeld(team, 2_000)).toHaveLength(MAX_HELD);
   });
+
+  it('stays held with the reason when the delivery fails, and can be retried', async () => {
+    spool();
+    await drain();
+    const [{ id }] = await listHeld(team, 2_000);
+    deliver.mockResolvedValueOnce('failed' as never);
+    await deliverHeld(id, team, 2_000);
+    expect(await listHeld(team, 2_000)).toMatchObject([{ id, sending: true }]);
+    await drain(2_000);
+    expect(await listHeld(team, 3_000)).toMatchObject([{ id, failure: 'não consegui entregar' }]);
+    expect(await deliverHeld(id, team, 3_000)).toMatchObject({ ok: true });
+    await drain(3_000);
+    expect(deliver).toHaveBeenCalledTimes(2);
+    expect(await listHeld(team, 4_000)).toEqual([]);
+  });
+
+  it('only delivers a masked secret once confirmed', async () => {
+    spool({ text: `token ghp_${'a1B2'.repeat(9)}` });
+    await drain();
+    const [held] = await listHeld(team, 2_000);
+    expect(held.masked).toBe(true);
+    expect(await deliverHeld(held.id, team, 2_000)).toMatchObject({ ok: false });
+    expect(await deliverHeld(held.id, team, 2_000, true)).toMatchObject({ ok: true });
+  });
 });

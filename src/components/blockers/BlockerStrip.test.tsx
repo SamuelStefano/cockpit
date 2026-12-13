@@ -52,7 +52,29 @@ describe('BlockerStrip', () => {
     fireEvent.click(screen.getByRole('button', { expanded: false }));
     fireEvent.click(screen.getByText('Entregar'));
     fireEvent.click(screen.getByText('Descartar'));
-    expect(held.onDeliver).toHaveBeenCalledWith('mheld0001');
+    expect(held.onDeliver).toHaveBeenCalledWith('mheld0001', undefined);
     expect(held.onDiscard).toHaveBeenCalledWith('mheld0001');
+  });
+
+  const openHeld = (extra: object) => {
+    const held = { items: [{ id: 'mheld0001', from: 'Ada', to: 'Iris', text: 'retida', ts: Date.now(), ...extra }], onDeliver: vi.fn(), onDiscard: vi.fn() };
+    render(<BlockerStrip {...base} held={held} />);
+    fireEvent.click(screen.getByRole('button', { expanded: false }));
+    return held;
+  };
+
+  it('asks before delivering a text with a masked secret', () => {
+    const held = openHeld({ masked: true });
+    fireEvent.click(screen.getByText('Entregar'));
+    expect(held.onDeliver).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toContain('sem máscara');
+    fireEvent.click(screen.getByText('Entregar o original'));
+    expect(held.onDeliver).toHaveBeenCalledWith('mheld0001', true);
+  });
+
+  it('shows the delivery failure and offers a retry', () => {
+    openHeld({ failure: 'fila cheia' });
+    expect(screen.getByRole('alert').textContent).toContain('fila cheia');
+    expect(screen.getByText('Tentar de novo')).toBeTruthy();
   });
 });

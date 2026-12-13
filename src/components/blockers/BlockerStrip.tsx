@@ -3,6 +3,7 @@ import { Icon } from '../primitives/Icon';
 import type { BlockersApi } from '../../cockpit/useBlockers';
 import type { HeldApi } from '../../cockpit/useHeldMessages';
 import { useBlockerStrip } from './useBlockerStrip';
+import { HeldItem } from './HeldItem';
 
 const NONE: HeldApi['items'] = [];
 
@@ -34,16 +35,7 @@ export function BlockerStrip({ items, visible, unavailable, push, onEnablePush, 
         <div className="max-h-[35dvh] overflow-y-auto overscroll-contain">
           {held?.error && waiting.length > 0 && <p role="alert" className="border-t border-orange-500/20 px-3 py-2 text-red-300">Não entregue: {held.error}</p>}
           <ul>
-            {waiting.map((m) => (
-              <li key={m.id} className="border-t border-orange-500/20 px-3 py-2">
-                <div className="break-words text-[12px] text-(--text-weak)">Mensagem retida · {m.from} → {m.to} · {since(m.ts)}</div>
-                <div className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-(--text)">{m.text}</div>
-                <div className="mt-1.5 flex flex-wrap gap-2">
-                  <Button size="xs" variant="secondary" className="pointer-coarse:min-h-11" onClick={() => held?.onDeliver(m.id)}>Entregar</Button>
-                  <Button size="xs" variant="ghost" className="pointer-coarse:min-h-11" onClick={() => held?.onDiscard(m.id)}>Descartar</Button>
-                </div>
-              </li>
-            ))}
+            {held && waiting.map((m) => <HeldItem key={m.id} message={m} age={since(m.ts)} onDeliver={held.onDeliver} onDiscard={held.onDiscard} />)}
             {sorted.map((b) => (
               <li key={b.id} className="border-t border-orange-500/20 px-3 py-2">
                 <div className="text-[12px] text-(--text-weak)">{b.owner} · {since(b.at)}</div>

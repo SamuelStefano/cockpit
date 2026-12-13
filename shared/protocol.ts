@@ -940,7 +940,7 @@ export type ClientMsg =
   | { t: 'village-panel-get' }
   | { t: 'team-message-resend'; id: string }
   | { t: 'team-held-get' }
-  | { t: 'team-held-deliver'; id: string }
+  | { t: 'team-held-deliver'; id: string; confirmed?: boolean }
   | { t: 'team-held-discard'; id: string }
   | { t: 'planner-task-assign'; id: string; botId: string }
   | { t: 'skill-list' }
