@@ -1,4 +1,4 @@
-import { mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, fstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { TeamBot } from '../../shared/protocol';
@@ -6,6 +6,7 @@ import { botThreadKey } from '../../shared/team';
 import { checkHandoff } from '../../shared/bot-handoff';
 import { isAgentModel } from '../../shared/agents';
 import { lastUsageOf } from '../db';
+import { redactSecrets } from '../redact-secrets';
 import { readAliveSessionIds } from '../canvas/cv-liveness';
 import { sessionPath } from '../sessions/records';
 import { getTeam } from '../team';
@@ -35,12 +36,19 @@ export const DEFAULT_LIMIT = 200_000;
 export const QUIET_MS = 3 * 60_000;
 export const HANDOFF_SLACK_MS = 15 * 60_000;
 export const ASK_EVERY_MS = 6 * 60 * 60_000;
+export const REASK_FLOOR_MS = 30 * 60_000;
+export const QUESTION_QUIET_MS = 60 * 60_000;
+export const MIN_LIMIT = 100_000;
 const TICK_MS = 60_000;
 const TAIL_BYTES = 2_000_000;
 
 export function autoRotateLimit(): number {
   const n = Number(process.env.COCKPIT_AUTOROTATE_TOKENS);
-  return Number.isFinite(n) && n > 0 ? n : DEFAULT_LIMIT;
+  return Number.isFinite(n) && n > 0 ? Math.max(n, MIN_LIMIT) : DEFAULT_LIMIT;
+}
+
+export function autoRotateOff(): boolean {
+  return ['0', 'false', 'off'].includes((process.env.COCKPIT_AUTOROTATE ?? '').trim().toLowerCase());
 }
 
 const statePath = () => process.env.COCKPIT_AUTOROTATE_STATE ?? join(homedir(), '.cockpit', 'autorotate.json');
@@ -51,15 +59,22 @@ export interface RotateInput {
   ctxTokens?: number;
   blocked?: string;
   lastActivity?: number;
+  lastInbound?: number;
+  endsWithQuestion?: boolean;
   handoff?: { ok: boolean; mtime: number };
   askedAt?: number;
 }
 
 export function decideRotation(i: RotateInput): 'wait' | 'ask' | 'rotate' {
   if (i.ctxTokens === undefined || i.ctxTokens < i.limit || i.blocked) return 'wait';
-  if (i.lastActivity === undefined || i.now - i.lastActivity < QUIET_MS) return 'wait';
-  if (i.handoff?.ok && i.handoff.mtime >= i.lastActivity - HANDOFF_SLACK_MS) return 'rotate';
-  if (i.askedAt !== undefined && i.now - i.askedAt < ASK_EVERY_MS) return 'wait';
+  if (i.lastActivity === undefined || i.now - i.lastActivity < (i.endsWithQuestion ? QUESTION_QUIET_MS : QUIET_MS)) return 'wait';
+  // The handoff must have seen every message; the slack only covers the bot's own trailing output.
+  if (i.handoff?.ok && i.lastInbound !== undefined && i.handoff.mtime > i.lastInbound && i.handoff.mtime >= i.lastActivity - HANDOFF_SLACK_MS) return 'rotate';
+  if (i.askedAt !== undefined) {
+    const since = i.now - i.askedAt;
+    const newInbound = i.lastInbound !== undefined && i.lastInbound > i.askedAt;
+    if (since < (newInbound ? REASK_FLOOR_MS : ASK_EVERY_MS)) return 'wait';
+  }
   return 'ask';
 }
 
@@ -104,39 +119,66 @@ export function blockedReason(bot: TeamBot, sid: string): string | undefined {
   }
 }
 
-// A question or plan the human has not answered yet: no prompt came after it.
-export function openPrompt(transcript: string): boolean {
-  let open = false;
+export interface TranscriptState { open: boolean; lastInbound?: number; endsWithQuestion: boolean }
+
+// `open`: a question or plan nobody answered. `lastInbound`: the newest message that
+// reached the bot (person, peer, routine), not counting our own handoff request.
+export function scanTranscript(transcript: string, ownRequest: string, undated: number): TranscriptState {
+  const out: TranscriptState = { open: false, endsWithQuestion: false };
   for (const line of transcript.split('\n')) {
-    let j: { type?: string; isSidechain?: boolean; isMeta?: boolean; message?: { content?: unknown } };
+    let j: {
+      type?: string; isSidechain?: boolean; isMeta?: boolean; timestamp?: string;
+      message?: { content?: unknown }; attachment?: { type?: string; prompt?: unknown };
+    };
     try { j = JSON.parse(line); } catch { continue; }
     if (!j || j.isSidechain || j.isMeta) continue;
-    const c = j.message?.content;
-    const blocks = Array.isArray(c) ? (c as { type?: string; name?: string }[]) : [];
-    if (j.type === 'assistant' && blocks.some((b) => b.type === 'tool_use' && (b.name === 'AskUserQuestion' || b.name === 'ExitPlanMode'))) open = true;
-    else if (j.type === 'user' && (typeof c === 'string' || blocks.some((b) => b.type === 'text'))) {
-      if (!JSON.stringify(c).includes('[Request interrupted')) open = false;
+    const queued = j.type === 'attachment' && j.attachment?.type === 'queued_command';
+    const c = queued ? j.attachment?.prompt : j.message?.content;
+    const blocks = Array.isArray(c) ? (c as { type?: string; name?: string; text?: string }[]) : [];
+    const text = typeof c === 'string' ? c : blocks.filter((b) => b.type === 'text').map((b) => b.text ?? '').join('\n');
+    if (j.type === 'assistant') {
+      if (blocks.some((b) => b.type === 'tool_use' && (b.name === 'AskUserQuestion' || b.name === 'ExitPlanMode'))) out.open = true;
+      if (text.trim()) out.endsWithQuestion = /\?[\s*_`"')\]]*$/.test(text);
+    } else if ((j.type === 'user' || queued) && (typeof c === 'string' || blocks.some((b) => b.type !== 'tool_result'))) {
+      if (text.startsWith('[Request interrupted')) continue;
+      out.open = false;
+      if (text.trim() === ownRequest) continue;
+      const at = Date.parse(j.timestamp ?? '');
+      out.lastInbound = Math.max(out.lastInbound ?? 0, Number.isFinite(at) ? at : undated);
     }
   }
-  return open;
+  return out;
 }
 
-function lastActivityOf(sid: string): number | undefined {
-  const path = sessionPath(sid);
-  if (!path) return undefined;
+export function readTail(path: string, max = TAIL_BYTES): { text: string; mtime: number } {
+  const fd = openSync(path, 'r');
   try {
-    const st = statSync(path);
-    const text = readFileSync(path).subarray(-TAIL_BYTES).toString('utf8');
-    return openPrompt(text) ? undefined : st.mtimeMs;
+    const st = fstatSync(fd);
+    const buf = Buffer.alloc(Math.min(st.size, max));
+    const n = readSync(fd, buf, 0, buf.length, st.size - buf.length);
+    return { text: buf.toString('utf8', 0, n), mtime: st.mtimeMs };
+  } finally {
+    closeSync(fd);
+  }
+}
+
+function transcriptOf(botId: string, sid: string): Pick<RotateInput, 'lastActivity' | 'lastInbound' | 'endsWithQuestion'> {
+  const path = sessionPath(sid);
+  if (!path) return {};
+  try {
+    const { text, mtime } = readTail(path);
+    const { open, lastInbound, endsWithQuestion } = scanTranscript(text, handoffRequest(botId), mtime);
+    return open ? {} : { lastActivity: mtime, lastInbound, endsWithQuestion };
   } catch {
-    return undefined;
+    return {};
   }
 }
 
 function handoffOf(botId: string): RotateInput['handoff'] {
   try {
     const path = handoffPath(botId);
-    return { ok: checkHandoff(readFileSync(path, 'utf8')).ok, mtime: statSync(path).mtimeMs };
+    const text = readFileSync(path, 'utf8');
+    return { ok: checkHandoff(text).ok && redactSecrets(text) === text, mtime: statSync(path).mtimeMs };
   } catch {
     return undefined;
   }
@@ -145,7 +187,7 @@ function handoffOf(botId: string): RotateInput['handoff'] {
 function writeAsked(asked: Record<string, number>): void {
   const path = statePath();
   mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(`${path}.tmp`, JSON.stringify(asked), 'utf8');
+  writeFileSync(`${path}.tmp`, JSON.stringify(asked), { encoding: 'utf8', mode: 0o600 });
   renameSync(`${path}.tmp`, path);
 }
 
@@ -180,7 +222,7 @@ async function askHandoff(team: TeamBot[], bot: TeamBot, sid: string, now: numbe
 
 // One action per tick: handoff turns and cold starts never pile up.
 export async function autoRotateTick(now = Date.now()): Promise<void> {
-  if (process.env.COCKPIT_AUTOROTATE === '0' || isTeamPaused()) return;
+  if (autoRotateOff() || isTeamPaused()) return;
   const team = await getTeam();
   const limit = autoRotateLimit();
   for (const bot of team) {
@@ -193,7 +235,7 @@ export async function autoRotateTick(now = Date.now()): Promise<void> {
     const action = decideRotation({
       now, limit, ctxTokens,
       blocked: alive.includes(sid) ? 'process' : blockedReason(bot, sid),
-      lastActivity: lastActivityOf(sid),
+      ...transcriptOf(bot.id, sid),
       handoff: handoffOf(bot.id),
       askedAt: asked[sid],
     });
