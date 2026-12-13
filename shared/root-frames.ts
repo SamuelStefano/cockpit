@@ -20,6 +20,8 @@ export const ROOT_ONLY: ReadonlySet<ClientMsg['t']> = new Set<ClientMsg['t']>([
   'team-ws-repos-get', 'team-ws-connect',
   'vault-put', 'vault-list', 'vault-rm',
   'incidents-get',
+  // Releasing a hop-held message resets the chain: owner only, on every path.
+  'team-held-get', 'team-held-deliver', 'team-held-discard', 'team-message-resend',
 ]);
 
 // A frame whose own prefix says it belongs to the owner, even if a future one is

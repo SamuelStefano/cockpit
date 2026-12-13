@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { authorize } from './authz';
-import { ROOT_ONLY } from '../../shared/root-frames';
+import { isRootOnlyFrame, ROOT_ONLY } from '../../shared/root-frames';
 
 describe('authorize', () => {
   it('admin may send every message type', () => {
@@ -65,6 +65,15 @@ describe('authorize', () => {
     }
   });
 
+  it('a held message is listed and released by the owner only', () => {
+    for (const t of ['team-held-get', 'team-held-deliver', 'team-held-discard', 'team-message-resend'] as const) {
+      expect(authorize('admin', t, true)).toBe(true);
+      expect(authorize('admin', t)).toBe(false);
+      expect(authorize('student', t, false, true)).toBe(false);
+      expect(isRootOnlyFrame(JSON.stringify({ t }))).toBe(true);
+    }
+  });
+
   it('drop privado é admin-only: student negado nos 4 frames', () => {
     for (const t of ['drop-put', 'drop-list', 'drop-open', 'drop-rm'] as const) {
       expect(authorize('student', t)).toBe(false);
@@ -122,7 +131,7 @@ describe('authorize', () => {
       'agent-add-custom', 'agent-probe-draft', 'provider-probe',
       'claude-import-scan', 'claude-import-apply',
       'versions-restore', 'team-ws-repos-get', 'team-ws-connect',
-      'vault-put', 'vault-list', 'vault-rm', 'incidents-get', 'claude-account-get', 'claude-logout',
+      'vault-put', 'vault-list', 'vault-rm', 'incidents-get', 'team-held-get', 'team-held-deliver', 'team-held-discard', 'team-message-resend', 'claude-account-get', 'claude-logout',
     ] as const;
     expect([...ROOT_ONLY].sort()).toEqual([...owner].sort());
     for (const t of owner) {
@@ -232,7 +241,7 @@ describe('own box frames', () => {
   });
 
   it('student cannot unblock the village round: answer, resume, resend, assign stay admin', () => {
-    for (const t of ['team-talk-send', 'team-pause-set', 'team-message-resend', 'planner-task-assign', 'planner-task-save'] as const) {
+    for (const t of ['team-talk-send', 'team-pause-set', 'planner-task-assign', 'planner-task-save'] as const) {
       expect(authorize('student', t)).toBe(false);
       expect(authorize('admin', t)).toBe(true);
     }

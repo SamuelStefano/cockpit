@@ -333,7 +333,7 @@ function CockpitBody() {
       />
       <ShortcutsHelp open={help} onClose={() => setHelp(false)} />
       <DesktopTitleBar />
-      <BlockerStrip {...cockpit.blockers} />
+      <BlockerStrip {...cockpit.blockers} held={cockpit.held} />
       <div className="flex min-h-0 flex-1">
         {!isMobile && (
           <DesktopShell

@@ -46,6 +46,7 @@ import { sendTalk, sendTalkMessage } from './team-talk';
 import { sendWatch, stopWatch } from './team-watch';
 import { clearBotQuestion, sendTeamPending } from './team-pending-frames';
 import { handleBlockerFrame } from './blocker-frames';
+import { handleHeldFrame } from './held-frames';
 import { sendSessionFile } from './session-file-frames';
 import { sendDeliverable, sendDeliverables } from './deliverables-frames';
 import { saveBotFile, sendBotComputer, sendBotFile, sendBotFiles } from './team-files-frames';
@@ -1034,6 +1035,12 @@ export async function handle(ws: WebSocket, msg: ClientMsg, role?: Role, ctx: Ha
     case 'blocker-done':
     case 'blocker-push-subscribe': {
       handleBlockerFrame(ws, msg);
+      return;
+    }
+    case 'team-held-get':
+    case 'team-held-deliver':
+    case 'team-held-discard': {
+      await handleHeldFrame(ws, msg);
       return;
     }
     case 'team-get': {

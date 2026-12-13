@@ -1,0 +1,87 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { mkdtempSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { TeamBot } from '../shared/protocol';
+
+let outbox = '';
+let n = 0;
+function fresh() {
+  const dir = mkdtempSync(join(tmpdir(), 'deck-team-held-'));
+  outbox = join(dir, 'outbox');
+  mkdirSync(outbox);
+  process.env.COCKPIT_TEAM_OUTBOX = outbox;
+  process.env.COCKPIT_TEAM_LOG = join(dir, 'log.jsonl');
+  process.env.COCKPIT_TEAM_PAUSE = join(dir, 'paused.json');
+}
+fresh();
+
+const { drainOutbox } = await import('./team-outbox');
+const { deliverHeld, discardHeld, listHeld, HELD_TTL_MS, MAX_HELD } = await import('./team-held');
+const { setTeamPaused } = await import('./team-log');
+
+const bot = (id: string, name: string): TeamBot => ({ id, name, label: '', instructions: '', mascot: { shape: 'drop', color: '#22c55e' }, profile: 'full', createdAt: 1, updatedAt: 1 });
+const team = [bot('lead1', 'lead'), bot('ativ1', 'ativ')];
+const spool = (over: Record<string, unknown> = {}) => {
+  const id = `mheld${String(n++).padStart(5, '0')}`;
+  writeFileSync(join(outbox, `${id}.json`), JSON.stringify({ id, from: 'lead1', to: 'ativ1', text: 'oi', hop: 6, ts: 1, ...over }));
+};
+const deliver = vi.fn(async () => 'delivered' as const);
+const drain = (at = 1_000) => drainOutbox({ getTeam: async () => team, deliver, now: () => at }, outbox);
+
+beforeEach(() => { fresh(); deliver.mockClear(); });
+
+describe('held team messages', () => {
+  it('holds a hop refusal once per identical from/to/text', async () => {
+    spool(); spool(); spool({ text: 'outra' });
+    await drain();
+    expect((await listHeld(team, 2_000)).map((h) => [h.from, h.to, h.text])).toEqual([['lead', 'ativ', 'oi'], ['lead', 'ativ', 'outra']]);
+    expect(deliver).not.toHaveBeenCalled();
+  });
+
+  it('does not hold a pause or handoff refusal', async () => {
+    spool({ handoff: { taskId: 't', done: 'a', pending: 'b', reason: 'c', switchPoint: 'd' } });
+    await drain();
+    await setTeamPaused(true);
+    spool({ text: 'pausada' });
+    await drain();
+    expect(await listHeld(team, 2_000)).toEqual([]);
+  });
+
+  it('a double release delivers once, with the hop reset', async () => {
+    spool();
+    await drain();
+    const [{ id }] = await listHeld(team, 2_000);
+    const results = await Promise.all([deliverHeld(id, team, 2_000), deliverHeld(id, team, 2_000)]);
+    expect(results.filter((r) => r.ok)).toHaveLength(1);
+    const files = readdirSync(outbox).filter((f) => f.endsWith('.json'));
+    expect(files).toHaveLength(1);
+    expect(JSON.parse(readFileSync(join(outbox, files[0]), 'utf8'))).toMatchObject({ hop: 1, text: 'oi' });
+    await drain(2_000);
+    expect(deliver).toHaveBeenCalledTimes(1);
+    expect(await listHeld(team, 3_000)).toEqual([]);
+  });
+
+  it('keeps it held while the team is paused', async () => {
+    spool();
+    await drain();
+    await setTeamPaused(true);
+    const [{ id }] = await listHeld(team, 2_000);
+    expect(await deliverHeld(id, team, 2_000)).toMatchObject({ ok: false, reason: 'equipe pausada' });
+    expect(await listHeld(team, 2_000)).toHaveLength(1);
+  });
+
+  it('discards, expires, caps the count and masks secrets', async () => {
+    const secret = `ghp_${'a1B2'.repeat(9)}`;
+    spool({ text: `token ${secret}` });
+    await drain();
+    const [held] = await listHeld(team, 2_000);
+    expect(held.text).not.toContain(secret);
+    expect(await listHeld(team, 2_000 + HELD_TTL_MS)).toEqual([]);
+    await discardHeld(held.id, 2_000);
+    expect(await listHeld(team, 2_000)).toEqual([]);
+    for (let i = 0; i <= MAX_HELD; i++) spool({ text: `m${i}` });
+    await drain();
+    expect(await listHeld(team, 2_000)).toHaveLength(MAX_HELD);
+  });
+});
