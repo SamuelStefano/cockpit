@@ -70,6 +70,18 @@ describe('in-turn queue on disk', () => {
   });
 });
 
+describe('a corrupt queue file', () => {
+  it('records the incident without quoting its content', () => {
+    mkdirSync(pendingDir(), { recursive: true });
+    writeFileSync(join(pendingDir(), `${DEAD}.json`), '{"s1": segredo da conversa');
+    vi.mocked(recordIncident).mockClear();
+    recoverPending();
+    const detail = vi.mocked(recordIncident).mock.calls[0]?.[0].detail ?? '';
+    expect(detail).toContain('invalid-json');
+    expect(detail).not.toContain('segredo');
+  });
+});
+
 describe('scripts/pending-live.sh (deploy condition)', () => {
   it('is empty with no queue or only a dead owner', () => {
     expect(live()).toBe('');

@@ -43,7 +43,7 @@ export function recoverPending(): number {
       // Refused items stay in the claimed file: the next boot tries again.
       if (Object.values(queues).every((q) => !q.length)) unlinkSync(file);
     } catch (e) {
-      recordIncident({ kind: 'run-error', sessionKey: 'pending-recover', detail: `${file}: ${(e as Error).message}`.slice(0, 400) });
+      recordIncident({ kind: 'run-error', sessionKey: 'pending-recover', detail: `${file}: ${e instanceof SyntaxError ? 'invalid-json' : (e as NodeJS.ErrnoException).code ?? 'unknown'}`.slice(0, 400) });
       // An unreadable file expires too.
       try { if (expired(statSync(file).mtimeMs)) { unlinkSync(file); discarded('pending-recover', 'unreadable queue file'); } }
       catch { /* already gone */ }
