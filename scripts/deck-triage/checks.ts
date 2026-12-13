@@ -188,8 +188,7 @@ async function readCapped(res: Response): Promise<string> {
 const preloadPaths = (html: string): string[] =>
   [...html.matchAll(/<link\b[^>]*>/g)]
     .filter(([tag]) => /\brel="modulepreload"/.test(tag))
-    .flatMap(([tag]) => /\bhref="(\/assets\/[A-Za-z0-9._-]+\.js)"/.exec(tag)?.[1] ?? [])
-    .slice(0, MAX_PRELOADS);
+    .flatMap(([tag]) => /\bhref="(\/assets\/[A-Za-z0-9._-]+\.js)"/.exec(tag)?.[1] ?? []);
 
 async function bundleCheck(f: typeof fetch, resolve4: NonNullable<CheckDeps['resolve4']>): Promise<Check> {
   const id: CheckId = 'spa_bundle';
@@ -199,15 +198,20 @@ async function bundleCheck(f: typeof fetch, resolve4: NonNullable<CheckDeps['res
     if (!src) return { id, status: 'fail', detail: 'index.html sem script de entrada' };
     const signal = AbortSignal.timeout(15_000);
     const hostsIn = async (path: string) => {
-      const js = await readCapped(await f(`${SPA_URL}${path}`, { signal, redirect: 'error' }));
+      const res = await f(`${SPA_URL}${path}`, { signal, redirect: 'error' });
+      // A 5xx says nothing about the content; a 404 does break the page, so it is read as usual.
+      if (res.status >= 500) throw new Error(`HTTP ${res.status} em ${path}`);
+      const js = await readCapped(res);
       return { path, hosts: [RELAY_HOSTNAME, RELAY_FALLBACK].filter((h) => js.includes(`wss://${h}`)) };
     };
     let found = [await hostsIn(src)].filter((c) => c.hosts.length);
     if (!found.length) {
-      const chunks = await Promise.allSettled(preloadPaths(html).map(hostsIn));
+      const preloads = preloadPaths(html);
+      const chunks = await Promise.allSettled(preloads.slice(0, MAX_PRELOADS).map(hostsIn));
       found = chunks.flatMap((c) => (c.status === 'fulfilled' && c.value.hosts.length ? [c.value] : []));
       const unread = chunks.find((c) => c.status === 'rejected');
       if (!found.length && unread) throw unread.reason;
+      if (!found.length && preloads.length > MAX_PRELOADS) throw new Error(`só ${MAX_PRELOADS} de ${preloads.length} modulepreload lidos, sem o endereço do relay`);
     }
     const hosts = [...new Set(found.flatMap((c) => c.hosts))];
     if (!hosts.length) return { id, status: 'fail', detail: `${src} e os modulepreload não contêm wss://${RELAY_HOSTNAME}` };

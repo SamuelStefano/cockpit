@@ -20,6 +20,8 @@ máquina tem a chave ssh do relay e as credenciais do Dokploy.
    - 2+ contas com o mesmo `kind` em 10 min (fora os de rotina abaixo);
    - `login-refused`, `unclean-exit` e `js-error` com checagens verdes nunca escalam: são rotina
      (sessão expirada, agente reiniciando, extensão), e queda real de login cai em `login_path`/`auth_flow`.
+   - queda aberta só absorve o relatório que ela explica: `unclean-exit` nunca é absorvido
+     (é a máquina do próprio agente), nem `login-refused` quando só `spa_bundle` falha.
    O resto só vai pro log.
 4. A cada 2 min roda as checagens sintéticas sozinho. Uma queda só é anunciada depois de
    5 min seguidos falhando (um soluço que volta antes disso fica só no log, sem mensagem
