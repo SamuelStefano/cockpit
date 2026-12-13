@@ -26,7 +26,7 @@ vi.mock('./broadcast', () => ({ broadcast: vi.fn() }));
 vi.mock('./team-state-push', () => ({ scheduleTeamStatePush: vi.fn() }));
 
 import { bindBotSession, getTeam, saveBot } from '../team';
-import { ASK_EVERY_MS, HANDOFF_SLACK_MS, QUESTION_QUIET_MS, QUIET_MS, REASK_FLOOR_MS, autoRotateLimit, autoRotateOff, autoRotateTick, decideRotation, handoffRequest, readTail, scanTranscript } from './autorotate';
+import { ASK_EVERY_MS, HANDOFF_SLACK_MS, QUESTION_QUIET_MS, QUIET_MS, REASK_FLOOR_MS, autoRotateLimit, autoRotateOff, autoRotateTick, decideRotation, handoffRequest, readTail, scanTranscript, secretLines } from './autorotate';
 
 const SID = '11111111-1111-1111-1111-111111111111';
 const NOW = 1_800_000_000_000;
@@ -88,6 +88,40 @@ describe('decideRotation', () => {
     const q = { ...base, endsWithQuestion: true };
     expect(decideRotation({ ...q, lastActivity: NOW - QUESTION_QUIET_MS + 1 })).toBe('wait');
     expect(decideRotation({ ...q, lastActivity: NOW - QUESTION_QUIET_MS })).toBe('ask');
+  });
+});
+
+describe('secretLines', () => {
+  const fake = 'hunter' + '22';
+
+  it('gives line numbers, never for a command substitution', () => {
+    expect(secretLines('NODE_AUTH_TOKEN=$(gh auth token)\nexport GH_TOKEN="$(gh auth token)"')).toEqual([]);
+    expect(secretLines(`ok\npassword=${fake}\nNODE_AUTH_TOKEN=$(gh auth token)\ntoken=${fake}`)).toEqual([2, 4]);
+    expect(secretLines(`password=\n${fake}`)).toEqual([2]);
+    expect(secretLines(`TOKEN=$(echo ${fake})`)).toEqual([1]);
+    expect(secretLines(`TOKEN=$(curl -H "Authorization: Bearer ${fake}${fake}" x)`)).toEqual([1]);
+  });
+
+  it('refuses any other substitution and anything glued to the allowed one', () => {
+    for (const line of [
+      `TOKEN=$(curl -u adm:${fake} https://x)`,
+      `DB_PASSWORD=$(mysql -p${fake})`,
+      `API_KEY=$(vault login ${fake})`,
+      `TOKEN=$(/bin/echo ${fake})`,
+      `TOKEN=$(gh auth token)${fake}`,
+      `TOKEN="$(gh auth token)"${fake}`,
+      `TOKEN="$(gh auth token)${fake}"`,
+    ]) expect(secretLines(line), line).toEqual([1]);
+    expect(secretLines('TOKEN=$(gh auth token); ls')).toEqual([]);
+  });
+
+  it('tells the bot where, without the value, and that request is not inbound', async () => {
+    handoff(NOW - HOUR, `estado: x\npassword=${fake}`);
+    await autoRotateTick(NOW);
+    const { prompt } = h.startRun.mock.calls[0][0] as { prompt: string };
+    expect(prompt).toContain('parece conter um segredo (linha 2)');
+    expect(prompt).not.toContain(fake);
+    expect(scanTranscript(entry('user', NOW, prompt), handoffRequest('vegeta1'), 7).lastInbound).toBeUndefined();
   });
 });
 

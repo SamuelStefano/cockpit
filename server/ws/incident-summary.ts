@@ -1,4 +1,6 @@
 import { readFile } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 import type { IncidentGroup, IncidentSummary } from '../../shared/protocol';
 import { INCIDENTS_PATH } from './incidents';
 
@@ -30,7 +32,17 @@ export function summarizeIncidents(jsonl: string, now = Date.now()): IncidentSum
   return { since: since === Infinity ? null : new Date(since).toISOString(), groups: list };
 }
 
+// Same file and line format scripts/incident-ai.sh reads its key from.
+async function hasTriagerKey(): Promise<boolean> {
+  const creds = process.env.COCKPIT_ANTHROPIC_CREDENTIALS || join(homedir(), '.config', 'anthropic', 'credentials');
+  try { return /^ANTHROPIC_API_KEY=./m.test(await readFile(creds, 'utf8')); } catch { return false; }
+}
+
 export async function readIncidentSummary(path = INCIDENTS_PATH): Promise<IncidentSummary> {
+  return { ...await readGroups(path), triagerKey: await hasTriagerKey() };
+}
+
+async function readGroups(path: string): Promise<IncidentSummary> {
   try {
     return summarizeIncidents(await readFile(path, 'utf8'));
   } catch (e) {

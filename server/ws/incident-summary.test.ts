@@ -1,4 +1,7 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { readIncidentSummary, summarizeIncidents } from './incident-summary';
 import { authorize } from './authz';
 import { isRootOnly } from '../../shared/root-frames';
@@ -20,8 +23,21 @@ describe('summarizeIncidents', () => {
   });
 
   it('treats a missing file as empty and another read failure as an error', async () => {
-    expect(await readIncidentSummary('/nonexistent/incidents.jsonl')).toEqual({ since: null, groups: [] });
+    expect(await readIncidentSummary('/nonexistent/incidents.jsonl')).toMatchObject({ since: null, groups: [] });
     expect((await readIncidentSummary('/')).error).toBe(true);
+  });
+
+  it('reports only whether the triager has a key', async () => {
+    const creds = join(mkdtempSync(join(tmpdir(), 'creds-')), 'credentials');
+    vi.stubEnv('COCKPIT_ANTHROPIC_CREDENTIALS', creds);
+    expect((await readIncidentSummary('/nonexistent')).triagerKey).toBe(false);
+    writeFileSync(creds, 'ANTHROPIC_API_KEY=\n');
+    expect((await readIncidentSummary('/nonexistent')).triagerKey).toBe(false);
+    writeFileSync(creds, 'ANTHROPIC_API_KEY=k-test\n');
+    const out = await readIncidentSummary('/nonexistent');
+    expect(out.triagerKey).toBe(true);
+    expect(JSON.stringify(out)).not.toContain('k-test');
+    vi.unstubAllEnvs();
   });
 
   it('is served to the box owner only', () => {

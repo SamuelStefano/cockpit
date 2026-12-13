@@ -142,7 +142,7 @@ export function scanTranscript(transcript: string, ownRequest: string, undated: 
     } else if ((j.type === 'user' || queued) && (typeof c === 'string' || blocks.some((b) => b.type !== 'tool_result'))) {
       if (text.startsWith('[Request interrupted')) continue;
       out.open = false;
-      if (text.trim() === ownRequest) continue;
+      if (text.trim() === ownRequest || text.trim().startsWith(`${ownRequest} ${REFUSED}`)) continue;
       const at = Date.parse(j.timestamp ?? '');
       out.lastInbound = Math.max(out.lastInbound ?? 0, Number.isFinite(at) ? at : undated);
     }
@@ -174,11 +174,33 @@ function transcriptOf(botId: string, sid: string): Pick<RotateInput, 'lastActivi
   }
 }
 
+// Allowlist only: a command with free arguments can carry the literal itself. Anything glued
+// after the `)`, or after its closing quote, would be part of the value.
+const SAFE_SUBSTITUTION = /\$\(gh auth token\)(?=["']?(?:[\s;&,]|$))/g;
+
+export function secretLines(text: string): number[] {
+  const scanned = text.replace(SAFE_SUBSTITUTION, '$$_');
+  if (redactSecrets(scanned) === scanned) return [];
+  const lines = scanned.split('\n');
+  const hits = lines.flatMap((l, i) => (redactSecrets(l) === l ? [] : [i + 1]));
+  if (hits.length) return hits;
+  // A key and its value on different lines only match together.
+  const end = lines.findIndex((_, i) => {
+    const head = lines.slice(0, i + 1).join('\n');
+    return redactSecrets(head) !== head;
+  });
+  return [end + 1];
+}
+
+function refusedLines(botId: string): number[] {
+  try { return secretLines(readFileSync(handoffPath(botId), 'utf8')); } catch { return []; }
+}
+
 function handoffOf(botId: string): RotateInput['handoff'] {
   try {
     const path = handoffPath(botId);
     const text = readFileSync(path, 'utf8');
-    return { ok: checkHandoff(text).ok && redactSecrets(text) === text, mtime: statSync(path).mtimeMs };
+    return { ok: checkHandoff(text).ok && secretLines(text).length === 0, mtime: statSync(path).mtimeMs };
   } catch {
     return undefined;
   }
@@ -191,8 +213,12 @@ function writeAsked(asked: Record<string, number>): void {
   renameSync(`${path}.tmp`, path);
 }
 
-export function handoffRequest(botId: string): string {
-  return `Seu contexto está grande e o Deck vai abrir um chat novo para você. Escreva o handoff em ${handoffPath(botId)}, com até 300 palavras, sem segredos. Não faça mais nada.`;
+const REFUSED = 'O handoff atual foi recusado porque parece conter um segredo';
+
+export function handoffRequest(botId: string, secretAt: number[] = []): string {
+  const base = `Seu contexto está grande e o Deck vai abrir um chat novo para você. Escreva o handoff em ${handoffPath(botId)}, com até 300 palavras, sem segredos. Não faça mais nada.`;
+  if (!secretAt.length) return base;
+  return `${base} ${REFUSED} (linha ${secretAt.join(', ')}). Reescreva sem o valor.`;
 }
 
 async function askHandoff(team: TeamBot[], bot: TeamBot, sid: string, now: number): Promise<boolean> {
@@ -210,7 +236,7 @@ async function askHandoff(team: TeamBot[], bot: TeamBot, sid: string, now: numbe
   writeAsked({ ...recent, [sid]: now });
   // queued: an explicit prompt, so the context hard cap must not reject it.
   startRun({
-    ws: null, sessionKey: key, prompt: handoffRequest(bot.id), resumeId: sid, queued: true, msgId: `autorotate-${now.toString(36)}`,
+    ws: null, sessionKey: key, prompt: handoffRequest(bot.id, refusedLines(bot.id)), resumeId: sid, queued: true, msgId: `autorotate-${now.toString(36)}`,
     mode: turn.mode, model: turn.model, effort: turn.effort ?? 'low', botId: bot.id,
     appendSystemPrompt: turn.appendSystemPrompt, profile: turn.profile,
     ...(denied.length ? { disallowedSkills: denied } : {}),
