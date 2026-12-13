@@ -20,6 +20,12 @@ const actions = (): RondaActions => ({
 describe('RondaPanel', () => {
   afterEach(cleanup);
 
+  it('warns about a date already past in the question', () => {
+    const questions = [{ botId: 'abot', sessionKey: 's', at: Date.parse('2020-01-01T12:00:00-03:00'), questions: [{ question: 'Qual?', header: 'h', multiSelect: false, options: [{ label: 'Qua 02/01' }] }] }];
+    render(<RondaPanel view={{ status: 'live', rows }} count={4} actions={{ bots: [], questions }} onDone={vi.fn()} onClose={vi.fn()} />);
+    expect(screen.getByText('Cita uma data que já passou: 02/01')).toBeTruthy();
+  });
+
   it('shows loading and offline without looking empty', () => {
     render(<RondaPanel view={{ status: 'loading' }} count={null} actions={actions()} onDone={vi.fn()} onClose={vi.fn()} />);
     expect(screen.getByText('Carregando a ronda...')).toBeTruthy();

@@ -17,7 +17,7 @@ export type PanelPauser = 'admin' | 'student';
 export interface PanelPause { paused: boolean; since: number | null; by: PanelPauser | null }
 export interface PanelBlockedHop { id: string; from: string; to: string; hop: number; cause: PanelBlockCause; at: number; resendable: boolean; masked?: boolean }
 // `running` is the live fact; the balloon is only what the house shows on top.
-export interface PanelHouse { agentId: string; running: boolean; balloon: PanelBalloon | null; since: number | null }
+export interface PanelHouse { agentId: string; running: boolean; balloon: PanelBalloon | null; since: number | null; queued?: number }
 // Neither done nor backlog; `unowned` (no bot and no sector) is part of `total`.
 export interface PanelUnownedTask { id: string; since: number }
 export interface PanelOpenTasks { total: number; unowned: number; unownedItems: PanelUnownedTask[] }
@@ -50,6 +50,8 @@ export interface VillagePanelInput {
   log: readonly TeamMessage[];
   // Agent id -> when its open question was asked.
   asking: ReadonlyMap<string, number>;
+  // Agent id -> parked messages its open question is holding back.
+  queued?: ReadonlyMap<string, number>;
   working: (agentId: string) => boolean;
   tasks: readonly Pick<PlannerTask, 'id' | 'createdAt' | 'column' | 'ownerBotId' | 'ownerSector'>[];
   alerts: readonly PanelAlert[];
@@ -73,7 +75,10 @@ export function buildVillagePanel(i: VillagePanelInput): VillagePanel {
     const running = i.working(agentId);
     const house = (balloon: PanelBalloon | null, since: number | null): PanelHouse => ({ agentId, running, balloon, since });
     const askedAt = i.asking.get(agentId);
-    if (askedAt !== undefined) return house('asking', askedAt);
+    if (askedAt !== undefined) {
+      const queued = i.queued?.get(agentId);
+      return { ...house('asking', askedAt), ...(queued ? { queued } : {}) };
+    }
     const last = lastSent.get(agentId);
     if (last?.status === 'blocked' && i.now - last.ts <= PANEL_BALLOON_WINDOW_MS) return house('blocked', last.ts);
     return house(running ? 'working' : null, null);

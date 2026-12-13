@@ -7,7 +7,7 @@ import { readPendingQuestions } from '../team-pending';
 import { readTasksCached, readTeamLogCached } from '../team-state-cache';
 import { readAlertMemory } from '../village/alert-store';
 import { send } from './broadcast';
-import { botLiveCount, botLiveKey } from './runs';
+import { botLiveCount, botLiveKey, queuedBehindQuestions } from './runs';
 import { sharedSnapshot } from './shared-snapshot';
 
 export const VILLAGE_PANEL_CACHE_MS = 1500;
@@ -20,6 +20,7 @@ export async function villagePanelSnapshot(now = Date.now()): Promise<VillagePan
     pause: readTeamPause(),
     log,
     asking: new Map(readPendingQuestions().map((p) => [p.botId, p.at])),
+    queued: queuedBehindQuestions(),
     working: (id) => botLiveCount(id) > 0 || !!botLiveKey(id, sessions.get(id)),
     tasks,
     alerts: memory.open,

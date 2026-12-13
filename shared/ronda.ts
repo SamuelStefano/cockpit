@@ -19,7 +19,7 @@ export function isResendable(m: Pick<TeamMessage, 'text' | 'status'>): boolean {
 }
 
 export type RondaItem =
-  | { kind: 'question'; key: string; agentId: string; since: number }
+  | { kind: 'question'; key: string; agentId: string; since: number; queued?: number }
   | { kind: 'house-blocked'; key: string; agentId: string; since: number }
   | { kind: 'hop'; key: string; msgId: string; from: string; to: string; cause: PanelBlockCause; resendable: boolean; masked?: boolean; since: number }
   | { kind: 'pause'; key: string; by: PanelPauser | null; since: number }
@@ -31,7 +31,7 @@ export function buildRonda(panel: VillagePanel): RondaItem[] {
   const items: RondaItem[] = [];
   const hopSenders = new Set(panel.blocked.items.map((h) => h.from));
   for (const h of panel.houses) {
-    if (h.balloon === 'asking') items.push({ kind: 'question', key: `q:${h.agentId}`, agentId: h.agentId, since: h.since ?? now });
+    if (h.balloon === 'asking') items.push({ kind: 'question', key: `q:${h.agentId}`, agentId: h.agentId, since: h.since ?? now, ...(h.queued ? { queued: h.queued } : {}) });
     else if (h.balloon === 'blocked' && !hopSenders.has(h.agentId)) items.push({ kind: 'house-blocked', key: `b:${h.agentId}`, agentId: h.agentId, since: h.since ?? now });
   }
   for (const h of panel.blocked.items) {

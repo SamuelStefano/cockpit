@@ -32,7 +32,7 @@ import { drainParked, startParkedDrainer } from './runs';
 import { threads } from './threads';
 import { addParked, clearParked, parkedView } from './parked';
 import { run } from '../engine/claude';
-import { runParkedNow, abandonQueueQuestion } from './runs';
+import { runParkedNow, abandonQueueQuestion, queuedBehindQuestions } from './runs';
 import { setAwaiting, clearAwaiting } from './awaiting';
 import { setPendingQuestion, clearPendingQuestion, readPendingQuestions } from '../team-pending';
 import { rotateBot } from '../team-rotate';
@@ -87,6 +87,16 @@ describe('parked messages of a bot', () => {
     abandonQueueQuestion(`bot-${BOT}`);
     drainParked();
     expect(calls()[0]).toMatchObject({ prompt: 'queued', resumeId: NEW });
+  });
+
+  it('counts what an open question holds back, without touching the queue', () => {
+    park('one');
+    park('two');
+    expect(queuedBehindQuestions().size).toBe(0);
+    setPendingQuestion({ botId: BOT, sessionKey: `bot-${BOT}`, questions: [{ question: 'qual?', header: 'h', options: [{ label: 'a', description: '' }] }] as never, at: 1 });
+    expect(queuedBehindQuestions().get(BOT)).toBe(2);
+    expect(parkedView()).toHaveLength(2);
+    expect(readPendingQuestions()).toHaveLength(1);
   });
 
   it('holds the queue while the bot has an open question, until it is forced', () => {

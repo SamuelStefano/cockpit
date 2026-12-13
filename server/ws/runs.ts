@@ -20,7 +20,7 @@ import { summarize } from '../summary';
 import { classify, quickAnswer } from '../engine/triage';
 import { priorityCarry } from './priority-carry';
 import { isAwaiting, clearAwaiting } from './awaiting';
-import { parkedHeads, shiftParked, unshiftParked, addParked, findParked, takeParked, promoteParked, parkedView, isQueuePaused, MAX_PARKED_ATTEMPTS, REJECT_MESSAGE, type ParkedItem } from './parked';
+import { parkedHeads, shiftParked, unshiftParked, addParked, findParked, takeParked, promoteParked, parkedView, isQueuePaused, MAX_PARKED_ATTEMPTS, REJECT_MESSAGE, type ParkedItem, loadParked } from './parked';
 import { resumableId } from './resume';
 import { parseCliTooOld } from '../engine/cli-version-error';
 import { cliUpdater, type CliUpdateResult } from '../engine/cli-update';
@@ -839,6 +839,21 @@ function isQueueAwaiting(sessionKey: string, item: ParkedItem): boolean {
   if (!item.botId) return false;
   const { keys, open } = itemQuestion(sessionKey, { ...item, botId: item.botId });
   return open || [...keys].some(isAwaiting);
+}
+
+// How many parked prompts sit behind each bot's open question: the drainer only
+// looks at the head, so a held head holds its whole queue. Read-only.
+export function queuedBehindQuestions(): Map<string, number> {
+  const out = new Map<string, number>();
+  if (!readPendingQuestions().length) return out;
+  const queues = loadParked();
+  for (const { sessionKey, first } of parkedHeads()) {
+    if (!first.botId) continue;
+    const { item } = botParkedItem(sessionKey, first);
+    if (!itemQuestion(sessionKey, { ...item, botId: first.botId }).open) continue;
+    out.set(first.botId, (out.get(first.botId) ?? 0) + (queues[sessionKey]?.length ?? 0));
+  }
+  return out;
 }
 
 // "Force the queue" abandons the question: drop every latch isQueueAwaiting reads,

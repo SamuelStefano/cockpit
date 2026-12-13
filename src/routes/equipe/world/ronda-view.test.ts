@@ -21,13 +21,13 @@ describe('rondaView', () => {
     expect(rondaView({ status: 'live', panel: empty, receivedAt: NOW, now: NOW }, name, () => undefined)).toEqual({ status: 'live', rows: [] });
   });
 
-  it('rows oldest first with one action each', () => {
+  it('rows questions first, then oldest first, with one action each', () => {
     const v = rondaView({ status: 'live', panel, receivedAt: NOW, now: NOW }, name, (id) => (id === 't1' ? 'Fazer X' : undefined));
     if (v.status !== 'live') throw new Error('not live');
     expect(v.rows.map((r) => [r.title, r.action, r.age])).toEqual([
+      ['A fez uma pergunta', 'answer', 'há 30 min'],
       ['Fazer X', 'assign', 'há 2 d'],
       ['Recado de A para B', 'resend', 'há 2 h'],
-      ['A fez uma pergunta', 'answer', 'há 30 min'],
       ['Equipe pausada', 'resume', 'há 5 min'],
     ]);
   });
