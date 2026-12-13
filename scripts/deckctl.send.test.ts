@@ -13,17 +13,18 @@ const S = '11111111-2222-4333-8444-555555555555';
 type Frame = { t: string; [k: string]: unknown };
 
 // Runs `deckctl send` against a fake backend. `onSend` plays the server's answer.
-async function sendCli(onSend: (m: Frame, ws: WebSocket) => void) {
+async function sendCli(onSend: (m: Frame, ws: WebSocket) => void, busy: string[] = []) {
   const wss = new WebSocketServer({ port: 0 });
   await new Promise<void>((r) => wss.once('listening', r));
   const seen: Frame[] = [];
   wss.on('connection', (ws) => {
-    ws.send(JSON.stringify({ t: 'busy', keys: [] }));
+    ws.send(JSON.stringify({ t: 'busy', keys: busy }));
+    for (const key of busy) ws.send(JSON.stringify({ t: 'replay', sessionKey: key, sessionId: key }));
     ws.on('message', (raw) => {
       const m = JSON.parse(String(raw));
       seen.push(m);
       if (m.t === 'team-get') ws.send(JSON.stringify({ t: 'team', bots: [] }));
-      if (m.t === 'send') onSend(m, ws);
+      if (m.t === 'send' || m.t === 'queue-add') onSend(m, ws);
     });
   });
   const { port } = wss.address() as AddressInfo;
@@ -69,6 +70,15 @@ describe('deckctl send delivery receipt', () => {
     expect(r.code).toBe(0);
     expect(r.out).toContain('queued behind');
     expect(r.out).not.toContain('turn started');
+  }, 30_000);
+
+  it('counts only the recipient queue, not every session on the snapshot', async () => {
+    const item = (sessionKey: string, id: string) => ({ sessionKey, id, text: 'x', at: 1 });
+    const r = await sendCli((_m, ws) => {
+      reply(ws, { t: 'queue', items: [item('other', 'a'), item(S, 'b'), item('other', 'c')], paused: false });
+    }, [S]);
+    expect(r.code).toBe(0);
+    expect(r.out).toContain('queue length: 1)');
   }, 30_000);
 
   it('fails on a reject carrying its msgId', async () => {
