@@ -7,6 +7,7 @@ const runs = vi.hoisted(() => ({
   startRun: vi.fn(),
   routeSend: vi.fn((_opts: unknown) => Promise.resolve()),
   drainParked: vi.fn(),
+  abandonQueueQuestion: vi.fn(),
   runParkedNow: vi.fn(() => ({ ok: true as const })),
   runParkedInBackground: vi.fn(() => ({ forkId: 'f1' })),
   acceptResumeOffer: vi.fn(() => true),
@@ -687,7 +688,7 @@ describe('ações da fila estacionada', () => {
   // o dreno não subia nada — o botão parecia morto.
   it('forçar a fila devolve o snapshot da fila', async () => {
     await handle(ws, { t: 'queue-force', sessionKey: 'k1' } as ClientMsg, 'admin');
-    expect(awaiting.clearAwaiting).toHaveBeenCalledWith('k1');
+    expect(runs.abandonQueueQuestion).toHaveBeenCalledWith('k1');
     expect(bc.broadcast).toHaveBeenCalledWith(expect.objectContaining({ t: 'queue' }));
   });
 });
