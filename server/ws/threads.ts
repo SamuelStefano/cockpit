@@ -94,6 +94,11 @@ export interface Thread {
   // DRAINER pegou sozinho; um run-now continua contando como atendido mesmo
   // saindo com ws:null (o clique aconteceu, só o processo é que é assíncrono).
   parkedForced?: boolean;
+  // Set while `parked` was written onto a live stdin and no output followed yet:
+  // the turn's earlier output says nothing about whether it took this one.
+  injected?: { text: string; lastTool?: ToolCall };
+  holdInjected?: (item: ParkedItem, from: string) => void;
+  dropInjected?: () => void;
   parkedFrom?: string;  // sessão de onde o item saiu — no disparo avulso a chave do turno é a do FORK, e devolver por ela criaria uma fila fantasma
   // Profundidade da cadeia de fluxos do canvas (server/canvas/flows.ts) que
   // ENTREGOU o prompt deste turno — 0/undefined se não veio de um fluxo. Vive

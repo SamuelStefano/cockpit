@@ -51,7 +51,7 @@ import { botThreadKey } from '../../shared/team';
 import { clearBotQuestion } from './team-pending-frames';
 import { readPendingQuestions } from '../team-pending';
 import { botConversation, isQuestionOf } from './bot-conversation';
-import { threads, admitRun, resolveThreadKey, stopSession, stopEpochOf, clearStopEpoch, shouldPreserveLive, runParams, sameParams, type Thread, type RunParams } from './threads';
+import { threads, maxHop, admitRun, resolveThreadKey, stopSession, stopEpochOf, clearStopEpoch, shouldPreserveLive, runParams, sameParams, type Thread, type RunParams } from './threads';
 import { isAreaAdmissionBlocked } from '../canvas/autopause-loop';
 import { enqueuePending, takePendingBatch, takeAllPending, takeBotPending, notePendingResume, isPendingFrozen, framePrompt, type QueuedSend } from './pending';
 import { isBotOriginated, isDeployHeld } from '../deploy-hold';
@@ -388,7 +388,7 @@ export function drainParked(sendNow?: string): void {
 
 function isBgWaiting(liveKey: string): boolean {
   const th = threads.get(liveKey);
-  return !!th?.bgWaitSince && !!th.pendingBgTasks?.length;
+  return !!th?.bgWaitSince && !!th.pendingBgTasks?.length && !th.injected;
 }
 
 // A turn that already answered but whose process stays alive for a background task
@@ -402,9 +402,16 @@ function deliverIntoBgWait(liveKey: string, sessionKey: string): boolean {
   try { item = shiftParked(sessionKey); }
   catch (e) { console.error('[drainParked] shift failed:', (e as Error).message); return false; }
   if (!item) return false;
+  // Off the queue, on the live-runs record until output shows the turn took it.
+  th.holdInjected?.(item, sessionKey);
+  if (item.teamHop !== undefined) {
+    th.params = { ...th.params, teamHop: maxHop([th.params, item as RunParams]) };
+    th.handle.raiseHop?.(item.teamHop);
+  }
   if (!th.handle.send(item.prompt)) {
     try { unshiftParked(sessionKey, item, false); }
     catch (e) { recordIncident({ kind: 'run-error', sessionKey, detail: `drain unshift failed: ${(e as Error).message}`.slice(0, 400) }); }
+    th.dropInjected?.();
     broadcastQueue();
     return false;
   }
@@ -998,7 +1005,7 @@ export function startRun(o: StartRunOptions): 'pane' | 'rejected' | 'parked' | '
     // one), so its queue item was dropped. If that turn produced nothing, the
     // prompt was never consumed — put it back without counting an attempt. When
     // it did produce something, the priority path already carries it forward.
-    if (old.parked && old.tools.length === 0 && !old.text.trim() && !old.thinking.trim()) {
+    if (old.parked && (old.injected || (old.tools.length === 0 && !old.text.trim() && !old.thinking.trim()))) {
       requeueParked(old.parkedFrom ?? sessionKey, old.parked, false);
       old.parked = undefined;
     }
@@ -1031,6 +1038,22 @@ export function startRun(o: StartRunOptions): 'pane' | 'rejected' | 'parked' | '
   let parkedConsumed = false; // o item de fila deste turno já saiu do registro em disco?
   const thread: Thread = { handle: { kill: () => {}, send: () => false }, params, prompt, startedAt: Date.now(), sessionId: forkId ?? resumeId, text: '', thinking: '', tools: [], toolStart: new Map(), taskNotifies: new Map(), tasks: new Map(), taskCreates: new Map(), appTried: new Set(), flowHop };
   threads.set(sessionKey, thread);
+  const recordLive = () => {
+    if (thread.sessionId) markRunLive({ sessionKey, sessionId: thread.sessionId, params: thread.params, startedAt: thread.startedAt, parked: thread.parked, parkedFrom: thread.parkedFrom, flowHop: thread.flowHop });
+  };
+  thread.holdInjected = (item, from) => {
+    thread.parked = item;
+    thread.parkedFrom = from;
+    thread.parkedForced = undefined;
+    thread.injected = { text: thread.text, lastTool: thread.tools.at(-1) };
+    live = true;
+    recordLive();
+  };
+  thread.dropInjected = () => {
+    thread.parked = thread.injected = undefined;
+    live = false;
+    clearRunLive(sessionKey);
+  };
   scheduleTeamStatePush();
   // Any new turn of the bot (a routine, a peer's message) moves its thread past the
   // open question: the card goes read-only, so the roster must stop waiting too.
@@ -1059,7 +1082,11 @@ export function startRun(o: StartRunOptions): 'pane' | 'rejected' | 'parked' | '
       // The turn already answered and only waits on a background task: a restart
       // now must not resume it with "continue where you left off". If the task
       // finishes and the CLI continues, the next frame marks it live again below.
-      if (thread.bgWaitSince) {
+      if (thread.injected && (thread.text !== thread.injected.text || thread.tools.at(-1) !== thread.injected.lastTool)) {
+        thread.parked = thread.injected = undefined;
+        if (live) recordLive();
+      }
+      if (thread.bgWaitSince && !thread.injected) {
         if (live) { live = false; clearRunLive(sessionKey); }
         return;
       }
@@ -1080,7 +1107,7 @@ export function startRun(o: StartRunOptions): 'pane' | 'rejected' | 'parked' | '
       // primeira tool/resposta, some do disco: um restart tardio reenviaria trabalho
       // já feito. Em memória ele continua, porque o veredito de teto de tokens no
       // onClose ainda pode devolvê-lo (ver burnedByQuota).
-      else if (live && thread.parked && !parkedConsumed && (thread.tools.length > 0 || thread.text.trim() !== '')) {
+      else if (live && thread.parked && !thread.injected && !parkedConsumed && (thread.tools.length > 0 || thread.text.trim() !== '')) {
         parkedConsumed = true;
         if (thread.sessionId) markRunLive({ sessionKey, sessionId: thread.sessionId, params: thread.params, startedAt: thread.startedAt, flowHop: thread.flowHop });
       }
@@ -1128,6 +1155,7 @@ export function startRun(o: StartRunOptions): 'pane' | 'rejected' | 'parked' | '
       // item pro topo em vez de perdê-lo (era o prompt "queimado" do bug).
       const parked = thread.parked;
       thread.parked = undefined;
+      const untaken = !!thread.injected;
       // Turno da fila que fechou sem NADA (nem tool, nem texto) não consumiu o prompt,
       // tenha sido teto de tokens ou morte silenciosa do processo. Devolver é sempre
       // melhor que perder: no pior caso o usuário vê o mesmo pedido rodar de novo.
@@ -1146,7 +1174,7 @@ export function startRun(o: StartRunOptions): 'pane' | 'rejected' | 'parked' | '
       // o que sobrou. Sem tentativa contada (ver requeueParked).
       if (parked && thread.budgetStopped) {
         requeueParked(thread.parkedFrom ?? sessionKey, parked, false);
-      } else if (parked && (!produced || authBurned || burnedByQuota({ limited: claudeHeld, tools: thread.tools.length, text: thread.text }))) {
+      } else if (parked && ((untaken && !thread.userStopped) || !produced || authBurned || burnedByQuota({ limited: claudeHeld, tools: thread.tools.length, text: thread.text }))) {
         requeueParked(thread.parkedFrom ?? sessionKey, parked);
       }
       // Turno que morreu no meio sem dizer nada: avisa ANTES do 'done' (a bolha de

@@ -71,6 +71,13 @@ describe('team-mcp', () => {
     expect(files[0]).toBe(`${body.id}.json`);
   });
 
+  it('takes the higher hop from the hop file written after spawn', async () => {
+    const hopFile = join(dir, 'hop');
+    writeFileSync(hopFile, '4');
+    await talk([call('team_send', { to: 'growth-ativacao', text: 'oi' })], [...argv(1), '--hop-file', hopFile]);
+    expect(JSON.parse(readFileSync(join(paths().outbox, spooled()[0]), 'utf8')).hop).toBe(5);
+  });
+
   it('reports the outcome the backend logged', async () => {
     const answered = talk([call('team_send', { to: 'growth-ativacao', text: 'oi' })], argv(0, 3000), () => {
       const t = setInterval(() => {

@@ -18,6 +18,7 @@ function arg(name, fallback) {
 
 const BOT = arg('bot', '');
 const HOP = Math.max(0, Number.parseInt(arg('hop', '0'), 10) || 0);
+const HOP_FILE = arg('hop-file', '');
 const TEAM = arg('team', '');
 const OUTBOX = arg('outbox', '');
 const LOG = arg('log', '');
@@ -34,6 +35,7 @@ function readJson(path, fallback) {
 }
 
 const team = () => { const t = readJson(TEAM, []); return Array.isArray(t) ? t : []; };
+const currentHop = () => Math.max(HOP, Number(readJson(HOP_FILE, 0)) || 0);
 const paused = () => readJson(PAUSE, {})?.paused === true;
 
 function reply(id, result) {
@@ -166,7 +168,7 @@ async function send(args) {
   if (target.id === BOT) return text('Você não pode mandar mensagem pra si mesmo.', true);
   if (!body.trim()) return text('Mensagem vazia.', true);
   if (Buffer.byteLength(body) > MAX_TEXT_BYTES) return text('Mensagem passa de 8KB; resuma.', true);
-  const hop = HOP + 1;
+  const hop = currentHop() + 1;
   const id = `m${Date.now().toString(36)}${randomBytes(4).toString('hex')}`;
   mkdirSync(OUTBOX, { recursive: true });
   const tmp = join(OUTBOX, `.${id}.tmp`);
@@ -212,7 +214,7 @@ async function handoff(args) {
   if (!task) return text(`Não existe a tarefa "${taskId}". Use team_tasks.`, true);
   if (task.ownerBotId && task.ownerBotId !== BOT) return text('Você não é o dono desta tarefa; só o dono atual pode passá-la.', true);
   if (task.ownerBotId === target.id) return text(`${target.name} já é o dono desta tarefa.`, true);
-  const hop = HOP + 1;
+  const hop = currentHop() + 1;
   const id = `m${Date.now().toString(36)}${randomBytes(4).toString('hex')}`;
   mkdirSync(OUTBOX, { recursive: true });
   const tmp = join(OUTBOX, `.${id}.tmp`);

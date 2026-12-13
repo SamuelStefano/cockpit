@@ -91,6 +91,8 @@ export interface RunHandle {
   // bg-wait branch). Returns false when stdin is already closed/the process is
   // finishing — the caller falls back to a normal new run in that race.
   send: (text: string) => boolean;
+  // The team MCP got its hop at spawn; a message written later can only raise it through this file.
+  raiseHop?: (hop: number) => void;
 }
 
 // O teto do cliente é opcional e vem do frame: sem um teto do servidor, omitir o
@@ -155,21 +157,21 @@ export function permissionMcpDef(allowAll = false, restricted = false): Record<s
 
 // Escreve SEMPRE, mesmo sem MCP escolhido: o server de permissão precisa existir no
 // config pra flag apontar pra algo. `picked` nunca sobrescreve o nosso nome.
-export function mcpConfigBody(picked: Record<string, unknown>, allowAll = false, team?: { botId: string; hop?: number }, restricted = false): string {
+export function mcpConfigBody(picked: Record<string, unknown>, allowAll = false, team?: { botId: string; hop?: number; hopFile?: string }, restricted = false): string {
   const servers: Record<string, unknown> = { ...picked, [PERMISSION_MCP_NAME]: permissionMcpDef(allowAll, restricted) };
-  if (team) servers[TEAM_MCP_NAME] = teamMcpDef(team.botId, team.hop ?? 0);
+  if (team) servers[TEAM_MCP_NAME] = teamMcpDef(team.botId, team.hop ?? 0, team.hopFile);
   else delete servers[TEAM_MCP_NAME];
   return JSON.stringify({ mcpServers: servers });
 }
 
 // The claude child runs with minimalEnv, so the MCP it spawns never sees COCKPIT_*:
 // every path goes in argv, resolved here where the env (and the tests') applies.
-export function teamMcpDef(botId: string, hop: number): Record<string, unknown> {
+export function teamMcpDef(botId: string, hop: number, hopFile?: string): Record<string, unknown> {
   const script = join(dirname(fileURLToPath(import.meta.url)), 'team-mcp.mjs');
   return {
     type: 'stdio',
     command: process.execPath,
-    args: [script, '--bot', botId, '--hop', String(hop), '--team', teamFile(), '--outbox', teamOutboxDir(), '--log', teamLogFile(), '--pause', teamPauseFile(), '--planner', plannerFile()],
+    args: [script, '--bot', botId, '--hop', String(hop), '--team', teamFile(), '--outbox', teamOutboxDir(), '--log', teamLogFile(), '--pause', teamPauseFile(), '--planner', plannerFile(), ...(hopFile ? ['--hop-file', hopFile] : [])],
   };
 }
 
@@ -311,16 +313,17 @@ export function run(opts: RunOpts): RunHandle {
   // (definições completas lidas do ~/.claude.json). Sem seleção → sem arquivo →
   // --strict-mcp-config sozinho = zero MCP. mode 600 (pode ter token nos headers).
   let mcpConfigPath: string | undefined;
+  let hopFile: string | undefined;
   {
     // A restricted turn never loads the session's MCPs (nor the '*' sentinel): a
     // remote MCP is a tool surface the workspace rules do not cover.
     const picked = !restricted && opts.mcps?.length ? pickMcpDefs(mcpServerDefsSync(), opts.mcps, role) : {};
     mcpConfigPath = join(tmpdir(), `deck-mcp-${randomBytes(6).toString('hex')}.json`);
     const allowAll = !restricted && resolveMode(mode, { bypass, role }).permissionMode !== 'plan';
-    try { writeFileSync(mcpConfigPath, mcpConfigBody(picked, allowAll, botId ? { botId, hop: teamHop } : undefined, !!restricted), { mode: 0o600 }); }
+    try { writeFileSync(mcpConfigPath, mcpConfigBody(picked, allowAll, botId ? { botId, hop: teamHop, hopFile: (hopFile = `${mcpConfigPath}.hop`) } : undefined, !!restricted), { mode: 0o600 }); }
     catch { mcpConfigPath = undefined; }
   }
-  const cleanupMcp = () => { if (mcpConfigPath) { try { unlinkSync(mcpConfigPath); } catch { /* já removido */ } mcpConfigPath = undefined; } };
+  const cleanupMcp = () => { if (hopFile) { try { unlinkSync(hopFile); } catch { /* never raised */ } } if (mcpConfigPath) { try { unlinkSync(mcpConfigPath); } catch { /* já removido */ } mcpConfigPath = undefined; } };
 
   const built = buildArgs({
     prompt, resumeId, mode, model, effort, maxBudgetUsd, bypass, role, disallowedSkills, forkId, allowWorkflow, appendSystemPrompt, botId, profile,
@@ -447,6 +450,11 @@ export function run(opts: RunOpts): RunHandle {
       if (!stdinOpen || closed) return false;
       try { child.stdin!.write(encodeUserLine(text)); return true; }
       catch { return false; }
+    },
+    raiseHop: (hop: number) => {
+      if (!hopFile || hop <= (teamHop ?? 0)) return;
+      try { writeFileSync(hopFile, String(hop), { mode: 0o600 }); }
+      catch (e) { console.error('[team-hop] write failed:', (e as Error).message); }
     },
     kill: () => {
       killed = true;

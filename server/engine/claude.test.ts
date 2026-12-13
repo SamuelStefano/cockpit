@@ -605,6 +605,20 @@ describe('run: leitura do stream', () => {
     expect(handle.send('tarde demais')).toBe(false);
   });
 
+  it('raiseHop writes the file the team MCP reads, and close removes it', () => {
+    const child = new FakeChild();
+    spawned.child = child;
+    const handle = run({ prompt: 'oi', botId: 'abcd1', teamHop: 1, onEvent: () => {}, onError: () => {}, onClose: () => {} });
+    const { args } = spawned.last!;
+    const config = JSON.parse(readFileSync(args[args.indexOf('--mcp-config') + 1], 'utf8'));
+    const teamArgs: string[] = config.mcpServers[TEAM_MCP_NAME].args;
+    const hopFile = teamArgs[teamArgs.indexOf('--hop-file') + 1];
+    handle.raiseHop!(3);
+    expect(readFileSync(hopFile, 'utf8')).toBe('3');
+    child.emit('close', 0);
+    expect(existsSync(hopFile)).toBe(false);
+  });
+
   it('fecha uma vez só, mesmo com error e close no mesmo spawn', () => {
     start();
     child.emit('error', new Error('spawn claude ENOENT'));
