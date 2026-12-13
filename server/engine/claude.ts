@@ -1,7 +1,7 @@
 import { detachedGroup, killGroup, platformEnv } from '../platform';
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
 import { createInterface } from 'node:readline';
-import { writeFileSync, unlinkSync, readdirSync, statSync } from 'node:fs';
+import { writeFileSync, unlinkSync, readdirSync, statSync, renameSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
@@ -92,7 +92,7 @@ export interface RunHandle {
   // finishing — the caller falls back to a normal new run in that race.
   send: (text: string) => boolean;
   // The team MCP got its hop at spawn; a message written later can only raise it through this file.
-  raiseHop?: (hop: number) => void;
+  raiseHop?: (hop: number) => boolean;
 }
 
 // O teto do cliente é opcional e vem do frame: sem um teto do servidor, omitir o
@@ -314,6 +314,7 @@ export function run(opts: RunOpts): RunHandle {
   // --strict-mcp-config sozinho = zero MCP. mode 600 (pode ter token nos headers).
   let mcpConfigPath: string | undefined;
   let hopFile: string | undefined;
+  let highestHop = teamHop ?? 0;
   {
     // A restricted turn never loads the session's MCPs (nor the '*' sentinel): a
     // remote MCP is a tool surface the workspace rules do not cover.
@@ -452,9 +453,18 @@ export function run(opts: RunOpts): RunHandle {
       catch { return false; }
     },
     raiseHop: (hop: number) => {
-      if (!hopFile || hop <= (teamHop ?? 0)) return;
-      try { writeFileSync(hopFile, String(hop), { mode: 0o600 }); }
-      catch (e) { console.error('[team-hop] write failed:', (e as Error).message); }
+      if (!hopFile || hop <= highestHop) return true;
+      const tmp = `${hopFile}.tmp`;
+      try {
+        writeFileSync(tmp, String(hop), { mode: 0o600 });
+        renameSync(tmp, hopFile);
+      } catch (e) {
+        console.error('[team-hop] write failed:', (e as Error).message);
+        try { unlinkSync(tmp); } catch { /* never written */ }
+        return false;
+      }
+      highestHop = hop;
+      return true;
     },
     kill: () => {
       killed = true;

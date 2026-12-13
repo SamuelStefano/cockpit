@@ -35,7 +35,16 @@ function readJson(path, fallback) {
 }
 
 const team = () => { const t = readJson(TEAM, []); return Array.isArray(t) ? t : []; };
-const currentHop = () => Math.max(HOP, Number(readJson(HOP_FILE, 0)) || 0);
+// No file means nothing raised the hop. A file that cannot be read as a number
+// means it was raised to an unknown value: null, and the caller refuses to send.
+function currentHop() {
+  if (!HOP_FILE) return HOP;
+  let raw;
+  try { raw = readFileSync(HOP_FILE, 'utf8').trim(); }
+  catch (e) { return e.code === 'ENOENT' ? HOP : null; }
+  return /^\d+$/.test(raw) ? Math.max(HOP, Number(raw)) : null;
+}
+const HOP_UNREADABLE = 'Não enviado: não consegui ler o contador de saltos deste turno.';
 const paused = () => readJson(PAUSE, {})?.paused === true;
 
 function reply(id, result) {
@@ -168,7 +177,9 @@ async function send(args) {
   if (target.id === BOT) return text('Você não pode mandar mensagem pra si mesmo.', true);
   if (!body.trim()) return text('Mensagem vazia.', true);
   if (Buffer.byteLength(body) > MAX_TEXT_BYTES) return text('Mensagem passa de 8KB; resuma.', true);
-  const hop = currentHop() + 1;
+  const base = currentHop();
+  if (base === null) return text(HOP_UNREADABLE, true);
+  const hop = base + 1;
   const id = `m${Date.now().toString(36)}${randomBytes(4).toString('hex')}`;
   mkdirSync(OUTBOX, { recursive: true });
   const tmp = join(OUTBOX, `.${id}.tmp`);
@@ -214,7 +225,9 @@ async function handoff(args) {
   if (!task) return text(`Não existe a tarefa "${taskId}". Use team_tasks.`, true);
   if (task.ownerBotId && task.ownerBotId !== BOT) return text('Você não é o dono desta tarefa; só o dono atual pode passá-la.', true);
   if (task.ownerBotId === target.id) return text(`${target.name} já é o dono desta tarefa.`, true);
-  const hop = currentHop() + 1;
+  const base = currentHop();
+  if (base === null) return text(HOP_UNREADABLE, true);
+  const hop = base + 1;
   const id = `m${Date.now().toString(36)}${randomBytes(4).toString('hex')}`;
   mkdirSync(OUTBOX, { recursive: true });
   const tmp = join(OUTBOX, `.${id}.tmp`);

@@ -404,11 +404,11 @@ function deliverIntoBgWait(liveKey: string, sessionKey: string): boolean {
   if (!item) return false;
   // Off the queue, on the live-runs record until output shows the turn took it.
   th.holdInjected?.(item, sessionKey);
-  if (item.teamHop !== undefined) {
-    th.params = { ...th.params, teamHop: maxHop([th.params, item as RunParams]) };
-    th.handle.raiseHop?.(item.teamHop);
-  }
-  if (!th.handle.send(item.prompt)) {
+  const hop = item.teamHop === undefined ? undefined : maxHop([th.params, item as RunParams]);
+  const raised = hop === undefined || th.handle.raiseHop?.(hop) !== false;
+  if (raised && hop !== undefined) th.params = { ...th.params, teamHop: hop };
+  // A hop the team MCP cannot read must not reach the turn: it would send under the old one.
+  if (!raised || !th.handle.send(item.prompt)) {
     try { unshiftParked(sessionKey, item, false); }
     catch (e) { recordIncident({ kind: 'run-error', sessionKey, detail: `drain unshift failed: ${(e as Error).message}`.slice(0, 400) }); }
     th.dropInjected?.();

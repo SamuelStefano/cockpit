@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from 'vitest';
-import { readdirSync, rmSync, readFileSync, existsSync } from 'node:fs';
+import { readdirSync, rmSync, readFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import { homedir } from 'node:os';
 import { EventEmitter } from 'node:events';
@@ -617,6 +617,25 @@ describe('run: leitura do stream', () => {
     expect(readFileSync(hopFile, 'utf8')).toBe('3');
     child.emit('close', 0);
     expect(existsSync(hopFile)).toBe(false);
+  });
+
+  it('raiseHop never lowers the hop and reports a failed write', () => {
+    const child = new FakeChild();
+    spawned.child = child;
+    const handle = run({ prompt: 'oi', botId: 'abcd1', teamHop: 1, onEvent: () => {}, onError: () => {}, onClose: () => {} });
+    const { args } = spawned.last!;
+    const config = JSON.parse(readFileSync(args[args.indexOf('--mcp-config') + 1], 'utf8'));
+    const teamArgs: string[] = config.mcpServers[TEAM_MCP_NAME].args;
+    const hopFile = teamArgs[teamArgs.indexOf('--hop-file') + 1];
+    expect(handle.raiseHop!(5)).toBe(true);
+    expect(handle.raiseHop!(2)).toBe(true);
+    expect(readFileSync(hopFile, 'utf8')).toBe('5');
+    rmSync(hopFile);
+    mkdirSync(hopFile);
+    expect(handle.raiseHop!(6)).toBe(false);
+    expect(existsSync(`${hopFile}.tmp`)).toBe(false);
+    rmSync(hopFile, { recursive: true });
+    child.emit('close', 0);
   });
 
   it('fecha uma vez só, mesmo com error e close no mesmo spawn', () => {

@@ -86,7 +86,7 @@ describe('queue drainer and a turn waiting on a background task', () => {
 
   function bgWaitTurn(teamHop?: number) {
     const send = vi.fn(() => true);
-    const raiseHop = vi.fn();
+    const raiseHop = vi.fn(() => true);
     vi.mocked(run).mockReturnValueOnce({ kill: vi.fn(), send, raiseHop });
     startRun({ ws: null, sessionKey: S, prompt: 'old', resumeId: S, teamHop });
     const opts = vi.mocked(run).mock.calls[0][0];
@@ -106,6 +106,29 @@ describe('queue drainer and a turn waiting on a background task', () => {
     drainParked();
     expect(raiseHop).toHaveBeenCalledWith(4);
     expect(threads.get(S)!.params.teamHop).toBe(4);
+  });
+
+  it('never passes a lower hop for a second item with a lower one', () => {
+    const { raiseHop, emit } = bgWaitTurn(1);
+    for (const [prompt, teamHop] of [['high', 5], ['low', 2]] as const) {
+      addParked(S, { prompt, role: 'admin', resumeId: S, teamHop });
+      drainParked();
+      emit({ out: ` took ${prompt}` });
+      emit({ result: true });
+    }
+    expect(raiseHop.mock.calls).toEqual([[5], [5]]);
+    expect(threads.get(S)!.params.teamHop).toBe(5);
+  });
+
+  it('writes nothing and requeues once when the hop cannot be raised', () => {
+    const { send, raiseHop } = bgWaitTurn(1);
+    raiseHop.mockReturnValue(false);
+    addParked(S, { prompt: 'from bot', role: 'admin', resumeId: S, teamHop: 4 });
+    drainParked();
+    expect(send).not.toHaveBeenCalled();
+    expect(parkedView().map((p) => p.text)).toEqual(['from bot']);
+    expect(threads.get(S)!.parked).toBeUndefined();
+    expect(threads.get(S)!.params.teamHop).toBe(1);
   });
 
   it('keeps the item on the live-runs record until the turn produces output for it', () => {
