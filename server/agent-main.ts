@@ -18,6 +18,7 @@ import { mcpServerDefsSync, claudeReady } from './admin-ops';
 import { refreshClaudeAiConnectors } from './mcp/claudeai-connectors';
 import { getSlashCommands } from './ws/slash';
 import { startParkedDrainer, resumeOrphanRuns } from './ws/runs';
+import { startAutoRotate } from './ws/autorotate';
 import { startVillageRound } from './village/timer';
 import { startVillageAlerts } from './village/alerts';
 import { startTeamMessaging } from './ws/team-deliver';
@@ -430,6 +431,7 @@ export function runAgent(relayUrl: string): void {
   // sem depender de browser aberto — é justamente o ponto: enfileirar à noite e
   // acordar com tudo drenado quando a quota voltou.
   startParkedDrainer();
+  startAutoRotate();
   startVillageRound();
   startVillageAlerts();
   startTeamMessaging();

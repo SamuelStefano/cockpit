@@ -14,7 +14,7 @@ import { withFileLock } from './file-lock';
 // e os handlers queue-* podem rodar no index por loopback, enquanto o drainer roda
 // no agente. Lê o arquivo a cada chamada, como o parked.json: é a fonte de verdade
 // compartilhada entre os processos, e um cache ficaria stale com a escrita do outro.
-const AWAITING_PATH = process.env.COCKPIT_AWAITING ?? join(homedir(), '.cockpit', 'awaiting.json');
+export const AWAITING_PATH = process.env.COCKPIT_AWAITING ?? join(homedir(), '.cockpit', 'awaiting.json');
 
 function load(): Set<string> {
   try {

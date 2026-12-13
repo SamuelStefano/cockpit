@@ -15,7 +15,7 @@ import { billsClaudePlan, isAgentModel } from '../../shared/agents';
 // (setQueuePaused) e o teto de tokens (ws/quota.ts) — fora isso, se está na fila, VAI.
 // Persistida em disco pra sobreviver a restart/reboot da VPS a noite toda.
 
-const PARKED_PATH = process.env.COCKPIT_PARKED ?? join(homedir(), '.cockpit', 'parked.json');
+export const PARKED_PATH = process.env.COCKPIT_PARKED ?? join(homedir(), '.cockpit', 'parked.json');
 // Flag de pausa manual da fila (global). Arquivo próprio pra não colidir com o mapa
 // keyed-por-sessão do parked.json (uma sessão real casa o SESSION_KEY_RE).
 const PAUSE_PATH = process.env.COCKPIT_QUEUE_PAUSE ?? join(homedir(), '.cockpit', 'queue-paused.json');
