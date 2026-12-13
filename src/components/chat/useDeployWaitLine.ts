@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { DeployWait } from '../../../shared/protocol';
 
 export const DEPLOY_WAIT_POLL_MS = 15_000;
+export const DEPLOY_WAIT_MAX_ROWS = 3;
 
 export interface DeployWaitView {
   wait: DeployWait | null;
@@ -19,7 +20,12 @@ export function waitedLabel(since: number | undefined, now: number): string | nu
 export function deployWaitSummary(wait: DeployWait, now: number): string {
   const n = wait.turns.length;
   const turns = wait.checkFailed ? 'turnos desconhecidos' : n === 0 ? 'nenhum turno aberto' : n === 1 ? '1 turno aberto' : `${n} turnos abertos`;
-  return [['Deploy', waitedLabel(wait.since, now) ?? 'esperando'].join(' '), turns, wait.commit].join(' · ');
+  return [['Deploy esperando', waitedLabel(wait.since, now)].filter(Boolean).join(' '), turns].join(' · ');
+}
+
+function outcomeOf(wait: DeployWait): string | null {
+  if (wait.checkFailed || wait.turns.length === 0) return null;
+  return wait.turns.length === 1 ? 'Sai quando terminar' : 'Sai quando terminarem';
 }
 
 export function useDeployWaitLine(view: DeployWaitView) {
@@ -40,5 +46,15 @@ export function useDeployWaitLine(view: DeployWaitView) {
       open: session ? () => open(session.id) : undefined,
     };
   });
-  return { summary: deployWaitSummary(wait, Date.now()), subject: wait.subject, rows, expanded, toggle: () => setExpanded((v) => !v) };
+  const hidden = Math.max(0, rows.length - DEPLOY_WAIT_MAX_ROWS);
+  return {
+    summary: deployWaitSummary(wait, Date.now()),
+    subject: wait.subject,
+    commit: wait.commit,
+    rows: rows.slice(0, DEPLOY_WAIT_MAX_ROWS),
+    more: hidden ? `+${hidden} ${hidden === 1 ? 'outra' : 'outras'}` : null,
+    outcome: outcomeOf(wait),
+    expanded,
+    toggle: () => setExpanded((v) => !v),
+  };
 }
