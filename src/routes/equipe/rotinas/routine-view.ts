@@ -1,5 +1,5 @@
 import type { Cron, TeamBot } from '../../../../shared/protocol';
-import { CRON_TZ, midnightInTz, nextRunAt } from '../../../../shared/cron-schedule';
+import { CRON_TZ, midnightInTz, nextRunAt, type CronRun } from '../../../../shared/cron-schedule';
 import { scheduleToText } from '../../../../shared/schedule-pt';
 
 const DAY = 86_400_000;
@@ -55,7 +55,22 @@ export const failReason = (c: Cron) => REASON[c.lastFire ?? ''] ?? 'não consegu
 
 export interface RunState { tone: 'ok' | 'err' | 'muted'; text: string }
 
+function runResult(r: CronRun): RunState {
+  if (r.outcome !== 'started') return { tone: 'err', text: `falhou · ${r.reason ?? REASON[r.outcome]}` };
+  return r.reason ? { tone: 'muted', text: r.reason } : { tone: 'ok', text: 'entregue' };
+}
+
+// `lastRun` is written before the delivery, so for a recado it proves nothing.
+function recadoState(c: Cron, now: number): RunState {
+  const last = c.history?.at(-1);
+  if (c.lastRun && (!last || last.at < c.lastRun)) return { tone: 'muted', text: `${stamp(c.lastRun, now)} · sem confirmação de entrega` };
+  if (!last) return { tone: 'muted', text: 'ainda não rodou' };
+  const result = runResult(last);
+  return { tone: result.tone, text: `${stamp(last.at, now)} · ${result.text}` };
+}
+
 export function lastRunState(c: Cron, now: number): RunState {
+  if (c.kind === 'recado') return recadoState(c, now);
   if (!c.lastRun) return { tone: 'muted', text: 'ainda não rodou' };
   const at = stamp(c.lastRun, now);
   return failed(c) ? { tone: 'err', text: `${at} · falhou` } : { tone: 'ok', text: `${at} · ok` };
@@ -107,21 +122,24 @@ export function weekCard(crons: Cron[], now: number): SummaryCard {
   return { title: 'Esta semana', sub: n === 0 ? 'Nenhuma execução ainda' : `${n} ${n === 1 ? 'rotina rodou' : 'rotinas rodaram'} · ${ok} ok` };
 }
 
-export interface HistoryItem { id: string; when: string; name: string; result: RunState; failed: boolean; botId?: string }
+export interface HistoryItem { key?: string; id: string; when: string; name: string; result: RunState; failed: boolean; botId?: string }
 
 export function historyOf(crons: Cron[], now: number, limit = 20): HistoryItem[] {
   return crons
-    .filter((c) => c.lastRun)
-    .sort((a, b) => (b.lastRun ?? 0) - (a.lastRun ?? 0))
+    .flatMap<{ at: number; item: HistoryItem }>((c) => {
+      const base = { id: c.id, name: c.name, botId: c.botId };
+      if (c.history?.length) {
+        return c.history.map((r) => {
+          return { at: r.at, item: { ...base, key: `${c.id}:${r.at}`, when: stamp(r.at, now), failed: r.outcome !== 'started', result: runResult(r) } };
+        });
+      }
+      if (!c.lastRun || c.kind === 'recado') return [];
+      const result: RunState = failed(c) ? { tone: 'err', text: `falhou · ${failReason(c)}` } : { tone: 'ok', text: 'ok' };
+      return [{ at: c.lastRun, item: { ...base, when: stamp(c.lastRun, now), failed: failed(c), result } }];
+    })
+    .sort((a, b) => b.at - a.at)
     .slice(0, limit)
-    .map((c) => ({
-      id: c.id,
-      when: stamp(c.lastRun as number, now),
-      name: c.name,
-      failed: failed(c),
-      botId: c.botId,
-      result: failed(c) ? { tone: 'err', text: `falhou · ${failReason(c)}` } : { tone: 'ok', text: 'ok' },
-    }));
+    .map((x) => x.item);
 }
 
 export function canToggleOn(c: Cron, now: number): boolean {

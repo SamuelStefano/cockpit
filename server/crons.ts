@@ -3,7 +3,7 @@ import { readFile, writeFile, mkdir, rename } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, dirname } from 'node:path';
 import type { Cron } from '../shared/protocol';
-import { nextRunAt, isDue, midnightInTz, keptHeldDue, RETRY_DELAY_MS, RETRY_MAX, type CronFireOutcome } from '../shared/cron-schedule';
+import { nextRunAt, isDue, midnightInTz, keptHeldDue, RETRY_DELAY_MS, RETRY_MAX, CRON_HISTORY_MAX, type CronFireOutcome, type CronRun } from '../shared/cron-schedule';
 import { withFileLockAsync } from './ws/file-lock';
 import { isDeployHeld } from './deploy-hold';
 
@@ -55,9 +55,9 @@ export function saveCron(c: Cron): Promise<Cron[]> {
     // lastRun and createdAt are the server's: the browser's list is only fetched on
     // mount, so an edit (or pause/resume) after a fire carried the old lastRun back
     // and isDue turned true again — a second autonomous turn within 30s.
-    const { retryAt: _a, retryCount: _b, lastFire: _c, heldDueAt: _d, ...fresh } = c;
+    const { retryAt: _a, retryCount: _b, lastFire: _c, heldDueAt: _d, history: _e, ...fresh } = c;
     const old = i >= 0 ? all[i] : undefined;
-    if (old) all[i] = { ...fresh, lastRun: old.lastRun, createdAt: old.createdAt, retryAt: old.retryAt, retryCount: old.retryCount, lastFire: old.lastFire, heldDueAt: keptHeldDue(old, fresh) };
+    if (old) all[i] = { ...fresh, lastRun: old.lastRun, createdAt: old.createdAt, retryAt: old.retryAt, retryCount: old.retryCount, lastFire: old.lastFire, history: old.history, heldDueAt: keptHeldDue(old, fresh) };
     else all.push(fresh);
     await writeCrons(all);
     return all;
@@ -102,6 +102,17 @@ export function recordFire(id: string, outcome: CronFireOutcome, now: number): P
     } else {
       delete c.retryAt;
     }
+    await writeCrons(all);
+  });
+}
+
+export function noteCronRun(id: string, run: CronRun): Promise<unknown> {
+  return serialize(async () => {
+    const all = await getCrons();
+    const c = all.find((x) => x.id === id);
+    if (!c) return;
+    c.lastFire = run.outcome;
+    c.history = [...(c.history ?? []), run].slice(-CRON_HISTORY_MAX);
     await writeCrons(all);
   });
 }

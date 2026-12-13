@@ -112,13 +112,19 @@ export function groupTeamTraffic(botId: string, log: TeamMessage[], anchors: num
 
 // The roster preview line for a team message, from the bot's point of view.
 export function trafficLine(botId: string, m: TeamMessage, nameOf: (id: string) => string): string {
-  return m.from === botId ? `Mandou para ${nameOf(m.to)}: ${m.text}` : `Mensagem de ${nameOf(m.from)}: ${m.text}`;
+  return m.from === botId ? `Mandou para ${nameOf(m.to)}: ${m.text}` : `Mensagem de ${m.from === CRON_SENDER ? CRON_NAME : nameOf(m.from)}: ${m.text}`;
 }
 
 // The village round speaks as a system sender, never as a team member's identity.
 export const VILLAGE_SENDER = 'village';
 
+// Sender of a recado cron. Not a valid bot id, so no team member can be it.
+export const CRON_SENDER = '@cron';
+const CRON_NAME = 'Cron automático';
+export const cronSenderName = (cronId: string) => `${CRON_NAME} ${cronId.slice(0, 24)}`;
+
 export function botName(team: Pick<TeamBot, 'id' | 'name'>[], id: string): string {
+  if (id === CRON_SENDER) return CRON_NAME;
   if (id === VILLAGE_SENDER) return 'a Vila';
   return team.find((b) => b.id === id)?.name ?? id;
 }

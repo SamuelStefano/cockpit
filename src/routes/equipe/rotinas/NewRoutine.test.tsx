@@ -42,6 +42,15 @@ describe('NewRoutine', () => {
     expect((screen.getByRole('button', { name: 'Criar rotina' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it('submits a recado when the box is checked', () => {
+    const { onSubmit } = setup();
+    type('O que fazer', 'faça a ronda');
+    type('Quando', 'a cada 25 min');
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'Criar rotina' }));
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ botId: 'l', kind: 'recado' }));
+  });
+
   it('accepts a raw cron expression', () => {
     setup();
     type('Quando', '0 9 * * 1-5');

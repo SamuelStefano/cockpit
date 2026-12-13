@@ -1,7 +1,8 @@
+import { randomBytes } from 'node:crypto';
 import { mkdir, readdir, readFile, rename, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { TeamBot } from '../shared/protocol';
-import { judgeTeamMessage, MAX_TEAM_HOPS, MAX_TEAM_TEXT_BYTES, TEAM_MSG_ID_RE, VILLAGE_SENDER, type TeamMessage, type TeamMessageStatus } from '../shared/team-messages';
+import { judgeTeamMessage, MAX_TEAM_HOPS, MAX_TEAM_TEXT_BYTES, TEAM_MSG_ID_RE, VILLAGE_SENDER, CRON_SENDER, type TeamMessage, type TeamMessageStatus } from '../shared/team-messages';
 import { appendTeamLog, hasLogged, isTeamPaused, readTeamLog, readTeamLogSince, sentSince, teamLogFile, teamLogSize, teamOutboxDir } from './team-log';
 import { holdMessage, noticeHeld, settleHeld } from './team-held';
 import { withFileLockAsync } from './ws/file-lock';
@@ -10,7 +11,9 @@ import { recordWallEvent } from './wall-events';
 // What team-mcp.mjs drops in the outbox, one file per message.
 export interface SpoolHandoff { taskId: string; done: string; pending: string; reason: string; switchPoint: string }
 export interface SpoolTaskDone { taskId: string; summary: string }
-export interface SpoolMessage { id: string; from: string; to: string; text: string; hop: number; ts: number; handoff?: SpoolHandoff; taskDone?: SpoolTaskDone; notice?: true }
+export interface SpoolMessage { id: string; from: string; to: string; text: string; hop: number; ts: number; handoff?: SpoolHandoff; taskDone?: SpoolTaskDone; notice?: true;
+  // Recado cron id. Set only by deliverCron: parseSpool never reads it from a file.
+  cron?: string }
 
 export type HandoffOutcome = { ok: true; text: string } | { ok: false; reason: string };
 
@@ -95,7 +98,7 @@ export function parseSpool(raw: string): SpoolMessage | null {
 }
 
 function invalid(m: SpoolMessage, team: TeamBot[]): string | undefined {
-  if (m.from !== VILLAGE_SENDER && !team.some((b) => b.id === m.from)) return 'remetente não é da equipe';
+  if (!m.cron && m.from !== VILLAGE_SENDER && !team.some((b) => b.id === m.from)) return 'remetente não é da equipe';
   if (!team.some((b) => b.id === m.to)) return 'destinatário não é da equipe';
   if (m.from === m.to) return 'um bot não manda mensagem pra si mesmo';
   if (!m.handoff && !m.text.trim()) return 'mensagem vazia';
@@ -169,6 +172,24 @@ export async function processClaimed(path: string, deps: OutboxDeps): Promise<Te
   await unlink(path).catch(() => {});
   if (entry) deps.emit?.(entry);
   return entry;
+}
+
+export type CronDelivery = { status: TeamMessageStatus | 'skipped'; reason?: string };
+
+// A recado skips the spool (bots can write there) but keeps the brakes, the log and
+// the delivery of a team message. Hop 1: replies to it are hop 2, one less than the
+// budget a routine's turn gets. `queued` is asked under the lock, so two fires of
+// one cron cannot both queue.
+export function deliverCron(c: { id: string; to: string; text: string }, deps: OutboxDeps & { queued: () => boolean }): Promise<CronDelivery> {
+  return withFileLockAsync(teamLogFile(), async (): Promise<CronDelivery> => {
+    if (deps.queued()) return { status: 'skipped', reason: 'a mensagem anterior deste cron ainda está na fila' };
+    const ts = (deps.now ?? Date.now)();
+    const spool: SpoolMessage = { id: `m${ts.toString(36)}${randomBytes(4).toString('hex')}`, from: CRON_SENDER, to: c.to, text: c.text, hop: 1, ts, cron: c.id };
+    const out = await judgeAndDeliver(spool, await deps.getTeam(), await readTeamLog(), deps, ts);
+    const m: TeamMessage = { id: spool.id, from: spool.from, to: spool.to, text: out.text, ts, status: out.status, hop: spool.hop, ...(out.reason ? { reason: out.reason } : {}) };
+    await appendTeamLog(m);
+    return { status: out.status, reason: out.reason };
+  });
 }
 
 let draining = false;

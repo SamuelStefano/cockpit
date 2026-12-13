@@ -6,7 +6,7 @@ import { canToggleOn, historyOf, nameFromPrompt } from './routine-view';
 
 const NOW_TICK_MS = 30_000;
 
-export interface RoutineInput { botId: string; prompt: string; schedule: CronSchedule; retry: boolean }
+export interface RoutineInput { botId: string; prompt: string; schedule: CronSchedule; retry: boolean; kind?: 'recado' }
 
 function newId(): string {
   try { return crypto.randomUUID(); } catch { return `r${Date.now().toString(36)}`; }
@@ -17,6 +17,7 @@ export function buildRoutine(input: RoutineInput, existing: Cron | undefined, no
     ? { ...existing, prompt: input.prompt.trim(), schedule: input.schedule, botId: input.botId }
     : { id, name: nameFromPrompt(input.prompt), prompt: input.prompt.trim(), schedule: input.schedule, enabled: true, createdAt: now, botId: input.botId };
   if (input.retry) base.retry = true; else delete base.retry;
+  if (input.kind) base.kind = input.kind; else delete base.kind;
   return base;
 }
 

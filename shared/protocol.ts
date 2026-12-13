@@ -447,6 +447,8 @@ export interface Cron {
   createdAt: number;
   // Rotina de um bot da Equipe: dispara na thread do bot (`bot-<id>`), com a identidade dele.
   botId?: string;
+  // 'recado': `prompt` is delivered as a message to `botId`'s conversation; nothing else runs.
+  kind?: 'recado';
 }
 // Bot da Equipe: um agente persistente com nome, cargo e mascote, dono de UMA thread
 // contínua (sessionId). Persistido em ~/.cockpit/team.json (server/team.ts).

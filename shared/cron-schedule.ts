@@ -2,6 +2,9 @@ import type { Cron, CronSchedule } from './protocol';
 
 export type CronFireOutcome = 'started' | 'skipped' | 'blocked' | 'bot-busy' | 'bot-gone';
 
+export interface CronRun { at: number; outcome: CronFireOutcome; reason?: string }
+export const CRON_HISTORY_MAX = 20;
+
 declare module './protocol' {
   interface CronSchedule {
     weekdays?: number[];
@@ -13,6 +16,7 @@ declare module './protocol' {
     retryAt?: number;
     lastFire?: CronFireOutcome;
     heldDueAt?: number;
+    history?: CronRun[];
   }
 }
 
