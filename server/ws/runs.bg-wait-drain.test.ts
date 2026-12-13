@@ -33,15 +33,18 @@ vi.mock('../engine/triage', () => ({ classify: vi.fn(), quickAnswer: vi.fn(), ki
 vi.mock('./incidents', () => ({ recordIncident: vi.fn() }));
 vi.mock('./recover', () => ({ markRunLive: vi.fn(), clearRunLive: vi.fn(), takeOrphanRuns: vi.fn(() => []) }));
 
-import { drainParked, startParkedDrainer, startRun } from './runs';
+import { drainParked, routeSend, startParkedDrainer, startRun } from './runs';
 import { markRunLive, clearRunLive } from './recover';
-import { threads, type Thread } from './threads';
+import { threads, type RunParams, type Thread } from './threads';
+import { classify } from '../engine/triage';
+import { takeAllPending } from './pending';
+import type { WebSocket } from 'ws';
 import { addParked, clearParked, parkedView } from './parked';
 import { run } from '../engine/claude';
 import { broadcast } from './broadcast';
 
 function liveThread(extra: Partial<Thread>, send = vi.fn(() => true)) {
-  threads.set(S, { handle: { kill: vi.fn(), send }, sessionId: S, prompt: 'old', ...extra } as unknown as Thread);
+  threads.set(S, { handle: { kill: vi.fn(), send }, sessionId: S, prompt: 'old', params: { role: 'admin' }, ...extra } as unknown as Thread);
   return send;
 }
 
@@ -84,11 +87,11 @@ describe('queue drainer and a turn waiting on a background task', () => {
     expect(run).not.toHaveBeenCalled();
   });
 
-  function bgWaitTurn(teamHop?: number) {
+  function bgWaitTurn(teamHop?: number, params: RunParams = { role: 'admin' }) {
     const send = vi.fn(() => true);
     const raiseHop = vi.fn(() => true);
     vi.mocked(run).mockReturnValueOnce({ kill: vi.fn(), send, raiseHop });
-    startRun({ ws: null, sessionKey: S, prompt: 'old', resumeId: S, teamHop });
+    startRun({ ...params, ws: null, sessionKey: S, prompt: 'old', resumeId: S, teamHop });
     const opts = vi.mocked(run).mock.calls[0][0];
     const emit = (ev: object) => opts.onEvent(ev as never);
     threads.get(S)!.pendingBgTasks = [{ task_id: 't1' }];
@@ -164,5 +167,53 @@ describe('queue drainer and a turn waiting on a background task', () => {
     close();
     expect(run).not.toHaveBeenCalledWith(expect.objectContaining({ prompt: 'next' }));
     expect(parkedView()).toEqual([]);
+  });
+
+  it('leaves a queued item whose role differs from the live process on the queue', () => {
+    const { send } = bgWaitTurn(undefined, { role: 'admin' });
+    addParked(S, { prompt: 'student item', role: 'student', resumeId: S });
+    drainParked();
+    expect(send).not.toHaveBeenCalled();
+    expect(parkedView().map((p) => p.text)).toEqual(['student item']);
+  });
+
+  it('leaves a restricted item queued behind an unrestricted live process, and runs it with its own profile after', () => {
+    const { send, close } = bgWaitTurn(undefined, { role: 'admin', botId: 'b1', profile: 'full' });
+    addParked(S, { prompt: 'locked bot', role: 'admin', resumeId: S, botId: 'b1', profile: 'restricted' });
+    drainParked();
+    expect(send).not.toHaveBeenCalled();
+    vi.mocked(run).mockReturnValueOnce({ kill: vi.fn(), send: vi.fn(() => true) });
+    close();
+    expect(run).toHaveBeenCalledWith(expect.objectContaining({ prompt: 'locked bot', profile: 'restricted' }));
+  });
+
+  describe('a message sent while the turn waits on a background task', () => {
+    const ws = {} as WebSocket;
+    beforeEach(() => {
+      vi.mocked(classify).mockReset();
+      vi.mocked(classify).mockResolvedValue({ action: 'wait', reason: '' } as never);
+      takeAllPending(S);
+    });
+
+    it('goes onto the live stdin when role and profile match', async () => {
+      const { send } = bgWaitTurn();
+      await routeSend({ ws, sessionKey: S, prompt: 'hi', role: 'admin', msgId: 'm1' });
+      expect(send).toHaveBeenCalledWith('hi');
+      expect(classify).not.toHaveBeenCalled();
+    });
+
+    it('is queued, not written, when its role differs', async () => {
+      const { send } = bgWaitTurn();
+      await routeSend({ ws, sessionKey: S, prompt: 'hi', role: 'student', msgId: 'm1' });
+      expect(send).not.toHaveBeenCalled();
+      expect(takeAllPending(S).map((q) => [q.prompt, q.role])).toEqual([['hi', 'student']]);
+    });
+
+    it('is queued, not written, when its profile differs', async () => {
+      const { send } = bgWaitTurn(undefined, { role: 'admin', profile: 'full' });
+      await routeSend({ ws, sessionKey: S, prompt: 'hi', role: 'admin', profile: 'restricted', msgId: 'm1' });
+      expect(send).not.toHaveBeenCalled();
+      expect(takeAllPending(S).map((q) => [q.prompt, q.profile])).toEqual([['hi', 'restricted']]);
+    });
   });
 });

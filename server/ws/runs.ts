@@ -51,7 +51,7 @@ import { botThreadKey } from '../../shared/team';
 import { clearBotQuestion } from './team-pending-frames';
 import { readPendingQuestions } from '../team-pending';
 import { botConversation, isQuestionOf } from './bot-conversation';
-import { threads, maxHop, admitRun, resolveThreadKey, stopSession, stopEpochOf, clearStopEpoch, shouldPreserveLive, runParams, sameParams, type Thread, type RunParams } from './threads';
+import { threads, maxHop, sameAuthority, admitRun, resolveThreadKey, stopSession, stopEpochOf, clearStopEpoch, shouldPreserveLive, runParams, sameParams, type Thread, type RunParams } from './threads';
 import { isAreaAdmissionBlocked } from '../canvas/autopause-loop';
 import { enqueuePending, takePendingBatch, takeAllPending, takeBotPending, notePendingResume, isPendingFrozen, framePrompt, type QueuedSend } from './pending';
 import { isBotOriginated, isDeployHeld } from '../deploy-hold';
@@ -342,7 +342,8 @@ export function drainParked(sendNow?: string): void {
     const pre = ctxVerdict({ sessionId: first.resumeId, sessionKey, usage: getLastPlanUsage() });
     if (billsClaudePlan(first.model) && (pre.kind === 'quota' || pre.kind === 'cold-busy')) continue;
     if (liveKey) {
-      if (deliverIntoBgWait(liveKey, sessionKey)) fired++;
+      // A different role/profile waits for the process to close and spawns its own.
+      if (sameAuthority(first, threads.get(liveKey)!.params) && deliverIntoBgWait(liveKey, sessionKey)) fired++;
       continue;
     }
     // Runs on a 30s timer: a disk error here must not escape as an uncaughtException.
@@ -1517,7 +1518,7 @@ export async function routeSend(o: RouteSendOptions) {
   // triagem, a mensagem entra como o próximo turno da conversa, igual ao
   // terminal. `send` falhar (corrida rara com o fechamento natural do stdin)
   // cai pro caminho normal abaixo, como se o turno tivesse acabado de fechar.
-  if (cur.pendingBgTasks?.length && cur.handle.send(prompt)) {
+  if (cur.pendingBgTasks?.length && sameAuthority(params, cur.params) && cur.handle.send(prompt)) {
     if (msgId) broadcast({ t: 'user', sessionKey, id: msgId, text: prompt, ts: Date.now() });
     cur.prompt = prompt;
     cur.bgWaitSince = undefined;

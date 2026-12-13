@@ -51,6 +51,12 @@ export function sameBotRun(a: RunParams, b: RunParams): boolean {
   return (a.teamHop === undefined) === (b.teamHop === undefined) && sameParams({ ...a, teamHop: 0 }, { ...b, teamHop: 0 });
 }
 
+// Text written onto a live stdin runs with the permissions that process was spawned
+// with, not the message's. Only the two fields the spawn gates on are compared.
+export function sameAuthority(a: RunParams, b: RunParams): boolean {
+  return (a.role === 'admin') === (b.role === 'admin') && (a.profile === 'restricted') === (b.profile === 'restricted');
+}
+
 export function maxHop(items: RunParams[]): number | undefined {
   const hops = items.flatMap((x) => (x.teamHop === undefined ? [] : [x.teamHop]));
   return hops.length ? Math.max(...hops) : undefined;
