@@ -15,7 +15,7 @@ export function TaskPrChip({ task, onComplete }: { task: PlannerTask; onComplete
     <span className="flex flex-wrap items-center gap-1" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
       <Badge tone={CHIP[state].tone}>{CHIP[state].label}</Badge>
       {state === 'merged' && task.column !== 'done' && onComplete && (
-        <Badge tone="orange" title="Mover para concluídas" onClick={onComplete}>Concluir?</Badge>
+        <Badge tone="orange" title="Mover para concluídas" onClick={onComplete} className="relative after:absolute after:-inset-x-1 after:-inset-y-3">Concluir?</Badge>
       )}
     </span>
   );
