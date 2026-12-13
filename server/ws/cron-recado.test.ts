@@ -26,7 +26,7 @@ vi.mock('../team', () => team);
 import { fireRecado } from './cron-recado';
 import { threads } from './threads';
 import { getCrons, saveCron } from '../crons';
-import { readTeamLog, setTeamPaused } from '../team-log';
+import { appendTeamLog, readTeamLog, setTeamPaused } from '../team-log';
 import { processClaimed } from '../team-outbox';
 import { pendingDir } from './pending-store';
 
@@ -88,6 +88,28 @@ describe('recado cron', () => {
     team.getTeam.mockResolvedValue([]);
     expect(await fireRecado(cron)).toBe('bot-gone');
     expect(runs.startRun).toHaveBeenCalledTimes(1);
+  });
+
+  const spend = async (from: string) => {
+    for (let i = 0; i < 30; i++) await appendTeamLog({ id: `m${from.length}spent${i}`, from, to: 'iris1', text: 'x', ts: Date.now(), status: 'delivered', hop: 1 });
+  };
+  const villageNotice = async () => {
+    const path = join(process.env.HOME!, 'n.json');
+    writeFileSync(path, JSON.stringify({ id: 'mnotice123', from: 'village', to: 'iris1', text: 'retida', notice: true }));
+    return processClaimed(path, { getTeam: team.getTeam, deliver: async () => 'delivered' });
+  };
+
+  it('is not dropped when the village budget is spent', async () => {
+    await spend('village');
+    expect(await fireRecado(cron)).toBe('started');
+    expect(await villageNotice()).toMatchObject({ status: 'blocked' });
+  });
+
+  it('has its own bounded hourly budget, which leaves the village\'s alone', async () => {
+    await spend('@cron');
+    expect(await fireRecado(cron)).toBe('skipped');
+    expect((await last())?.reason).toMatch(/teto de 30/);
+    expect(await villageNotice()).toMatchObject({ status: 'delivered' });
   });
 
   it('cannot be spoofed by a spool file, and an edit keeps the history', async () => {
