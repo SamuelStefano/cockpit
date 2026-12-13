@@ -15,7 +15,7 @@ export type PanelBalloon = 'asking' | 'blocked' | 'working';
 export type PanelPauser = 'admin' | 'student';
 
 export interface PanelPause { paused: boolean; since: number | null; by: PanelPauser | null }
-export interface PanelBlockedHop { id: string; from: string; to: string; hop: number; cause: PanelBlockCause; at: number; resendable: boolean }
+export interface PanelBlockedHop { id: string; from: string; to: string; hop: number; cause: PanelBlockCause; at: number; resendable: boolean; masked?: boolean }
 // `running` is the live fact; the balloon is only what the house shows on top.
 export interface PanelHouse { agentId: string; running: boolean; balloon: PanelBalloon | null; since: number | null }
 // Neither done nor backlog; `unowned` (no bot and no sector) is part of `total`.

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import type { TeamBot } from '../shared/protocol';
 import { judgeTeamMessage, MAX_TEAM_HOPS, MAX_TEAM_TEXT_BYTES, TEAM_MSG_ID_RE, VILLAGE_SENDER, type TeamMessage, type TeamMessageStatus } from '../shared/team-messages';
 import { appendTeamLog, hasLogged, isTeamPaused, readTeamLog, readTeamLogSince, sentSince, teamLogFile, teamLogSize, teamOutboxDir } from './team-log';
-import { holdMessage } from './team-held';
+import { holdMessage, settleHeld } from './team-held';
 import { withFileLockAsync } from './ws/file-lock';
 import { recordWallEvent } from './wall-events';
 
@@ -153,6 +153,7 @@ export async function processClaimed(path: string, deps: OutboxDeps): Promise<Te
     const out = await judgeAndDeliver(spool, await deps.getTeam(), log, deps, now());
     const m: TeamMessage = { id: spool.id, from: spool.from, to: spool.to, text: out.text.slice(0, MAX_TEAM_TEXT_BYTES * 2), ts: now(), status: out.status, hop: spool.hop };
     if (out.reason) m.reason = out.reason;
+    await settleHeld(m, now()).catch((e) => console.error('[team-held]', (e as Error).message));
     await appendTeamLog(m);
     if (m.status === 'delivered' || m.status === 'queued') recordWallEvent(m.from, 'spoke', m.ts);
     return m;

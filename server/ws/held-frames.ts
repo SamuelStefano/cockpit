@@ -44,7 +44,7 @@ type HeldMsg = Extract<ClientMsg, { t: 'team-held-get' | 'team-held-deliver' | '
 export async function handleHeldFrame(ws: WebSocket, msg: HeldMsg): Promise<void> {
   let error: string | undefined;
   if (msg.t === 'team-held-deliver') {
-    const r = await deliverHeld(msg.id, await getTeam());
+    const r = await deliverHeld(msg.id, await getTeam(), Date.now(), msg.confirmed === true);
     if (!r.ok) error = r.reason;
   }
   if (msg.t === 'team-held-discard') await discardHeld(msg.id);

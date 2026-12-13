@@ -21,7 +21,7 @@ export function isResendable(m: Pick<TeamMessage, 'text' | 'status'>): boolean {
 export type RondaItem =
   | { kind: 'question'; key: string; agentId: string; since: number }
   | { kind: 'house-blocked'; key: string; agentId: string; since: number }
-  | { kind: 'hop'; key: string; msgId: string; from: string; to: string; cause: PanelBlockCause; resendable: boolean; since: number }
+  | { kind: 'hop'; key: string; msgId: string; from: string; to: string; cause: PanelBlockCause; resendable: boolean; masked?: boolean; since: number }
   | { kind: 'pause'; key: string; by: PanelPauser | null; since: number }
   | { kind: 'task'; key: string; taskId: string; since: number }
   | { kind: 'alert'; key: string; alert: PanelAlertKind; owner: PanelAlertOwner; since: number };
@@ -35,7 +35,7 @@ export function buildRonda(panel: VillagePanel): RondaItem[] {
     else if (h.balloon === 'blocked' && !hopSenders.has(h.agentId)) items.push({ kind: 'house-blocked', key: `b:${h.agentId}`, agentId: h.agentId, since: h.since ?? now });
   }
   for (const h of panel.blocked.items) {
-    items.push({ kind: 'hop', key: `h:${h.id}`, msgId: h.id, from: h.from, to: h.to, cause: h.cause, resendable: h.resendable, since: h.at });
+    items.push({ kind: 'hop', key: `h:${h.id}`, msgId: h.id, from: h.from, to: h.to, cause: h.cause, resendable: h.resendable, ...(h.masked ? { masked: true } : {}), since: h.at });
   }
   if (panel.pause.paused) items.push({ kind: 'pause', key: 'pause', by: panel.pause.by, since: panel.pause.since ?? now });
   for (const t of panel.openTasks.unownedItems) items.push({ kind: 'task', key: `t:${t.id}`, taskId: t.id, since: t.since });

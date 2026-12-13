@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { mkdtempSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readdirSync, readFileSync, writeFileSync, renameSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import type { TeamBot } from '../shared/protocol';
 
 let outbox = '';
@@ -83,5 +83,59 @@ describe('held team messages', () => {
     for (let i = 0; i <= MAX_HELD; i++) spool({ text: `m${i}` });
     await drain();
     expect(await listHeld(team, 2_000)).toHaveLength(MAX_HELD);
+  });
+
+  it('stays held with the reason when the delivery fails, and can be retried', async () => {
+    spool();
+    await drain();
+    const [{ id }] = await listHeld(team, 2_000);
+    deliver.mockResolvedValueOnce('failed' as never);
+    await deliverHeld(id, team, 2_000);
+    expect(await listHeld(team, 2_000)).toMatchObject([{ id, sending: true }]);
+    await drain(2_000);
+    expect(await listHeld(team, 3_000)).toMatchObject([{ id, failure: 'não consegui entregar' }]);
+    expect(await deliverHeld(id, team, 3_000)).toMatchObject({ ok: true });
+    await drain(3_000);
+    expect(deliver).toHaveBeenCalledTimes(2);
+    expect(await listHeld(team, 4_000)).toEqual([]);
+  });
+
+  it('only delivers a masked secret once confirmed', async () => {
+    spool({ text: `token ghp_${'a1B2'.repeat(9)}` });
+    await drain();
+    const [held] = await listHeld(team, 2_000);
+    expect(held.masked).toBe(true);
+    expect(await deliverHeld(held.id, team, 2_000)).toMatchObject({ ok: false });
+    expect(await deliverHeld(held.id, team, 2_000, true)).toMatchObject({ ok: true });
+  });
+
+  const rotateLog = () => renameSync(process.env.COCKPIT_TEAM_LOG!, `${process.env.COCKPIT_TEAM_LOG}.1`);
+  const heldOnDisk = () => readFileSync(join(dirname(process.env.COCKPIT_TEAM_LOG!), 'team-held.json'), 'utf8');
+
+  it('a delivered message never comes back after the log rotates', async () => {
+    spool({ text: 'entregue' });
+    await drain();
+    const [{ id }] = await listHeld(team, 2_000);
+    await deliverHeld(id, team, 2_000);
+    await drain(2_000);
+    expect(heldOnDisk()).not.toContain('entregue');
+    rotateLog();
+    expect(await listHeld(team, 3_000)).toEqual([]);
+    expect(await deliverHeld(id, team, 3_000)).toMatchObject({ ok: false });
+    expect(deliver).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the failed attempt across a rotation', async () => {
+    spool();
+    await drain();
+    const [{ id }] = await listHeld(team, 2_000);
+    deliver.mockResolvedValueOnce('failed' as never);
+    await deliverHeld(id, team, 2_000);
+    await drain(2_000);
+    rotateLog();
+    expect(await listHeld(team, 3_000)).toMatchObject([{ failure: 'não consegui entregar' }]);
+    expect(await deliverHeld(id, team, 3_000)).toMatchObject({ ok: true });
+    await drain(3_000);
+    expect(await listHeld(team, 4_000)).toEqual([]);
   });
 });
