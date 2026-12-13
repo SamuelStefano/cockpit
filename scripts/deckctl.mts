@@ -2269,10 +2269,12 @@ async function main(): Promise<void> {
 // (npx tsx scripts/deckctl.mts …, or the ~/bin/deckctl wrapper) does.
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   // A reader that closes early (`deckctl task list | head`) is not a failure.
+  // Never exit from here: a write can break before the command's mutation is
+  // sent (`send` notes the rotated session on stderr first). Dropping the output
+  // and letting the command finish keeps its own exit code.
   for (const stream of [process.stdout, process.stderr]) {
     stream.on('error', (e: NodeJS.ErrnoException) => {
-      if (e.code === 'EPIPE') process.exit(0);
-      throw e;
+      if (e.code !== 'EPIPE') throw e;
     });
   }
   main().catch((e) => fail(e instanceof Error ? e.message : String(e)));

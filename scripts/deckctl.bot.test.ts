@@ -14,7 +14,7 @@ const S = '11111111-2222-4333-8444-555555555555';
 type Frame = { t: string; [k: string]: unknown };
 const reply = (ws: WebSocket, m: object) => ws.send(JSON.stringify(m));
 
-async function cli(args: string[], handle: (m: Frame, ws: WebSocket) => void, opts: { busy?: string[]; closeStdout?: boolean } = {}) {
+async function cli(args: string[], handle: (m: Frame, ws: WebSocket) => void, opts: { busy?: string[]; closeStdout?: boolean; closeStderr?: boolean } = {}) {
   const wss = new WebSocketServer({ port: 0 });
   await new Promise<void>((r) => wss.once('listening', r));
   const seen: Frame[] = [];
@@ -34,7 +34,8 @@ async function cli(args: string[], handle: (m: Frame, ws: WebSocket) => void, op
       let err = '';
       if (opts.closeStdout) p.stdout.destroy();
       else p.stdout.on('data', (d) => { out += d; });
-      p.stderr.on('data', (d) => { err += d; });
+      if (opts.closeStderr) p.stderr.destroy();
+      else p.stderr.on('data', (d) => { err += d; });
       p.on('close', (code) => done({ code, out, err }));
     });
     return { ...r, seen };
@@ -95,4 +96,18 @@ describe('deckctl with a closed stdout', () => {
     expect(r.err).toBe('');
     expect(r.code).toBe(0);
   }, 30_000);
+
+  for (const closed of ['closeStderr', 'closeStdout'] as const) {
+    it(`still delivers a send with ${closed}`, async () => {
+      const r = await cli(['send', S, 'hello'], (m, ws) => {
+        if (m.t === 'team-get') reply(ws, { t: 'team', bots: [{ ...iris, sessionId: '99999999-2222-4333-8444-555555555555', previousSessionIds: [S] }] });
+        if (m.t === 'send') {
+          reply(ws, { t: 'user', sessionKey: m.sessionKey, id: m.msgId, text: m.text, ts: 1 });
+          reply(ws, { t: 'started', sessionKey: m.sessionKey });
+        }
+      }, { [closed]: true });
+      expect(r.seen.filter((m) => m.t === 'send')).toHaveLength(1);
+      expect(r.code).toBe(0);
+    }, 30_000);
+  }
 });
