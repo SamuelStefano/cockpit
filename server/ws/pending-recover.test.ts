@@ -94,8 +94,12 @@ describe('scripts/pending-live.sh (deploy condition)', () => {
     expect(live()).toContain(`${ownerId()}.json`);
   });
 
-  it('is wired into deploy-when-idle.sh', () => {
+  it('is wired into deploy-when-idle.sh through box-busy.sh', () => {
+    const busy = readFileSync(new URL('../../scripts/box-busy.sh', import.meta.url).pathname, 'utf8');
+    expect(busy).toContain('pending-live.sh');
     const src = readFileSync(new URL('../../scripts/deploy-when-idle.sh', import.meta.url).pathname, 'utf8');
-    expect(src).toContain('[ -n "$(bash "$REPO/scripts/pending-live.sh")" ] && continue');
+    expect(src).toContain('BUSY=${BOX_BUSY:-$REPO/scripts/box-busy.sh}');
+    expect(src).toContain('out=$(bash "$BUSY" 2>&1)');
+    expect(src).toContain('if box_busy; then');
   });
 });

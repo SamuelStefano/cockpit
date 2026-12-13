@@ -17,6 +17,7 @@ import { addParked } from './parked';
 import { resumableId } from './resume';
 import { botLiveKey, isDrainerEnabled, startRun } from './runs';
 import { threads, type RunParams } from './threads';
+import { isDeployHeld } from '../deploy-hold';
 
 function park(key: string, params: RunParams & { teamMsg?: boolean }, prompt: string, resumeId: string | undefined): Delivery {
   try { return 'reject' in addParked(key, { ...params, prompt, resumeId }) ? 'failed' : 'queued'; }
@@ -73,7 +74,7 @@ export async function deliverTeamMessage(m: SpoolMessage, team: TeamBot[]): Prom
 // Both Deck processes run this: the rename claim picks who delivers, and each
 // process broadcasts from the shared log so every tab sees every message.
 export function startTeamMessaging(): void {
-  startTeamOutbox({ getTeam, deliver: deliverTeamMessage, applyHandoff: (m, team) => applyBotHandoff(m, team), applyTaskDone: (m, team) => applyTaskDone(m, team) }, (item) => {
+  startTeamOutbox({ getTeam, held: isDeployHeld, deliver: deliverTeamMessage, applyHandoff: (m, team) => applyBotHandoff(m, team), applyTaskDone: (m, team) => applyTaskDone(m, team) }, (item) => {
     broadcast({ t: 'team-message', item });
     scheduleTeamStatePush();
   });

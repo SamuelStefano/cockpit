@@ -12,6 +12,7 @@ declare module './protocol' {
     retryCount?: number;
     retryAt?: number;
     lastFire?: CronFireOutcome;
+    heldDueAt?: number;
   }
 }
 
@@ -95,10 +96,21 @@ export function scheduleValid(s: CronSchedule | undefined): boolean {
   return false;
 }
 
+// A slot held by a deploy hold survives an edit only while the cron stays enabled on
+// the same schedule. Kept across a pause, resuming days later fired it at once.
+export function keptHeldDue(old: Cron, next: Cron): number | undefined {
+  const key = ({ kind, atMinute, everyMinutes, atMs, weekdays, monthDay }: CronSchedule) =>
+    JSON.stringify([kind, atMinute, everyMinutes, atMs, [...(weekdays ?? [])].sort(), monthDay || 0]);
+  return old.enabled && next.enabled && key(old.schedule) === key(next.schedule) ? old.heldDueAt : undefined;
+}
+
 // Está vencido AGORA (deve disparar)?
 export function isDue(c: Cron, now: number): boolean {
   if (!c.enabled) return false;
   if (c.retryAt && now >= c.retryAt) return true;
+  // A slot that came due while a deploy hold kept the scheduler quiet: a daily cron
+  // held across midnight would otherwise find "today's" slot still ahead and skip a day.
+  if (c.heldDueAt && (!c.lastRun || c.lastRun < c.heldDueAt)) return true;
   // lastRun < atMs (em vez de "nunca rodou") pra reagendar um one-shot já disparado
   // pra uma data futura voltar a valer.
   if (c.schedule.kind === 'once') {

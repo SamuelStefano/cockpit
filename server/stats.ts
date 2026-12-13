@@ -14,6 +14,7 @@ export interface Stats {
   disk: { used: number; total: number };       // bytes (filesystem do HOME)
   load: number;                // load average 1min
   saturated?: { cpu: boolean; mem: boolean; seconds: number }; // watchdog (#103), preenchido no loop de ws
+  deployHoldUntil?: number; // deploy hold deadline (ms), filled in the ws loop
 }
 
 type CpuSample = { total: number; idle: number };

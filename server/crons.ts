@@ -3,8 +3,9 @@ import { readFile, writeFile, mkdir, rename } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, dirname } from 'node:path';
 import type { Cron } from '../shared/protocol';
-import { nextRunAt, isDue, RETRY_DELAY_MS, RETRY_MAX, type CronFireOutcome } from '../shared/cron-schedule';
+import { nextRunAt, isDue, midnightInTz, keptHeldDue, RETRY_DELAY_MS, RETRY_MAX, type CronFireOutcome } from '../shared/cron-schedule';
 import { withFileLockAsync } from './ws/file-lock';
+import { isDeployHeld } from './deploy-hold';
 
 export { nextRunAt, isDue };
 
@@ -54,9 +55,9 @@ export function saveCron(c: Cron): Promise<Cron[]> {
     // lastRun and createdAt are the server's: the browser's list is only fetched on
     // mount, so an edit (or pause/resume) after a fire carried the old lastRun back
     // and isDue turned true again — a second autonomous turn within 30s.
-    const { retryAt: _a, retryCount: _b, lastFire: _c, ...fresh } = c;
+    const { retryAt: _a, retryCount: _b, lastFire: _c, heldDueAt: _d, ...fresh } = c;
     const old = i >= 0 ? all[i] : undefined;
-    if (old) all[i] = { ...fresh, lastRun: old.lastRun, createdAt: old.createdAt, retryAt: old.retryAt, retryCount: old.retryCount, lastFire: old.lastFire };
+    if (old) all[i] = { ...fresh, lastRun: old.lastRun, createdAt: old.createdAt, retryAt: old.retryAt, retryCount: old.retryCount, lastFire: old.lastFire, heldDueAt: keptHeldDue(old, fresh) };
     else all.push(fresh);
     await writeCrons(all);
     return all;
@@ -76,6 +77,7 @@ export function markRan(id: string, now: number): Promise<unknown> {
     if (!c) return;
     c.lastRun = now;
     delete c.retryAt;
+    delete c.heldDueAt;
     // "uma vez" se auto-pausa ao disparar: fica no histórico sem contar como ativo
     // nem exibir uma próxima execução que já passou.
     if (c.schedule.kind === 'once') c.enabled = false;
@@ -111,7 +113,10 @@ export function pauseBotRoutines(botId: string): Promise<Cron[] | null> {
     const all = await getCrons();
     const hit = all.filter((c) => c.botId === botId && c.enabled);
     if (!hit.length) return null;
-    for (const c of hit) c.enabled = false;
+    for (const c of hit) {
+      c.enabled = false;
+      delete c.heldDueAt;
+    }
     await writeCrons(all);
     return all;
   });
@@ -140,13 +145,44 @@ export function runCronNow(id: string, fire: (c: Cron) => unknown, now = Date.no
 // pra não duplicar disparos.
 const CHECK_MS = 30_000;
 let ticking = false;
-export function startCronLoop(fire: (c: Cron) => unknown): void {
+// During a deploy hold the tick fires nothing and sets no lastRun: the crons stay due
+// on disk (a restart keeps them) and the first tick after the release fires each one
+// once, oldest due first. A cron due several times meanwhile still fires once.
+export function dueCrons(list: Cron[], now: number): Cron[] {
+  // Asked from the last run, nextRunAt is the slot that made the cron due.
+  const dueAt = (c: Cron) => Math.min(c.heldDueAt ?? Infinity, nextRunAt(c, c.lastRun ?? c.createdAt));
+  return list.filter((c) => isDue(c, now)).sort((a, b) => dueAt(a) - dueAt(b));
+}
+
+// A held tick writes down the daily slots that came due (heldDueAt, on disk, so the
+// restart keeps it). Without it a 23:55 cron held until 00:04 read "today's" slot as
+// still ahead and silently skipped a day. Interval and one-shot crons stay due anyway.
+export function carryHeldDue(now: number): Promise<unknown> {
+  return serialize(async () => {
+    const all = await getCrons();
+    let changed = false;
+    for (const c of all) {
+      if (c.schedule.kind !== 'daily' || !isDue({ ...c, heldDueAt: undefined, retryAt: undefined }, now)) continue;
+      const slot = midnightInTz(now) + Math.max(0, Math.min(1439, c.schedule.atMinute ?? 540)) * 60_000;
+      if (c.heldDueAt === slot) continue;
+      c.heldDueAt = slot;
+      changed = true;
+    }
+    if (changed) await writeCrons(all);
+  });
+}
+
+export function startCronLoop(fire: (c: Cron) => unknown, held: () => boolean = isDeployHeld): void {
   const tick = async () => {
     if (ticking) return; // sem overlap entre ticks
     ticking = true;
+    if (held()) {
+      try { await carryHeldDue(Date.now()); } catch { /* next held tick tries again */ } finally { ticking = false; }
+      return;
+    }
     try {
       const now = Date.now();
-      const due = (await getCrons()).filter((c) => isDue(c, now));
+      const due = dueCrons(await getCrons(), now);
       for (const c of due) {
         // markRan ANTES de disparar: uma varredura concorrente já vê o cron como
         // rodado (não dispara em dobro). best-effort no fire.

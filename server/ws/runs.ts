@@ -53,7 +53,8 @@ import { readPendingQuestions } from '../team-pending';
 import { botConversation, isQuestionOf } from './bot-conversation';
 import { threads, admitRun, resolveThreadKey, stopSession, stopEpochOf, clearStopEpoch, shouldPreserveLive, runParams, sameParams, type Thread, type RunParams } from './threads';
 import { isAreaAdmissionBlocked } from '../canvas/autopause-loop';
-import { enqueuePending, takePendingBatch, takeAllPending, notePendingResume, isPendingFrozen, framePrompt, type QueuedSend } from './pending';
+import { enqueuePending, takePendingBatch, takeAllPending, takeBotPending, notePendingResume, isPendingFrozen, framePrompt, type QueuedSend } from './pending';
+import { isBotOriginated, isDeployHeld } from '../deploy-hold';
 import { readOrchestratorSync, isTmuxAliveSync, paneLostClaudeSync, tmuxStateSync } from '../canvas/orchestrator';
 import { orchestratorTermId, buildPastedSend } from '../../shared/canvas';
 import { hasTerm, openTerm, inputTerm } from '../terminals';
@@ -275,7 +276,7 @@ export const MAX_DRAIN_PER_PASS = 1;
 // sessão por passada; o item que sobe deixa a sessão ocupada, então o resto da fila
 // dela sai no próximo tick (ou no gatilho do onClose). Travas: pausa manual e teto de
 // tokens — fora isso, se o usuário deixou na fila, VAI (regra do Samuel).
-export function drainParked(): void {
+export function drainParked(sendNow?: string): void {
   // Frozen = shutting down: a turn spawned now would outlive killAllRuns.
   if (!drainerEnabled || isPendingFrozen()) return;
   // D2 — memória apertada: não dispara (e não conta tentativa nenhuma, o item
@@ -294,6 +295,7 @@ export function drainParked(): void {
   // de trazer o número novo antes do primeiro disparo. A cota é do Claude: um item
   // de agente externo (Grok) segue, porque a conta dele não está nessa janela.
   let fired = 0;
+  const deployHeld = isDeployHeld();
   for (const { sessionKey, first: head } of parkedHeads()) {
     if (fired >= MAX_DRAIN_PER_PASS) break;
     // Reavaliado a cada disparo: o turno que acabou de subir pode ter estourado a
@@ -303,6 +305,9 @@ export function drainParked(): void {
     if (billsClaudePlan(head.model) && (authHold() || quotaHold() || inResetCooldown())) continue;
     const { item: first, wait } = botParkedItem(sessionKey, head);
     if (first.held) continue;                   // bateu o teto de tentativas: espera o usuário mandar retomar
+    // Deploy hold: a bot's message waits at the head (its order kept) until the
+    // release. A human's "send now" click on it still goes.
+    if (deployHeld && isBotOriginated(first) && sessionKey !== sendNow) continue;
     // Turno parou numa pergunta: o translate mata o run pra o card ficar respondível,
     // então a sessão fica ociosa e o drainer a via como livre. O item subia como se
     // fosse a resposta — a pergunta virava passado (prompt humano depois dela) e o
@@ -419,7 +424,7 @@ let busyElsewhere: ReadonlySet<string> = new Set();
 export async function refreshBusyElsewhere(): Promise<void> {
   try { busyElsewhere = new Set(await readBusyElsewhereSessionIds()); } catch { /* keep the last read */ }
 }
-const drainTick = () => { void refreshBusyElsewhere().then(drainParked, drainParked); };
+const drainTick = () => { void refreshBusyElsewhere().then(() => drainParked(), () => drainParked()); };
 
 function broadcastQueue(): void {
   broadcast({ t: 'queue', items: parkedView(), paused: isQueuePaused(), releaseAt: queueReleaseAt() });
@@ -532,7 +537,7 @@ export function runParkedNow(sessionKey: string, id: string, role?: Role): { ok:
   // `claude -p --resume` no mesmo transcript se atropelam.
   if (!resolveThreadKey(sessionKey)) {
     if (!promoteParked(sessionKey, id)) return { reject: 'sem-item' };
-    drainParked();
+    drainParked(sessionKey);
     return { ok: true };
   }
   // Tira o item ANTES de matar o turno: assim o dreno do onClose não compete por
@@ -1359,6 +1364,9 @@ export function catchSpawn<T>(start: () => T): { handle: T } | { error: string }
 // complemento explícito.
 function drainPending(sessionKey: string, resumeId?: string) {
   if (isPendingFrozen()) return;
+  // Bot messages wait out a deploy hold on disk (the agent's drainer runs them after
+  // the release); the human ones behind them still run now.
+  if (isDeployHeld()) parkPending(sessionKey, resumeId, takeBotPending(sessionKey));
   const batch = takePendingBatch(sessionKey);
   if (!batch) return;
   const { first, text } = batch;
@@ -1397,8 +1405,7 @@ function drainPending(sessionKey: string, resumeId?: string) {
 // da memória (que o restart do agente perderia) e passam a esperar o reset no disco,
 // no mesmo lugar que o usuário edita/reordena. Sem isto o onClose de um turno morto
 // no limite disparava o próximo item contra a mesma sessão sem token.
-function parkPending(sessionKey: string, resumeId?: string): void {
-  const arr = takeAllPending(sessionKey);
+function parkPending(sessionKey: string, resumeId?: string, arr = takeAllPending(sessionKey)): void {
   if (arr.length === 0) return;
   for (const it of arr) {
     // Runs inside a child's onClose: a throwing write must not abort it (and the

@@ -23,6 +23,8 @@ export interface OutboxDeps {
   applyTaskDone?: (m: SpoolMessage & { taskDone: SpoolTaskDone }, team: TeamBot[]) => Promise<HandoffOutcome>;
   emit?: (m: TeamMessage) => void;
   now?: () => number;
+  // Deploy hold: messages stay in the spool, unclaimed, until it releases.
+  held?: () => boolean;
 }
 
 const SPOOL_RE = /^(m[a-z0-9]{6,32})\.json$/;
@@ -166,6 +168,9 @@ export async function processClaimed(path: string, deps: OutboxDeps): Promise<Te
 let draining = false;
 export async function drainOutbox(deps: OutboxDeps, dir = teamOutboxDir()): Promise<void> {
   if (draining) return;
+  // Left on disk, a held message survives the restart and keeps its place: the
+  // spool is claimed in id (= time) order once the hold ends.
+  if (deps.held?.()) return;
   draining = true;
   try {
     await recoverStale(dir);
