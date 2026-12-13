@@ -553,7 +553,7 @@ export function useCockpit(): Cockpit {
   const botFilesApi = useBotFiles(send);
   const deliverablesApi = useDeliverables(send);
   const agentHistoryApi = useAgentHistory(send);
-  const deployWaitApi = useDeployWait(send);
+  const deployWaitApi = useDeployWait(send, boxStore.get().pref ?? null, conn.ws === 'connected');
   const sessionFilesApi = useSessionFiles(send);
   const botComputerApi = useBotComputer(send);
   const teamWallApi = useTeamWall(send);
