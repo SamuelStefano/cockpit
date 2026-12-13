@@ -102,6 +102,19 @@ describe('secretLines', () => {
     expect(secretLines(`TOKEN=$(curl -H "Authorization: Bearer ${fake}${fake}" x)`)).toEqual([1]);
   });
 
+  it('refuses any other substitution and anything glued to the allowed one', () => {
+    for (const line of [
+      `TOKEN=$(curl -u adm:${fake} https://x)`,
+      `DB_PASSWORD=$(mysql -p${fake})`,
+      `API_KEY=$(vault login ${fake})`,
+      `TOKEN=$(/bin/echo ${fake})`,
+      `TOKEN=$(gh auth token)${fake}`,
+      `TOKEN="$(gh auth token)"${fake}`,
+      `TOKEN="$(gh auth token)${fake}"`,
+    ]) expect(secretLines(line), line).toEqual([1]);
+    expect(secretLines('TOKEN=$(gh auth token); ls')).toEqual([]);
+  });
+
   it('tells the bot where, without the value, and that request is not inbound', async () => {
     handoff(NOW - HOUR, `estado: x\npassword=${fake}`);
     await autoRotateTick(NOW);

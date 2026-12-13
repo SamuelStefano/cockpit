@@ -174,11 +174,12 @@ function transcriptOf(botId: string, sid: string): Pick<RotateInput, 'lastActivi
   }
 }
 
-// `TOKEN=$(gh auth token)` names a command, not a value; echo/printf would carry the literal itself.
-const SUBSTITUTION = /\$\((?!\s*(?:echo|printf)\b)([^()<\n]*)\)/g;
+// Allowlist only: a command with free arguments can carry the literal itself. Anything glued
+// after the `)`, or after its closing quote, would be part of the value.
+const SAFE_SUBSTITUTION = /\$\(gh auth token\)(?=["']?(?:[\s;&,]|$))/g;
 
 export function secretLines(text: string): number[] {
-  const scanned = text.replace(SUBSTITUTION, '$$_ $1)');
+  const scanned = text.replace(SAFE_SUBSTITUTION, '$$_');
   if (redactSecrets(scanned) === scanned) return [];
   const lines = scanned.split('\n');
   const hits = lines.flatMap((l, i) => (redactSecrets(l) === l ? [] : [i + 1]));
