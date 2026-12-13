@@ -1606,6 +1606,8 @@ async function runQuickAnswer(sessionKey: string, prompt: string, epoch: number,
 export type CronFire = 'started' | 'skipped' | 'blocked' | 'bot-busy' | 'bot-gone';
 export function fireCron(cron: Cron): Promise<CronFire> {
   if (!cron || typeof cron.prompt !== 'string' || !cron.prompt.trim()) return Promise.resolve('skipped');
+  // Imported on use: team-deliver imports this module.
+  if (cron.kind === 'recado') return import('./cron-recado').then((m) => m.fireRecado(cron));
   if (cron.botId) return fireBotRoutine(cron, cron.botId).catch(() => 'skipped' as const);
   // Mesmo gate de admissão do drainParked. Um cron não carrega resumeId (cada
   // disparo é turno novo), então a sessão desta chamada em si nunca é

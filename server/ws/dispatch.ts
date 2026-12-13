@@ -1019,7 +1019,7 @@ export async function handle(ws: WebSocket, msg: ClientMsg, role?: Role, ctx: Ha
       }
       const coerced = coerceCronForRole(c, (await getCrons()).find((x) => x.id === c.id), role);
       if ('error' in coerced) { send(ws, { t: 'error', message: coerced.error }); return; }
-      const routineError = coerced.cron.botId === undefined ? null : botRoutineError(coerced.cron, await getTeam());
+      const routineError = coerced.cron.botId === undefined && coerced.cron.kind === undefined ? null : botRoutineError(coerced.cron, await getTeam());
       if (routineError) { send(ws, { t: 'error', message: routineError }); return; }
       send(ws, { t: 'crons', items: visibleCrons(await saveCron(coerced.cron), role) });
       return;

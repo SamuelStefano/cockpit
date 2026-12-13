@@ -1,6 +1,6 @@
 import type { TeamBot } from '../../shared/protocol';
 import { botThreadKey } from '../../shared/team';
-import { botName, teamPrompt, VILLAGE_SENDER } from '../../shared/team-messages';
+import { botName, cronSenderName, teamPrompt, VILLAGE_SENDER } from '../../shared/team-messages';
 import { botTurnParams, botDenyRules } from '../team-prompt';
 import { executorConfigured } from '../heavy-executor';
 import { readMemoriesSafe } from '../memories';
@@ -37,9 +37,9 @@ export async function deliverTeamMessage(m: SpoolMessage, team: TeamBot[]): Prom
   // The drainer finds a live turn by key or by session id, so a disk item keyed
   // by the session still waits for a tab's turn on it.
   const parkKey = resume ?? key;
-  const prompt = teamPrompt(botName(team, m.from), m.text, m.ts);
-  // A handoff and a village round keep a turn of their own.
-  const teamMsg = !m.handoff && m.from !== VILLAGE_SENDER;
+  const prompt = teamPrompt(m.cron ? cronSenderName(m.cron) : botName(team, m.from), m.text, m.ts);
+  // A handoff, a village round and a cron recado keep a turn of their own.
+  const teamMsg = !m.handoff && !m.cron && m.from !== VILLAGE_SENDER;
   const params: RunParams & { teamMsg?: boolean } = {
     ...(teamMsg ? { teamMsg } : {}),
     mode: turn.mode, model: turn.model, effort: turn.effort ?? 'low',

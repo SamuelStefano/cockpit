@@ -44,6 +44,18 @@ export function saveOwnQueue(queue: Map<string, unknown[]>): void {
   }
 }
 
+// Every prompt waiting in any process's in-turn queue, claimed ones included.
+export function queuedPrompts(): string[] {
+  let names: string[];
+  try { names = readdirSync(pendingDir()); } catch { return []; }
+  return names.filter((n) => !n.endsWith('.tmp')).flatMap((n) => {
+    try {
+      const queues = Object.values(JSON.parse(readFileSync(join(pendingDir(), n), 'utf8')) as Record<string, { prompt?: unknown }[]>);
+      return queues.flat().map((i) => String(i.prompt ?? ''));
+    } catch { return []; }
+  });
+}
+
 // Claims the queues of dead processes by rename, so two booting processes never
 // both take one. A claim whose claimer died is claimable again.
 export function claimDeadQueues(): string[] {

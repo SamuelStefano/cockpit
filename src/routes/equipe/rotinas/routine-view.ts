@@ -107,21 +107,26 @@ export function weekCard(crons: Cron[], now: number): SummaryCard {
   return { title: 'Esta semana', sub: n === 0 ? 'Nenhuma execução ainda' : `${n} ${n === 1 ? 'rotina rodou' : 'rotinas rodaram'} · ${ok} ok` };
 }
 
-export interface HistoryItem { id: string; when: string; name: string; result: RunState; failed: boolean; botId?: string }
+export interface HistoryItem { key?: string; id: string; when: string; name: string; result: RunState; failed: boolean; botId?: string }
 
 export function historyOf(crons: Cron[], now: number, limit = 20): HistoryItem[] {
   return crons
-    .filter((c) => c.lastRun)
-    .sort((a, b) => (b.lastRun ?? 0) - (a.lastRun ?? 0))
+    .flatMap<{ at: number; item: HistoryItem }>((c) => {
+      const base = { id: c.id, name: c.name, botId: c.botId };
+      if (c.history?.length) {
+        return c.history.map((r) => {
+          const bad = r.outcome !== 'started';
+          const text = bad ? `falhou · ${r.reason ?? REASON[r.outcome]}` : r.reason ?? 'ok';
+          return { at: r.at, item: { ...base, key: `${c.id}:${r.at}`, when: stamp(r.at, now), failed: bad, result: { tone: bad ? 'err' as const : 'ok' as const, text } } };
+        });
+      }
+      if (!c.lastRun) return [];
+      const result: RunState = failed(c) ? { tone: 'err', text: `falhou · ${failReason(c)}` } : { tone: 'ok', text: 'ok' };
+      return [{ at: c.lastRun, item: { ...base, when: stamp(c.lastRun, now), failed: failed(c), result } }];
+    })
+    .sort((a, b) => b.at - a.at)
     .slice(0, limit)
-    .map((c) => ({
-      id: c.id,
-      when: stamp(c.lastRun as number, now),
-      name: c.name,
-      failed: failed(c),
-      botId: c.botId,
-      result: failed(c) ? { tone: 'err', text: `falhou · ${failReason(c)}` } : { tone: 'ok', text: 'ok' },
-    }));
+    .map((x) => x.item);
 }
 
 export function canToggleOn(c: Cron, now: number): boolean {

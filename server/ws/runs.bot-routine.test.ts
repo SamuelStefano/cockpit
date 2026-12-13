@@ -34,6 +34,9 @@ vi.mock('../engine/triage', () => ({ classify: vi.fn(), quickAnswer: vi.fn(), ki
 vi.mock('./incidents', () => ({ recordIncident: vi.fn() }));
 vi.mock('./recover', () => ({ markRunLive: vi.fn(), clearRunLive: vi.fn(), takeOrphanRuns: vi.fn(() => []) }));
 
+const recado = vi.hoisted(() => ({ fireRecado: vi.fn(async () => 'started') }));
+vi.mock('./cron-recado', () => recado);
+
 import { fireCron, startRun } from './runs';
 import { threads } from './threads';
 import { run } from '../engine/claude';
@@ -53,6 +56,12 @@ describe('fireCron for a bot routine', () => {
     threads.clear(); vi.clearAllMocks();
     team.getTeam.mockResolvedValue([capo]);
     liveness.readBusyElsewhereSessionIds.mockResolvedValue([]);
+  });
+
+  it('hands a recado to its own delivery instead of starting a routine turn', async () => {
+    expect(await fireCron({ ...routine, kind: 'recado' })).toBe('started');
+    expect(recado.fireRecado).toHaveBeenCalledWith({ ...routine, kind: 'recado' });
+    expect(run).not.toHaveBeenCalled();
   });
 
   it('runs in the bot thread with its session, identity and turn settings', async () => {

@@ -23,7 +23,7 @@ export function RoutineHistory({ items, bots, onChat, onRun }: RoutineHistoryPro
       {items.map((h) => {
         const chat = h.botId && bots.some((b) => b.id === h.botId) ? h.botId : null;
         return (
-          <div key={h.id} className={`${COLS} min-h-11 border-b border-neutral-800/70 py-2 text-[13px] last:border-b-0`}>
+          <div key={h.key ?? h.id} className={`${COLS} min-h-11 border-b border-neutral-800/70 py-2 text-[13px] last:border-b-0`}>
             <span className="order-2 text-neutral-500 md:order-none">{h.when}</span>
             <span className="order-1 truncate text-neutral-200 md:order-none">{h.name}</span>
             <span className={`order-3 flex items-center gap-1.5 md:order-none ${TEXT[h.result.tone]}`}>

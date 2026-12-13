@@ -23,11 +23,12 @@ export function NewRoutine({ bots, now, editing, fixedBotId, onClose, onSubmit }
   const [prompt, setPrompt] = useState(editing?.prompt ?? '');
   const [when, setWhen] = useState(editing ? scheduleToText(editing.schedule) : '');
   const [retry, setRetry] = useState(editing?.retry ?? false);
+  const [recado, setRecado] = useState(editing?.kind === 'recado');
   const parsed = useMemo(() => (when.trim() ? parseScheduleText(when, now) : null), [when, now]);
   const runs = parsed?.ok ? nextRuns(parsed.schedule, now, 3) : [];
   const first = runs[0];
   const canSubmit = !!botId && !!prompt.trim() && !!parsed?.ok;
-  const submit = () => { if (parsed?.ok && canSubmit) onSubmit({ botId, prompt, schedule: parsed.schedule, retry }); };
+  const submit = () => { if (parsed?.ok && canSubmit) onSubmit({ botId, prompt, schedule: parsed.schedule, retry, ...(recado ? { kind: 'recado' as const } : {}) }); };
   const label = 'mb-1.5 block text-[13px] text-neutral-400';
   return (
     <Modal
@@ -60,6 +61,10 @@ export function NewRoutine({ bots, now, editing, fixedBotId, onClose, onSubmit }
           <label htmlFor="rt-what" className={label}>O que fazer</label>
           <textarea id="rt-what" rows={3} value={prompt} onChange={(e) => setPrompt(e.target.value)} className={`scroll-thin resize-none ${field}`}
             placeholder="Ex: Revisar o calendário editorial da semana e sugerir 2 posts." />
+          <label className="mt-2 flex items-center gap-2 text-[13px] text-neutral-400">
+            <input type="checkbox" checked={recado} onChange={(e) => setRecado(e.target.checked)} className="accent-orange-500" />
+            Só entregar como recado na conversa do agente
+          </label>
         </div>
         <div>
           <label htmlFor="rt-when" className={label}>Quando</label>

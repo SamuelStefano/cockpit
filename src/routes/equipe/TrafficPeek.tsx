@@ -3,7 +3,7 @@ import { QuoteButton } from '../../components/chat/MessageActions';
 import { Mascot } from '../../components/team/Mascot';
 import { fmtClock } from '../../components/chat/message-format';
 import type { TeamBot } from '../../../shared/protocol';
-import type { TeamMessage } from '../../../shared/team-messages';
+import { botName, type TeamMessage } from '../../../shared/team-messages';
 
 interface TrafficPeekProps {
   items: TeamMessage[];
@@ -21,7 +21,7 @@ export function TrafficPeek({ items, byId, onQuote }: TrafficPeekProps) {
           <li key={m.id} className="rounded-lg border border-neutral-800 bg-neutral-950/70 px-2.5 py-1.5">
             <div className="flex items-center gap-1.5 text-[12px]">
               {sender ? <Mascot mascot={sender.mascot} size={14} name={sender.name} /> : null}
-              <span className="font-medium" style={{ color: sender?.mascot.color }}>{sender?.name ?? m.from}</span>
+              <span className="font-medium" style={{ color: sender?.mascot.color }}>{sender?.name ?? botName([], m.from)}</span>
               <span className="text-neutral-600">para</span>
               <span className="text-neutral-300">{receiver?.name ?? m.to}</span>
               <time className="tabular-nums text-neutral-600">{fmtClock(m.ts)}</time>

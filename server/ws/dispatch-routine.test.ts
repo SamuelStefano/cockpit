@@ -50,6 +50,16 @@ describe('bot routine frames', () => {
     expect(crons.saveCron).toHaveBeenCalledWith(routine);
   });
 
+  it('saves a recado only for a bot of this team', async () => {
+    await handle(ws, { t: 'cron-save', cron: { ...routine, kind: 'recado' } }, 'admin');
+    expect(crons.saveCron).toHaveBeenCalledWith({ ...routine, kind: 'recado' });
+    crons.saveCron.mockClear();
+    await handle(ws, { t: 'cron-save', cron: { ...routine, kind: 'recado', botId: undefined } }, 'admin');
+    await handle(ws, { t: 'cron-save', cron: { ...routine, kind: 'recado', botId: 'ghost1' } }, 'admin');
+    await handle(ws, { t: 'cron-save', cron: { ...routine, kind: 'recado', botId: undefined } }, 'student');
+    expect(crons.saveCron).not.toHaveBeenCalled();
+  });
+
   it('rejects a routine of a bot that does not exist', async () => {
     await handle(ws, { t: 'cron-save', cron: { ...routine, botId: 'ghost1' } }, 'admin');
     expect(crons.saveCron).not.toHaveBeenCalled();

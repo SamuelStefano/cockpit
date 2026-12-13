@@ -78,6 +78,13 @@ describe('history and toggles', () => {
     expect(h.map((x) => x.id)).toEqual(['a', 'b']);
     expect(h[1]).toMatchObject({ when: 'ontem 18:00', failed: true, result: { tone: 'err', text: 'falhou · bloqueada até liberar a vaga' } });
   });
+  it('lists every recorded fire of a recado with its reason', () => {
+    const r = cron({ id: 'r', history: [
+      { at: brt(2026, 10, 28, 9), outcome: 'skipped', reason: 'equipe pausada' },
+      { at: brt(2026, 10, 28, 10), outcome: 'started', reason: 'na fila' },
+    ] });
+    expect(historyOf([r], NOW).map((x) => [x.id, x.failed, x.result.text])).toEqual([['r', false, 'na fila'], ['r', true, 'falhou · equipe pausada']]);
+  });
   it('a past one-shot cannot be turned back on', () => {
     const past = cron({ enabled: false, schedule: { kind: 'once', atMs: NOW - 1 } });
     expect(canToggleOn(past, NOW)).toBe(false);
