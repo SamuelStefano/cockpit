@@ -367,11 +367,11 @@ describe('startNewTurn', () => {
 describe('botSessionTarget', () => {
   const team = [{ id: 'otto1', name: 'Otto', sessionId: 'bbbbbbbb-new', previousSessionIds: ['aaaaaaaa-old'] }];
   it('resolves @Name to the bot current session', () => {
-    expect(botSessionTarget(team, '@otto')).toEqual({ sessionId: 'bbbbbbbb-new', botName: 'Otto' });
+    expect(botSessionTarget(team, '@otto')).toMatchObject({ sessionId: 'bbbbbbbb-new', botName: 'Otto' });
     expect(() => botSessionTarget(team, '@ghost')).toThrow(/no bot/);
   });
   it('redirects an old session id to the current one', () => {
-    expect(botSessionTarget(team, 'aaaaaaaa')).toEqual({ sessionId: 'bbbbbbbb-new', botName: 'Otto' });
+    expect(botSessionTarget(team, 'aaaaaaaa')).toMatchObject({ sessionId: 'bbbbbbbb-new', botName: 'Otto' });
     expect(botSessionTarget(team, 'bbbbbbbb')).toBeUndefined();
   });
 });

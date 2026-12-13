@@ -22,6 +22,7 @@ import { CARD_ID_RE, CARD_STATUSES, type CanvasCard, type CardStatus } from '../
 import {
   PLANNER_COLUMNS, PLANNER_LIMITS, PLANNER_REF_RE, type PlannerColumn, type PlannerDifficulty, type PlannerLink, type PlannerTask,
 } from '../shared/planner';
+import { botDraftKey, botThreadKey } from '../shared/team';
 import { BLOCKER_LIMITS, cleanBlockerField, type Blocker } from '../shared/blockers';
 import { relAge } from '../src/lib/time';
 import { MEETING_LIMITS, type TeamMeeting } from '../shared/team-meeting';
@@ -437,17 +438,62 @@ export async function awaitDelivery(client: Client, key: string, msgId: string, 
   return { kind: 'delivered' };
 }
 
+// Case- and accent-insensitive, so "iris" finds "Íris".
+const foldName = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase();
+
+// Id, then exact name, then folded name (only when a single bot folds to it).
+function findBot<T extends { id: string; name: string }>(team: T[], v: string): T {
+  const raw = v.trim();
+  const exact = team.find((x) => x.id === raw) ?? team.find((x) => x.name.toLowerCase() === raw.toLowerCase());
+  if (exact) return exact;
+  const loose = team.filter((x) => foldName(x.name) === foldName(raw));
+  if (loose.length === 1) return loose[0];
+  if (loose.length > 1) throw new Error(`ambiguous bot "${v}" — matches ${loose.map((x) => `${x.name} (${x.id})`).join(', ')}`);
+  throw new Error(`no bot "${v}" in the team${team.length ? ` — one of: ${team.map((x) => x.name).join(', ')}` : ''}`);
+}
+
 // `@Name` addresses a bot; a session id that a bot rotated away from lands on its
 // current session. Returns undefined when the arg is neither.
-export function botSessionTarget(team: Pick<TeamBot, 'id' | 'name' | 'sessionId' | 'previousSessionIds'>[], arg: string): { sessionId?: string; botName: string } | undefined {
+export function botSessionTarget(team: Pick<TeamBot, 'id' | 'name' | 'sessionId' | 'previousSessionIds'>[], arg: string): { botId: string; sessionId?: string; botName: string } | undefined {
   if (arg.startsWith('@')) {
-    const key = arg.slice(1).trim().toLowerCase();
-    const b = team.find((x) => x.id === arg.slice(1).trim()) ?? team.find((x) => x.name.toLowerCase() === key);
-    if (!b) throw new Error(`no bot "${arg.slice(1)}" in the team${team.length ? ` — one of: ${team.map((x) => x.name).join(', ')}` : ''}`);
-    return { sessionId: b.sessionId, botName: b.name };
+    const b = findBot(team, arg.slice(1));
+    return { botId: b.id, sessionId: b.sessionId, botName: b.name };
   }
   const b = team.find((x) => x.previousSessionIds?.some((id) => id.startsWith(arg)) && !(x.sessionId ?? '').startsWith(arg));
-  return b ? { sessionId: b.sessionId, botName: b.name } : undefined;
+  return b ? { botId: b.id, sessionId: b.sessionId, botName: b.name } : undefined;
+}
+
+// A bot with no bound session (just rotated, or never talked): start it the way a
+// routine or team message does, a `send` on `bot-<id>` with no sessionId. The
+// server adds the identity and handoff and binds the new session to the bot.
+// A first turn already running has no session to queue on yet, and queueing on the
+// bot key would later start a second session, so wait for the bind instead.
+async function sendToUnboundBot(botId: string, botName: string, text: string, flags: Flags): Promise<void> {
+  const client = await connect();
+  const key = botThreadKey(botId);
+  const busy = await busySessionIds(client);
+  if (busy.has(key) || busy.has(botDraftKey(botId))) {
+    const deadline = Date.now() + DEFAULT_TIMEOUT_MS;
+    while (Date.now() < deadline) {
+      client.send({ t: 'team-get' });
+      const m = await client.waitFor(isServerMsg('team'), DEFAULT_TIMEOUT_MS, { fresh: true });
+      const sessionId = m?.bots.find((b) => b.id === botId)?.sessionId;
+      if (sessionId) { client.close(); return sendText(sessionId, text, flags); }
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    client.close();
+    fail(`${botName} is starting its first turn and has no session yet — message NOT sent, retry shortly`);
+  }
+  const msgId = `deckctl-${randomUUID()}`;
+  client.send({ t: 'send', sessionKey: key, text, msgId, model: flagStr(flags, 'model'), effort: flagStr(flags, 'effort') as Effort | undefined });
+  const res = await awaitDelivery(client, key, msgId, DEFAULT_TIMEOUT_MS);
+  client.close();
+  if (res.kind === 'timeout') fail('message not confirmed delivered (no echo for its msgId) — it may have been lost; check the bot before retrying');
+  if (res.kind === 'rejected') fail(`send rejected: ${res.message}`);
+  if (res.kind === 'parked') { console.log(`parked (queued for later): ${res.message}`); return; }
+  if (res.kind === 'queued') { console.log(`delivered — ${botName} was running; message ${res.action === 'merge' ? 'merged into' : 'queued behind'} the current turn (${res.action})`); return; }
+  if (res.kind === 'started') { console.log(`sent — new session started for ${botName}${res.model ? ` (model ${res.model})` : ''}`); return; }
+  console.log(`delivered — message ${msgId} reached ${botName} (no start/triage frame seen)`);
 }
 
 async function cmdSend(id: string, text: string, flags: Flags): Promise<void> {
@@ -457,7 +503,7 @@ async function cmdSend(id: string, text: string, flags: Flags): Promise<void> {
     client.close();
     const hit = orFail(() => botSessionTarget(team, id));
     if (hit) {
-      if (!hit.sessionId) fail(`${hit.botName} was rotated and has no session yet — wait for the first turn to bind it`);
+      if (!hit.sessionId) return sendToUnboundBot(hit.botId, hit.botName, text, flags);
       if (!id.startsWith('@')) console.error(`${hit.botName} moved to session ${shortId(hit.sessionId)}; sending there`);
       return sendText(hit.sessionId, text, flags);
     }
@@ -1418,10 +1464,7 @@ export function parseTag(v: string): string {
 }
 
 export function resolveBot(team: Pick<TeamBot, 'id' | 'name'>[], v: string): Pick<TeamBot, 'id' | 'name'> {
-  const key = v.trim().toLowerCase();
-  const hit = team.find((b) => b.id === v.trim()) ?? team.find((b) => b.name.toLowerCase() === key);
-  if (!hit) throw new Error(`no bot "${v}" in the team${team.length ? ` — one of: ${team.map((b) => b.name).join(', ')}` : ''}`);
-  return hit;
+  return findBot(team, v);
 }
 
 export function parseOwner(team: Pick<TeamBot, 'id' | 'name'>[], v: string): string | undefined {
@@ -2086,6 +2129,7 @@ Usage: deckctl <command> [args] [--json]
   board                                     kanban cards grouped by column + session items
   read <sessionId> [--chars N]              tail of a session's transcript (no WS)
   send <sessionId> "<text>" [--model M] [--effort E]   prompt an existing session (queues if busy)
+  send @Bot "<text>" | send --bot <name|id> "<text>"   message a bot (name ignores case/accents); after a rotate this starts its new session
   new "<text>" [--cwd DIR] [--model M] [--title T]     start a new session, prints its sessionId
   stop <sessionId>                          stop a running turn
   wait <sessionId> [--timeout S]            block until the turn ends (default 15s)
@@ -2139,7 +2183,12 @@ async function main(): Promise<void> {
       return cmdRead(positional[0], flags);
     }
     case 'send': {
-      if (!positional[0] || positional[1] === undefined) fail('usage: deckctl send <sessionId> "<text>"');
+      if (flags.bot !== undefined) {
+        const name = flagStr(flags, 'bot');
+        if (!name || positional.length !== 1) fail('usage: deckctl send --bot <name|id> "<text>"');
+        return cmdSend(`@${name}`, positional[0], flags);
+      }
+      if (!positional[0] || positional[1] === undefined) fail('usage: deckctl send <sessionId|@Bot> "<text>"  |  deckctl send --bot <name|id> "<text>"');
       return cmdSend(positional[0], positional[1], flags);
     }
     case 'new': {
@@ -2219,5 +2268,12 @@ async function main(): Promise<void> {
 // main() against the test runner's own argv/process — only a direct execution
 // (npx tsx scripts/deckctl.mts …, or the ~/bin/deckctl wrapper) does.
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  // A reader that closes early (`deckctl task list | head`) is not a failure.
+  for (const stream of [process.stdout, process.stderr]) {
+    stream.on('error', (e: NodeJS.ErrnoException) => {
+      if (e.code === 'EPIPE') process.exit(0);
+      throw e;
+    });
+  }
   main().catch((e) => fail(e instanceof Error ? e.message : String(e)));
 }
