@@ -62,6 +62,7 @@ import { hideSession, unhideSession, purgeSession, setTitle, setNote } from '../
 import { parseSession, parseFullSession } from '../sessions/parse';
 import { collectHealth } from '../health';
 import { setEnv, unsetEnv, addMcp, removeMcp, installCli, envNameAllowedRemotely, claudeReady } from '../admin-ops';
+import { readIncidentSummary } from './incident-summary';
 import { updateClaudeCli, restartDeck, inFlight } from '../deck-ops';
 import { checkDeckOff, turnDeckOff } from '../deck-power';
 import { CONFIG } from '../config';
@@ -1367,6 +1368,10 @@ export async function handle(ws: WebSocket, msg: ClientMsg, role?: Role, ctx: Ha
       const kinds = (Array.isArray(msg.kinds) ? msg.kinds : []).filter((k) => IMPORT_KINDS.includes(k));
       const result = await applyClaudeImport(msg.path, kinds);
       send(ws, { ...(await claudeImportFrame(msg.path)), result });
+      return;
+    }
+    case 'incidents-get': {
+      send(ws, { t: 'incidents', summary: await readIncidentSummary() });
       return;
     }
     case 'admin-health': {

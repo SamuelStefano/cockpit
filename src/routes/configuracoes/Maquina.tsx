@@ -8,15 +8,18 @@ import { AdminDeckOff } from '../AdminDeckOff';
 import { AdminInventory } from '../AdminInventory';
 import { Collapsible } from '../Collapsible';
 import { ClaudeAccountCard } from './ClaudeAccountCard';
-import type { AdminHealth, ClaudeAccount, ClaudeLoginView, SysStats } from '../../../shared/protocol';
+import type { AdminHealth, ClaudeAccount, ClaudeLoginView, IncidentSummary, SysStats } from '../../../shared/protocol';
 import { useAdminOpToast } from './useAdminOpToast';
 import { SettingsCard } from './SettingsCard';
+import { Incidents } from './Incidents';
 
 interface MaquinaProps {
   stats: SysStats | null;
   health: AdminHealth | null;
   onHealthList: () => void;
   isRoot: boolean;
+  incidents: IncidentSummary | null;
+  onIncidentsGet: () => void;
   adminOp: { ok: boolean; message: string } | null;
   onEnvSet: (name: string, value: string) => boolean;
   onEnvUnset: (name: string) => void;
@@ -61,6 +64,7 @@ export function Maquina(p: MaquinaProps) {
       {p.health && <Collapsible title="Inventário"><AdminInventory health={p.health} /></Collapsible>}
       {p.isRoot && (
         <>
+          <Incidents summary={p.incidents} onGet={p.onIncidentsGet} />
           <ClaudeAccountCard
             account={p.claudeAccount} login={p.claudeLogin} onGet={p.onClaudeAccountGet} onLogout={p.onClaudeLogout}
             onLoginStart={p.onClaudeLoginStart} onLoginCode={p.onClaudeLoginCode} onLoginCancel={p.onClaudeLoginCancel}
