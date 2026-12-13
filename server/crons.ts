@@ -3,7 +3,7 @@ import { readFile, writeFile, mkdir, rename } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, dirname } from 'node:path';
 import type { Cron } from '../shared/protocol';
-import { nextRunAt, isDue, midnightInTz, RETRY_DELAY_MS, RETRY_MAX, type CronFireOutcome } from '../shared/cron-schedule';
+import { nextRunAt, isDue, midnightInTz, keptHeldDue, RETRY_DELAY_MS, RETRY_MAX, type CronFireOutcome } from '../shared/cron-schedule';
 import { withFileLockAsync } from './ws/file-lock';
 import { isDeployHeld } from './deploy-hold';
 
@@ -57,7 +57,7 @@ export function saveCron(c: Cron): Promise<Cron[]> {
     // and isDue turned true again — a second autonomous turn within 30s.
     const { retryAt: _a, retryCount: _b, lastFire: _c, heldDueAt: _d, ...fresh } = c;
     const old = i >= 0 ? all[i] : undefined;
-    if (old) all[i] = { ...fresh, lastRun: old.lastRun, createdAt: old.createdAt, retryAt: old.retryAt, retryCount: old.retryCount, lastFire: old.lastFire, heldDueAt: old.heldDueAt };
+    if (old) all[i] = { ...fresh, lastRun: old.lastRun, createdAt: old.createdAt, retryAt: old.retryAt, retryCount: old.retryCount, lastFire: old.lastFire, heldDueAt: keptHeldDue(old, fresh) };
     else all.push(fresh);
     await writeCrons(all);
     return all;
@@ -113,7 +113,10 @@ export function pauseBotRoutines(botId: string): Promise<Cron[] | null> {
     const all = await getCrons();
     const hit = all.filter((c) => c.botId === botId && c.enabled);
     if (!hit.length) return null;
-    for (const c of hit) c.enabled = false;
+    for (const c of hit) {
+      c.enabled = false;
+      delete c.heldDueAt;
+    }
     await writeCrons(all);
     return all;
   });

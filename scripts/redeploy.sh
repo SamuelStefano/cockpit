@@ -82,43 +82,29 @@ restart_inners() {
 # the server already ran #544 (Fable in the cron model picker) while the UI was still
 # the 10/09 bundle. The build goes to a staging dir and dist/ only changes once the
 # restart is certain: a deferred restart (75) used to leave the new UI talking to the
-# old backend until the next idle window. On the guarded path the staging dir is
-# keyed by checkout and HEAD, so the retry after a 75 reuses it instead of building
-# again on a 3.7 GB box.
-STAGE_BASE="${TMPDIR:-/tmp}/deck-dist-$(printf '%s' "$ROOT" | cksum | cut -d' ' -f1)"
+# old backend until the next idle window. Every run builds into its own mktemp dir
+# (0700, unpredictable name) and drops it on exit: a staged build is never reused, so
+# neither an edit made during a deferred build nor a planted dir can reach dist/.
 stage=""
+build_dir=""
+trap '[ -z "$build_dir" ] || rm -rf -- "$build_dir"' EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 build_frontend() {
-  # Only the guarded path keys a build by HEAD: it saw a clean main before the build.
-  local head=""
-  [ -n "$guarded" ] && head=$(git -C "$ROOT" rev-parse HEAD 2>/dev/null)
-  if [ -n "$head" ] && [ -s "$STAGE_BASE-$head/index.html" ]; then
-    stage="$STAGE_BASE-$head"
-    echo "[redeploy] frontend: reaproveitando o build de ${head:0:9}"
-    return 0
-  fi
-  local tmp
-  tmp=$(mktemp -d "$STAGE_BASE-build.XXXXXX") || return 1
+  build_dir=$(mktemp -d "${TMPDIR:-/tmp}/deck-dist.XXXXXXXXXX") || { build_dir=""; return 1; }
   local ok=1
   if [ -n "${REDEPLOY_BUILD:-}" ]; then
-    bash "$REDEPLOY_BUILD" "$tmp" >/dev/null 2>&1 || ok=0
+    bash "$REDEPLOY_BUILD" "$build_dir" >/dev/null 2>&1 || ok=0
   else
-    (cd "$ROOT" && npx vite build --outDir "$tmp" --emptyOutDir >/dev/null 2>&1) || ok=0
+    (cd "$ROOT" && npx vite build --outDir "$build_dir" --emptyOutDir >/dev/null 2>&1) || ok=0
   fi
-  if [ "$ok" = 0 ] || [ ! -s "$tmp/index.html" ]; then
+  if [ "$ok" = 0 ] || [ ! -s "$build_dir/index.html" ]; then
     echo "[redeploy] frontend: vite build falhou, dist/ anterior mantido"
-    rm -rf -- "$tmp"
     return 1
   fi
-  # Older staged builds of this checkout are stale once a new one exists.
-  for old in "$STAGE_BASE"-*; do
-    [ -d "$old" ] && [ "$old" != "$tmp" ] && rm -rf -- "$old"
-  done
-  if [ -n "$head" ] && mv "$tmp" "$STAGE_BASE-$head" 2>/dev/null; then
-    stage="$STAGE_BASE-$head"
-  else
-    stage="$tmp"
-  fi
+  stage="$build_dir"
 }
 
 # Merge additively, since an open tab still lazy-loads its old hashed chunks, then
@@ -139,7 +125,6 @@ install_frontend() {
   cp "$stage/index.html" "$out/index.html.new" && mv -f "$out/index.html.new" "$out/index.html"
   # Chunks rewritten by this build get a fresh mtime; only orphans age out.
   find "$out/assets" -type f -mtime +7 -delete 2>/dev/null
-  rm -rf -- "$stage"
   echo "[redeploy] frontend: dist/ atualizado"
 }
 
@@ -196,7 +181,13 @@ restart_inners
 # ZERO `claude -p` vivo e desiste depois de 1h — numa box com sessão sempre viva
 # ele nunca entrava. O fix estava no disco durante o incidente que ele previne.
 mkdir -p "$HOME/.cockpit"
-git -C "$ROOT" rev-parse HEAD > "$HOME/.cockpit/running-commit" 2>/dev/null || true
+# The guarded path stamps the HEAD it checked: a pull during the restart must not
+# mark a commit that is not running.
+if [ -n "$guarded" ]; then
+  echo "$head_before" > "$HOME/.cockpit/running-commit"
+else
+  git -C "$ROOT" rev-parse HEAD > "$HOME/.cockpit/running-commit" 2>/dev/null || true
+fi
 
 # Espera o supervisor reerguer a porta (até ~20s) pra o redeploy ser observável.
 for i in $(seq 1 10); do

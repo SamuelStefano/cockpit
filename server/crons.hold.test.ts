@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { dueCrons, getCrons, startCronLoop, carryHeldDue, markRan } from './crons';
+import { dueCrons, getCrons, startCronLoop, carryHeldDue, markRan, saveCron, pauseBotRoutines } from './crons';
 import { isDue, midnightInTz } from '../shared/cron-schedule';
 import type { Cron } from '../shared/protocol';
 
@@ -72,6 +72,26 @@ describe('crons during a deploy hold', () => {
     expect(ran.heldDueAt).toBeUndefined();
     expect(isDue(ran, after + MIN)).toBe(false);
     await carryHeldDue(after + MIN);
+    expect((await getCrons())[0].heldDueAt).toBeUndefined();
+  });
+
+  it.each([
+    ['pausing', (c: Cron) => saveCron({ ...c, enabled: false })],
+    ['a schedule change', (c: Cron) => saveCron({ ...c, schedule: { kind: 'daily', atMinute: 12 * 60 } })],
+    ['pausing the bot', () => pauseBotRoutines('b1')],
+  ])('%s drops the held slot', async (_name, edit) => {
+    const slot = midnightInTz(Date.now()) - 5 * MIN;
+    const daily = cron('nightly', { botId: 'b1', createdAt: slot - 10 * 24 * 60 * MIN, schedule: { kind: 'daily', atMinute: 23 * 60 + 55 } });
+    writeFileSync(process.env.COCKPIT_CRONS!, JSON.stringify([daily]));
+    await carryHeldDue(slot + 2 * MIN);
+    const [held] = await getCrons();
+    await saveCron({ ...held, name: 'renamed' });
+    expect((await getCrons())[0].heldDueAt).toBe(slot);
+
+    await edit(held);
+    const [after] = await getCrons();
+    expect(after.heldDueAt).toBeUndefined();
+    await saveCron({ ...after, enabled: true });
     expect((await getCrons())[0].heldDueAt).toBeUndefined();
   });
 });

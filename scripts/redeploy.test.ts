@@ -181,13 +181,37 @@ describe('redeploy: última olhada depois do build', () => {
     expect(builds()).toBe(0);
   });
 
-  it('the retry after a 75 reuses the staged build of the same HEAD', () => {
+  it('an edit built during a deferred run never reaches dist/ on the retry', () => {
+    writeFileSync(`${base}/build.sh`, `printf x >> "${base}/builds"\nbash "${base}/during.sh"\ncat "${repo}/src.txt" > "$1/index.html" 2>/dev/null || echo new > "$1/index.html"\n`);
+    during(`echo unreviewed > "${repo}/src.txt"\n`);
     expect(run(check("echo 'claude -p pid 42'\n")).status).toBe(75);
-    const r = run(idle());
-    expect(r.status).toBe(0);
-    expect(r.stdout).toContain('reaproveitando o build');
+    rmSync(`${repo}/src.txt`);
+    during('');
+    expect(run(idle()).status).toBe(0);
+    expect(builds()).toBe(2);
+    expect(dist()).toBe('new\n');
+  });
+
+  it('a directory planted under the old predictable name is not used', () => {
+    const key = execFileSync('cksum', { input: repo, encoding: 'utf8' }).split(' ')[0];
+    const planted = `${base}/tmp/deck-dist-${key}-${git('rev-parse', 'HEAD')}`;
+    mkdirSync(planted);
+    writeFileSync(`${planted}/index.html`, 'planted');
+    expect(run(idle()).status).toBe(0);
     expect(builds()).toBe(1);
     expect(dist()).toBe('new\n');
+    // Another run's directory is not ours to delete either.
+    expect(readdirSync(`${base}/tmp`)).toEqual([planted.slice(`${base}/tmp/`.length)]);
+  });
+
+  it.each([
+    ['a swap', '', "true\n", 0],
+    ['a deferred restart', '', "echo busy\n", 75],
+    ['a failed build', 'exit 1\n', "true\n", 0],
+    ['a TERM during the build', 'kill -TERM $PPID\n', "true\n", 143],
+  ])('%s leaves no build directory behind', (_name, body, busy, status) => {
+    writeFileSync(`${base}/build.sh`, `echo new > "$1/index.html"\n${body}`);
+    expect(run(check(busy)).status).toBe(status);
     expect(readdirSync(`${base}/tmp`)).toEqual([]);
   });
 });
