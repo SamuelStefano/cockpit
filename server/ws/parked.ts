@@ -6,6 +6,8 @@ import type { ParkedView, TeamProfile } from '../../shared/protocol';
 import { CONFIG } from '../config';
 import { withFileLock } from './file-lock';
 import { billsClaudePlan, isAgentModel } from '../../shared/agents';
+import { MAX_TEAM_BATCH_BYTES } from '../../shared/team-messages';
+import { maxHop, sameBotRun, type RunParams } from './threads';
 
 // Fila ESTACIONADA (overnight/quota-out), distinta da fila `pending` do runs.ts
 // (triagem in-turn, drenada no onClose). Aqui ficam os prompts que o usuário
@@ -45,6 +47,7 @@ export interface ParkedItem {
   profile?: TeamProfile;
   botSide?: boolean;
   allowWorkflow?: boolean;
+  teamMsg?: boolean;
   at: number;
   // Quantas vezes este item já voltou pra fila depois de um turno que não o consumiu.
   attempts?: number;
@@ -83,6 +86,7 @@ export function coerceItem(o: unknown): ParkedItem | null {
     profile: r.profile === 'restricted' || r.profile === 'full' ? (r.profile as TeamProfile) : undefined,
     botSide: r.botSide === true ? true : undefined,
     allowWorkflow: r.allowWorkflow === true ? true : undefined,
+    teamMsg: r.teamMsg === true ? true : undefined,
     at: typeof r.at === 'number' ? r.at : Date.now(),
     attempts: typeof r.attempts === 'number' ? r.attempts : undefined,
     held: r.held === true ? true : undefined,
@@ -223,6 +227,8 @@ export function editParked(sessionKey: string, id: string, prompt: string, role?
     if (!it) return false;
     if (it.role === 'admin' && role !== 'admin') return false;
     it.prompt = prompt;
+    // Rewritten by the human: it must not share a turn with bot messages anymore.
+    delete it.teamMsg;
     saveParked(map);
     return true;
   });
@@ -258,7 +264,8 @@ export function moveParked(sessionKey: string, id: string, dir: -1 | 1): void {
 
 // Joga o item pro TOPO da fila. moveParked só troca com o vizinho: furar uma fila
 // de dez itens custaria nove mensagens, e cada troca é um broadcast que pisca na
-// UI. Retorna false quando o item sumiu da fila — o chamador desiste antes de
+// UI. O item escolhido perde a marca `teamMsg`: quem clicou pediu só ele, então o
+// dreno não pode juntar os vizinhos (nem o hop deles) no mesmo turno. Retorna false quando o item sumiu da fila — o chamador desiste antes de
 // matar o turno em andamento por um item que não existe mais.
 export function promoteParked(sessionKey: string, id: string): boolean {
   return withParkedLock(() => {
@@ -266,7 +273,7 @@ export function promoteParked(sessionKey: string, id: string): boolean {
     const arr = map[sessionKey];
     const i = arr ? arr.findIndex((x) => x.id === id) : -1;
     if (!arr || i < 0) return false;
-    if (i === 0) return true;
+    delete arr[i].teamMsg;
     arr.unshift(arr.splice(i, 1)[0]);
     map[sessionKey] = arr;
     saveParked(map);
@@ -274,13 +281,36 @@ export function promoteParked(sessionKey: string, id: string): boolean {
   });
 }
 
+function joinsBatch(head: ParkedItem, next: ParkedItem): boolean {
+  return !!next.teamMsg && !next.held && next.resumeId === head.resumeId && sameBotRun(head as RunParams, next as RunParams);
+}
+
+// Folds the bot messages right behind the head into it, so one write takes them
+// all off disk and a requeue puts them all back.
+function takeBotRun(head: ParkedItem, rest: ParkedItem[]): ParkedItem {
+  if (!head.teamMsg || head.held) return head;
+  const cap = Math.min(MAX_TEAM_BATCH_BYTES, CONFIG.maxPromptBytes);
+  const batch = [head];
+  let prompt = head.prompt;
+  while (rest.length && joinsBatch(head, rest[0])) {
+    const joined = `${prompt}\n\n${rest[0].prompt}`;
+    if (Buffer.byteLength(joined) > cap) break;
+    prompt = joined;
+    batch.push(rest.shift()!);
+  }
+  if (batch.length === 1) return head;
+  const attempts = Math.max(...batch.map((x) => x.attempts ?? 0));
+  return { ...head, prompt, teamHop: maxHop(batch as RunParams[]), ...(attempts ? { attempts } : {}) };
+}
+
 // Remove e devolve o primeiro item da sessão (o drainer chama ao disparar).
+// Bot messages queued right behind it leave with it, as one item.
 export function shiftParked(sessionKey: string): ParkedItem | undefined {
   return withParkedLock(() => {
     const map = loadParked();
     const arr = map[sessionKey];
     if (!arr || arr.length === 0) return undefined;
-    const first = arr.shift()!;
+    const first = takeBotRun(arr.shift()!, arr);
     if (arr.length) map[sessionKey] = arr; else delete map[sessionKey];
     saveParked(map);
     return first;

@@ -24,6 +24,7 @@ export interface HeldTeamMessage { id: string; from: string; to: string; text: s
 export const MAX_TEAM_HOPS = 6;
 export const MAX_TEAM_MSGS_PER_HOUR = 30;
 export const MAX_TEAM_TEXT_BYTES = 8 * 1024;
+export const MAX_TEAM_BATCH_BYTES = 4 * MAX_TEAM_TEXT_BYTES;
 export const TEAM_MSG_ID_RE = /^m[a-z0-9]{6,32}$/;
 export const TEAM_MCP_NAME = 'deck-team';
 export const TEAM_MCP_TOOLS = [`mcp__${TEAM_MCP_NAME}__team_list`, `mcp__${TEAM_MCP_NAME}__team_send`, `mcp__${TEAM_MCP_NAME}__team_tasks`, `mcp__${TEAM_MCP_NAME}__team_handoff`];
@@ -41,8 +42,24 @@ export function judgeTeamMessage(o: { paused: boolean; hop: number; sentLastHour
 
 const PROMPT_RE = /^\[Mensagem de ([^\]\n]{1,40})\]\n/;
 
-export function teamPrompt(fromName: string, text: string): string {
-  return `[Mensagem de ${fromName}]\n${text}`;
+const SENT_AT = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const LINE_BREAK = /(\r\n|[\n\r\v\f\u0085\u2028\u2029])/;
+
+// Lines a sender could use to pass its own words off as another sender's (or the
+// human's) block are quoted, wherever the header sits and however it is padded.
+const IGNORED = /[\p{M}\p{Cf}\p{Default_Ignorable_Code_Point}\s>*_`#~|-]/gu;
+
+function quoteFraming(text: string): string {
+  return text.split(LINE_BREAK).map((line, i) => {
+    if (i % 2) return line;
+    const bare = line.normalize('NFKC').normalize('NFD').replace(IGNORED, '').toLowerCase();
+    return bare.includes('[mensagemde') || bare.includes('complementodopedidoanterior') ? `> ${line}` : line;
+  }).join('');
+}
+
+export function teamPrompt(fromName: string, text: string, sentAt?: number): string {
+  const at = sentAt !== undefined && Number.isFinite(new Date(sentAt).getTime()) ? `(enviada ${SENT_AT.format(sentAt)}, horário de São Paulo)\n` : '';
+  return `[Mensagem de ${fromName}]\n${at}${quoteFraming(text)}`;
 }
 
 // The sender's name when a user turn is a delivered team message.

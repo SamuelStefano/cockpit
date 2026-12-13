@@ -1,7 +1,8 @@
 import type { WebSocket } from 'ws';
-import { sameParams, threads, type RunParams } from './threads';
+import { maxHop, sameBotRun, sameParams, threads, type RunParams } from './threads';
 import { saveOwnQueue } from './pending-store';
 import { MAX_PROMPT_BYTES } from '../../shared/limits';
+import { MAX_TEAM_BATCH_BYTES } from '../../shared/team-messages';
 
 // Fila de prompts triados como 'wait'/'merge' enquanto o turno da sessão rodava.
 // Drenada (sequencialmente) no onClose do turno atual — um turno por vez, mantendo
@@ -16,6 +17,8 @@ export interface QueuedSend extends RunParams {
   prompt: string;
   msgId?: string;
   merge?: boolean;
+  // A plain bot→bot message: never shares a turn with anything else.
+  teamMsg?: boolean;
   // Stable id, reused as the parked item id (dedupe across a restart).
   qid?: string;
   // Session to continue if this process dies before draining.
@@ -77,7 +80,10 @@ export function hasPending(sessionKey: string): boolean {
 // campo fica no sameParams, que deriva a lista de RUN_PARAM_KEYS: duplicá-la aqui
 // foi como o `effort` ficou de fora antes, coalescendo turnos de esforço diferente.
 export function sameTurnParams(a: QueuedSend, b: QueuedSend): boolean {
-  return a.merge === b.merge && sameParams(a, b);
+  if (a.merge !== b.merge || !a.teamMsg !== !b.teamMsg) return false;
+  // A hop without the mark is a handoff or a village round: it runs alone.
+  if (!a.teamMsg && a.teamHop !== undefined) return false;
+  return a.teamMsg ? sameBotRun(a, b) : sameParams(a, b);
 }
 
 // Room for the "Complemento do pedido anterior" frame added below.
@@ -94,9 +100,10 @@ export function takePendingBatch(sessionKey: string): { first: QueuedSend; text:
   // pastes merged into one 120 KB turn were rejected by startRun and BOTH lost.
   // What doesn't fit stays queued as the next batch.
   let bytes = Buffer.byteLength(first.prompt, 'utf8');
+  const cap = first.teamMsg ? MAX_TEAM_BATCH_BYTES : MAX_PROMPT_BYTES - MERGE_FRAME_BYTES;
   while (arr.length && sameTurnParams(first, arr[0])) {
     const add = Buffer.byteLength(arr[0].prompt, 'utf8') + 2;
-    if (bytes + add > MAX_PROMPT_BYTES - MERGE_FRAME_BYTES) break;
+    if (bytes + add > cap) break;
     bytes += add;
     batch.push(arr.shift()!);
   }
@@ -104,7 +111,7 @@ export function takePendingBatch(sessionKey: string): { first: QueuedSend; text:
   // Off disk BEFORE the dispatch: never delivered twice.
   persist();
   const joined = batch.map((b) => b.prompt).join('\n\n');
-  return { first, text: framePrompt(first.merge, joined) };
+  return { first: first.teamMsg ? { ...first, teamHop: maxHop(batch) } : first, text: framePrompt(first.merge, joined) };
 }
 
 // Esvazia a fila de uma vez, pra migrá-la inteira pra fila estacionada (disco)

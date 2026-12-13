@@ -658,6 +658,7 @@ export function resumeOrphanRuns(orphans: LiveRun[] = takeOrphanRuns()): void {
 const SESSION_KEY_RE = /^[a-zA-Z0-9_-]{1,64}$/;
 
 export interface StartRunOptions extends RunParams {
+  teamMsg?: boolean; // kept on the queue item if the run is parked, so it can still batch
   // ws null = run sem cliente específico (cron agendado, dreno da fila): erros vão
   // por broadcast e o stream é broadcastado a todos os clientes como qualquer run.
   ws: WebSocket | null;
@@ -719,7 +720,7 @@ function parkRejected(o: StartRunOptions, verdict: Verdict): boolean {
   // (ENOSPC) here aborted onClose and crashed the process. Not parked = the
   // caller reports the verdict as a normal rejection.
   let r: ReturnType<typeof addParked>;
-  try { r = addParked(o.sessionKey, { ...runParams(o), prompt: o.prompt, resumeId: o.resumeId }); }
+  try { r = addParked(o.sessionKey, { ...runParams(o), prompt: o.prompt, resumeId: o.resumeId, ...(o.teamMsg ? { teamMsg: true } : {}) }); }
   catch (e) {
     recordIncident({ kind: 'run-error', sessionKey: o.sessionKey, detail: `park failed: ${(e as Error).message}`.slice(0, 400) });
     return false;
@@ -1348,7 +1349,7 @@ function drainPending(sessionKey: string, resumeId?: string) {
   const { first, text } = batch;
   const keep = () => {
     try {
-      const p = addParked(sessionKey, { ...runParams(first), prompt: text, resumeId }, first.qid);
+      const p = addParked(sessionKey, { ...runParams(first), prompt: text, resumeId, ...(first.teamMsg ? { teamMsg: true } : {}) }, first.qid);
       if ('reject' in p) broadcast({ t: 'error', sessionKey, message: `A fila recusou a mensagem (${REJECT_MESSAGE[p.reject]}). Reenvie: ${text.slice(0, 120)}` });
     } catch (e) {
       broadcast({ t: 'error', sessionKey, message: `Não consegui guardar a mensagem (${(e as Error).message}). Reenvie: ${text.slice(0, 120)}` });
@@ -1364,7 +1365,7 @@ function drainPending(sessionKey: string, resumeId?: string) {
     // queued: a deliberately queued message (team, user send) is not stopped by
     // the context hard cap, with or without a client.
     // msgId undefined: a bolha do usuário já foi ecoada no routeSend (não duplica).
-    const r = startRun({ ...runParams(first), ws: first.ws, sessionKey, prompt: text, resumeId, queued: true });
+    const r = startRun({ ...runParams(first), ws: first.ws, sessionKey, prompt: text, resumeId, queued: true, teamMsg: first.teamMsg });
     if (threads.has(sessionKey)) return;
     // Nothing started: whatever refused it, the message stays on disk.
     if (r !== 'pane' && r !== 'parked') {
@@ -1393,6 +1394,7 @@ function parkPending(sessionKey: string, resumeId?: string): void {
         ...runParams(it),
         prompt: framePrompt(it.merge, it.prompt),
         resumeId,
+        ...(it.teamMsg ? { teamMsg: true } : {}),
       }, it.qid);
     } catch (e) {
       broadcast({ t: 'error', sessionKey, message: `Não consegui guardar um prompt em espera (${(e as Error).message}). Reenvie: ${it.prompt.slice(0, 120)}` });
