@@ -274,7 +274,8 @@ export const MAX_DRAIN_PER_PASS = 1;
 // dela sai no próximo tick (ou no gatilho do onClose). Travas: pausa manual e teto de
 // tokens — fora isso, se o usuário deixou na fila, VAI (regra do Samuel).
 export function drainParked(): void {
-  if (!drainerEnabled) return;
+  // Frozen = shutting down: a turn spawned now would outlive killAllRuns.
+  if (!drainerEnabled || isPendingFrozen()) return;
   // D2 — memória apertada: não dispara (e não conta tentativa nenhuma, o item
   // continua no topo). O próximo tick de 30s reavalia sozinho.
   if (memoryVerdict(readMemInfo()) === 'low') return;
@@ -512,6 +513,7 @@ export type NowRunReject = 'sem-item' | 'segurado' | 'fila-pausada' | 'sem-quota
 // clique vindo pelo index matava o turno e não subia nada. O drainer do agente só
 // pegava o item no tick seguinte, com a UI do index sem ver turno nenhum.
 export function runParkedNow(sessionKey: string, id: string, role?: Role): { ok: true } | { reject: NowRunReject } {
+  if (isPendingFrozen()) return { reject: 'falhou' };
   if (isQueuePaused()) return { reject: 'fila-pausada' };
   const queued = findParked(sessionKey, id);
   if (quotaHold() && billsClaudePlan(queued?.model)) return { reject: 'sem-quota' };
@@ -885,7 +887,7 @@ export function startRun(o: StartRunOptions): 'pane' | 'rejected' | 'parked' | '
   if (auto && isAwaiting(sessionKey)) {
     if (ws) {
       if (msgId) broadcast({ t: 'user', sessionKey, id: msgId, text: prompt, ts: Date.now() });
-      if (!enqueuePending(sessionKey, { ...params, ws, prompt }))
+      if (!enqueuePending(sessionKey, { ...params, ws, prompt, resumeId }))
         send(ws, { t: 'error', sessionKey, message: 'fila de mensagens cheia' });
     }
     return;

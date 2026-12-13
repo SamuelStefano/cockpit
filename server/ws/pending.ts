@@ -20,6 +20,7 @@ export interface QueuedSend extends RunParams {
   qid?: string;
   // Session to continue if this process dies before draining.
   resumeId?: string;
+  at?: number;
 }
 
 const pending = new Map<string, QueuedSend[]>();
@@ -56,6 +57,7 @@ export function enqueuePending(sessionKey: string, item: QueuedSend): boolean {
   if (arr.length >= MAX_PENDING) return false;
   arr.push({
     ...item,
+    at: item.at ?? Date.now(),
     qid: item.qid ?? item.msgId ?? `pn-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
     resumeId: item.resumeId ?? threads.get(sessionKey)?.sessionId,
   });

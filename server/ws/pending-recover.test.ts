@@ -8,6 +8,7 @@ vi.mock('./incidents', () => ({ recordIncident: vi.fn() }));
 import { pendingDir, ownerId } from './pending-store';
 import { enqueuePending, takePendingBatch } from './pending';
 import { recoverPending } from './pending-recover';
+import { recordIncident } from './incidents';
 import { parkedView, loadParked, clearParked } from './parked';
 
 const DEAD = '999999999-1';
@@ -29,7 +30,7 @@ describe('in-turn queue on disk', () => {
     enqueuePending('s1', { ws: {} as never, prompt: 'oi', msgId: 'm1' });
     const path = join(pendingDir(), `${ownerId()}.json`);
     expect(statSync(path).mode & 0o777).toBe(0o600);
-    expect(JSON.parse(readFileSync(path, 'utf8')).s1[0]).toEqual({ prompt: 'oi', msgId: 'm1', qid: 'm1' });
+    expect(JSON.parse(readFileSync(path, 'utf8')).s1[0]).toEqual({ prompt: 'oi', msgId: 'm1', qid: 'm1', at: expect.any(Number) });
     takePendingBatch('s1');
     expect(existsSync(path)).toBe(false);
   });
@@ -48,6 +49,16 @@ describe('in-turn queue on disk', () => {
     expect(parkedView().map((x) => x.id)).toEqual(['team-1', 'team-2']);
     expect(loadParked().s1[0]).toMatchObject(params);
     expect(readdirSync(pendingDir())).toEqual([]);
+  });
+
+  it('keeps a refused item for 7 days, then discards it with an incident', () => {
+    const huge = 'x'.repeat(2_000_000);
+    dead([{ prompt: huge, qid: 'new', at: Date.now() }, { prompt: huge, qid: 'old', at: Date.now() - 8 * 24 * 60 * 60_000 }]);
+    expect(recoverPending()).toBe(0);
+    const [name] = readdirSync(pendingDir());
+    const kept = JSON.parse(readFileSync(join(pendingDir(), name), 'utf8')).s1;
+    expect(kept.map((x: { qid: string }) => x.qid)).toEqual(['new']);
+    expect(recordIncident).toHaveBeenCalledWith(expect.objectContaining({ detail: expect.stringContaining('discarded after 7 days') }));
   });
 
   it('does not duplicate an item parked before a crash mid-recovery', () => {
