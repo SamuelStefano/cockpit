@@ -18,7 +18,6 @@ vi.mock('../terminals', () => ({ hasTerm: vi.fn(() => false), openTerm: vi.fn(()
 vi.mock('../db', () => ({ lastUsageOf: () => null }));
 vi.mock('../engine/claude', async (importOriginal) => ({
   resolveMode: (await importOriginal<typeof import('../engine/claude')>()).resolveMode,
-  withWorkflowGrant: (await importOriginal<typeof import('../engine/claude')>()).withWorkflowGrant,
   run: vi.fn(() => ({ kill: vi.fn(), send: vi.fn(() => false) })),
   resolveMcpSelection: vi.fn(() => undefined),
 }));
@@ -184,7 +183,10 @@ describe('queue drainer and a turn waiting on a background task', () => {
     ['acceptEdits process, plan message', { role: 'admin', mode: 'acceptEdits' }, { role: 'admin', mode: 'plan' }, false],
     ['plan process, acceptEdits message', { role: 'admin', mode: 'plan' }, { role: 'admin', mode: 'acceptEdits' }, true],
     ['effective bypass process, message without bypass', { role: 'admin', mode: 'acceptEdits', bypass: true }, { role: 'admin', mode: 'acceptEdits' }, false],
-    ['Workflow granted process, message without it', { role: 'admin', mode: 'acceptEdits', allowWorkflow: true }, { role: 'admin', mode: 'acceptEdits' }, false],
+    ['Workflow granted process, message without it', { role: 'admin', mode: 'acceptEdits', allowWorkflow: true }, { role: 'admin', mode: 'acceptEdits' }, true],
+    ['restricted process with network, restricted message without', { role: 'admin', botId: 'b1', profile: 'restricted', disallowedSkills: ['Bash', 'Edit'] }, { role: 'admin', botId: 'b1', profile: 'restricted', disallowedSkills: ['Bash', 'Edit', 'WebFetch', 'WebSearch'] }, false],
+    ['restricted process without network, restricted message with', { role: 'admin', botId: 'b1', profile: 'restricted', disallowedSkills: ['Bash', 'Edit', 'WebFetch', 'WebSearch'] }, { role: 'admin', botId: 'b1', profile: 'restricted', disallowedSkills: ['Bash', 'Edit'] }, true],
+    ['only skill selection differs', { role: 'admin', botId: 'b1', profile: 'restricted', disallowedSkills: ['Bash'] }, { role: 'admin', botId: 'b1', profile: 'restricted', disallowedSkills: ['Bash', 'Skill(deploy)'] }, true],
   ];
   const bypassOn = (on: boolean) => { CONFIG.allowBypass = on; CONFIG.localOnly = true; };
 
@@ -247,6 +249,15 @@ describe('queue drainer and a turn waiting on a background task', () => {
       await routeSend({ ws, sessionKey: S, prompt: 'hi', role: 'admin', mode: 'acceptEdits', msgId: 'm1' });
       expect(send).toHaveBeenCalledWith('hi');
       expect(classify).not.toHaveBeenCalled();
+    });
+
+    it('writes into a process that got the Workflow grant, with no triage and no kill, even when triage would say priority', async () => {
+      vi.mocked(classify).mockResolvedValue({ action: 'priority', reason: '' } as never);
+      const { send, kill } = bgWaitTurn(undefined, { role: 'admin', mode: 'acceptEdits', allowWorkflow: true });
+      await routeSend({ ws, sessionKey: S, prompt: 'hi', role: 'admin', mode: 'acceptEdits', msgId: 'm1' });
+      expect(send).toHaveBeenCalledWith('hi');
+      expect(classify).not.toHaveBeenCalled();
+      expect(kill).not.toHaveBeenCalled();
     });
 
     it('writes an admin message into a team-born process with no triage and no kill, even when triage would say priority', async () => {
