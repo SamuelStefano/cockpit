@@ -43,7 +43,7 @@ describe('RondaPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Atribuir' }));
     expect(a.onAssign).toHaveBeenCalledWith('t1', 'bot1');
     fireEvent.click(screen.getByRole('button', { name: 'Liberar' }));
-    expect(a.onResend).toHaveBeenCalledWith('mheld0001');
+    expect(a.onResend).toHaveBeenCalledWith('mheld0001', undefined);
     fireEvent.click(screen.getByRole('button', { name: 'Sim' }));
     expect(a.onAnswer).toHaveBeenCalledWith('abot', 'Sim');
     fireEvent.click(screen.getByRole('button', { name: 'Retomar' }));
@@ -51,6 +51,16 @@ describe('RondaPanel', () => {
     expect(onDone).toHaveBeenCalledTimes(4);
     fireEvent.click(screen.getByRole('button', { name: 'Fechar a ronda' }));
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('releases a text with a secret only after a confirmation', () => {
+    const a = actions();
+    const masked: RondaRow = { ...rows[1], item: { kind: 'hop', key: 'h:m1', msgId: 'mheld0001', from: 'a', to: 'b', cause: 'hops', resendable: true, masked: true, since: 1 } };
+    render(<RondaPanel view={{ status: 'live', rows: [masked] }} count={1} actions={a} onDone={vi.fn()} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Liberar' }));
+    expect(a.onResend).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Liberar o original' }));
+    expect(a.onResend).toHaveBeenCalledWith('mheld0001', true);
   });
 
   it('keeps the item when convening, since the meeting has not started yet', () => {

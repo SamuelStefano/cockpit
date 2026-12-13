@@ -938,7 +938,7 @@ export type ClientMsg =
   | { t: 'team-computer-get'; botId: string }
   | { t: 'team-wall-get' }
   | { t: 'village-panel-get' }
-  | { t: 'team-message-resend'; id: string }
+  | { t: 'team-message-resend'; id: string; confirmed?: boolean }
   | { t: 'team-held-get' }
   | { t: 'team-held-deliver'; id: string; confirmed?: boolean }
   | { t: 'team-held-discard'; id: string }

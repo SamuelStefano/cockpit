@@ -1115,7 +1115,7 @@ export async function handle(ws: WebSocket, msg: ClientMsg, role?: Role, ctx: Ha
     }
     case 'team-message-resend': {
       if (role !== 'admin') return;
-      const r = await resendHeldMessage(msg.id);
+      const r = await resendHeldMessage(msg.id, Date.now(), msg.confirmed === true);
       if (!r.ok) { send(ws, { t: 'error', message: r.reason }); return; }
       await sendVillagePanel(ws, true);
       return;

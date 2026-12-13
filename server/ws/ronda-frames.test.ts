@@ -53,4 +53,11 @@ describe('resendHeldMessage', () => {
     expect((await resendHeldMessage('mmissing01', NOW)).ok).toBe(false);
     expect(readdirSync(outbox)).toEqual([]);
   });
+
+  it('asks for confirmation before releasing a text with a secret', async () => {
+    await appendTeamLog(held({ text: `token ghp_${'a1B2'.repeat(9)}` }));
+    expect((await resendHeldMessage('mheld0001', NOW)).ok).toBe(false);
+    expect(readdirSync(outbox)).toEqual([]);
+    expect((await resendHeldMessage('mheld0001', NOW, true)).ok).toBe(true);
+  });
 });
