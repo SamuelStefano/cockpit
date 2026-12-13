@@ -15,6 +15,7 @@ const COPY: Record<string, Copy> = {
   'cli-too-old': { label: 'Claude Code desatualizado', action: 'Confira a versão em "Claude Code e Deck" e atualize.' },
   'parked-requeue-cap': { label: 'Item da fila falhou várias vezes', action: 'Revise o item na fila e retome ou apague.' },
   'parked-resume-morto': { label: 'Item da fila perdeu a conversa', action: 'Confira o resultado: rodou como conversa nova.' },
+  'team-unreadable': { label: 'Arquivo da equipe ilegível', action: 'Restaure o ~/.cockpit/team.json.' },
   'parked-migrate-reject': { label: 'Pedido em espera foi perdido', action: 'Reenvie o pedido na sessão.' },
   'file-lock-timeout': { label: 'Arquivo interno ficou travado', action: 'Se repetir, reinicie o Deck quando ocioso.' },
 };

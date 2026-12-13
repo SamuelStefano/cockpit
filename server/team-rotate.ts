@@ -8,6 +8,11 @@ import type { TeamMessage } from '../shared/team-messages';
 import { randomBytes } from 'node:crypto';
 import { rotateBotSession, getTeam } from './team';
 import { appendTeamLog } from './team-log';
+import { botThreadKey } from '../shared/team';
+import { readPendingQuestions } from './team-pending';
+import { clearAwaiting } from './ws/awaiting';
+import { botConversation, isQuestionOf } from './ws/bot-conversation';
+import { clearBotQuestion } from './ws/team-pending-frames';
 
 export function handoffDir(): string {
   return process.env.COCKPIT_HANDOFFS ?? join(homedir(), '.cockpit', 'handoffs');
@@ -23,13 +28,27 @@ export function readHandoffSync(botId: string): string | null {
 
 export type RotateOutcome = { ok: true; bots: TeamBot[]; words: number } | { ok: false; error: string };
 
+// Nobody can answer a question of the retired session, so it must not keep holding
+// the bot's queue. Parallel conversations survive the rotation, and so do theirs.
+function retireQuestion(bot: TeamBot): void {
+  const { keys } = botConversation(bot.id, bot, botThreadKey(bot.id), bot.sessionId);
+  const q = readPendingQuestions().find((x) => x.botId === bot.id);
+  if (q && !isQuestionOf(q, new Set(bot.extraSessionIds))) {
+    keys.add(q.sessionKey);
+    clearBotQuestion(bot.id);
+  }
+  for (const id of keys) clearAwaiting(id);
+}
+
 export async function rotateBot(botId: string, isBusy: (bot: TeamBot) => boolean, now = Date.now()): Promise<RotateOutcome> {
-  if (!(await getTeam()).some((b) => b.id === botId)) return { ok: false, error: 'bot não encontrado' };
+  const before = (await getTeam()).find((b) => b.id === botId);
+  if (!before) return { ok: false, error: 'bot não encontrado' };
   const text = await readFile(handoffPath(botId), 'utf8').catch(() => null);
   const check = checkHandoff(text);
   if (!check.ok) return check;
   const r = await rotateBotSession(botId, isBusy, now);
   if (!r.ok) return r;
+  retireQuestion(before);
   const entry: TeamMessage = {
     id: `m${randomBytes(8).toString('hex')}`, from: botId, to: botId, ts: now, status: 'delivered', hop: 1,
     text: `rotate: sessão zerada, o próximo turno começa com o handoff (${check.words} palavras)`,

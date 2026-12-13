@@ -49,6 +49,8 @@ import { executorConfigured } from '../heavy-executor';
 import { readMemoriesSafe } from '../memories';
 import { botThreadKey } from '../../shared/team';
 import { clearBotQuestion } from './team-pending-frames';
+import { readPendingQuestions } from '../team-pending';
+import { botConversation, isQuestionOf } from './bot-conversation';
 import { threads, admitRun, resolveThreadKey, stopSession, stopEpochOf, clearStopEpoch, shouldPreserveLive, runParams, sameParams, type Thread, type RunParams } from './threads';
 import { isAreaAdmissionBlocked } from '../canvas/autopause-loop';
 import { enqueuePending, takePendingBatch, takeAllPending, type QueuedSend } from './pending';
@@ -305,7 +307,7 @@ export function drainParked(): void {
     // fosse a resposta — a pergunta virava passado (prompt humano depois dela) e o
     // card sumia sem nunca ter sido respondido. Só a resposta do usuário (ou o
     // queue-force) destrava.
-    if (isAwaiting(sessionKey)) continue;
+    if (isQueueAwaiting(sessionKey, first)) continue;
     const liveKey = resolveThreadKey(sessionKey);
     if (liveKey && !isBgWaiting(liveKey)) continue; // turno rodando: um por vez
     if (wait && !liveKey) continue;
@@ -518,8 +520,9 @@ export function runParkedNow(sessionKey: string, id: string, role?: Role): { ok:
   // Pergunta pendente: o drainer ignora a sessão até a resposta, então promover e
   // matar o turno deixaria o item no topo sem nada subir. Recusa aqui em vez de
   // limpar o latch: abrir mão do card é decisão explícita do usuário (queue-force).
-  if (isAwaiting(sessionKey)) return { reject: 'aguardando-resposta' };
   const peek = findParked(sessionKey, id);
+  const asking = peek ? isQueueAwaiting(sessionKey, botParkedItem(sessionKey, peek).item) : isAwaiting(sessionKey);
+  if (asking) return { reject: 'aguardando-resposta' };
   if (!peek) return { reject: 'sem-item' };
   if (peek.held) return { reject: 'segurado' }; // no teto de tentativas o drainer o ignora: retomar primeiro
   // Sessão ociosa aqui: promove e deixa o drainer subir. Disparar direto seria
@@ -819,6 +822,44 @@ function botParkedItem(sessionKey: string, item: ParkedItem): { item: ParkedItem
   return { item: { ...item, resumeId, ...(handoff && !prompt.includes(handoff) ? { appendSystemPrompt: prompt + handoff } : {}) }, wait };
 }
 
+// Only the conversation the item will run in can hold it: a question open in a
+// parallel chat (or in a retired session) says nothing about this one. That
+// conversation may have asked from a browser tab, under its session id.
+function itemQuestion(sessionKey: string, item: ParkedItem & { botId: string }) {
+  const bot = getTeamSync().find((b) => b.id === item.botId);
+  const { keys } = botConversation(item.botId, bot, sessionKey, item.resumeId);
+  const open = readPendingQuestions().some((q) => q.botId === item.botId && isQuestionOf(q, keys));
+  return { keys, open };
+}
+
+function isQueueAwaiting(sessionKey: string, item: ParkedItem): boolean {
+  if (isAwaiting(sessionKey)) return true;
+  if (!item.botId) return false;
+  const { keys, open } = itemQuestion(sessionKey, { ...item, botId: item.botId });
+  return open || [...keys].some(isAwaiting);
+}
+
+// "Force the queue" abandons the question: drop every latch isQueueAwaiting reads,
+// or the button would do nothing for a bot.
+export function abandonQueueQuestion(sessionKey: string): void {
+  clearAwaiting(sessionKey);
+  const head = parkedHeads().find((h) => h.sessionKey === sessionKey)?.first;
+  if (!head?.botId) return;
+  const { keys, open } = itemQuestion(sessionKey, { ...botParkedItem(sessionKey, head).item, botId: head.botId });
+  for (const id of keys) clearAwaiting(id);
+  if (open) clearBotQuestion(head.botId);
+}
+
+// A new turn moves its own conversation past the open question. A main turn also
+// drops a stale one; neither touches the question of another live conversation.
+function clearQuestionPassedBy(botId: string, sessionKey: string, resumeId: string | undefined, botSide: boolean | undefined): void {
+  const q = readPendingQuestions().find((x) => x.botId === botId);
+  if (!q) return;
+  const bot = getTeamSync().find((b) => b.id === botId);
+  const { side, keys } = botConversation(botId, bot, sessionKey, resumeId, botSide);
+  if (isQuestionOf(q, keys) || (!side && !isQuestionOf(q, new Set(bot?.extraSessionIds)))) clearBotQuestion(botId);
+}
+
 export function startRun(o: StartRunOptions): 'pane' | 'rejected' | 'parked' | 'locked' | undefined {
   const { ws, sessionKey, prompt, resumeId, msgId, auto, forkId, queued, flowHop } = o;
   const params = stripRestricted(runParams(o));
@@ -890,7 +931,11 @@ export function startRun(o: StartRunOptions): 'pane' | 'rejected' | 'parked' | '
     }
     return;
   }
-  if (!auto) clearAwaiting(sessionKey);
+  if (!auto) {
+    clearAwaiting(sessionKey);
+    // The answer may arrive on the bot's thread for a question latched by session id.
+    if (params.botId && resumeId && !forkId) clearAwaiting(resumeId);
+  }
   const replacing = threads.has(sessionKey);
   // D5: teto de concorrência efetivo = min(config, memória livre / ~350MB por
   // turno). `replacing` sempre passa (substituir a própria sessão nunca soma
@@ -966,7 +1011,7 @@ export function startRun(o: StartRunOptions): 'pane' | 'rejected' | 'parked' | '
   scheduleTeamStatePush();
   // Any new turn of the bot (a routine, a peer's message) moves its thread past the
   // open question: the card goes read-only, so the roster must stop waiting too.
-  if (params.botId && !forkId) clearBotQuestion(params.botId);
+  if (params.botId && !forkId) clearQuestionPassedBy(params.botId, sessionKey, resumeId, params.botSide);
   // Eco da mensagem do usuário a todos os clientes ANTES do 'started' (bolha do
   // usuário aparece antes da do assistente). Só quando o cliente mandou msgId — o
   // dedup no remetente depende de casar o id otimista dele.

@@ -7,6 +7,7 @@ import { MAX_BOTS, wouldCycle } from '../shared/team';
 import { sameSource } from '../shared/agent-source';
 import { withFileLockAsync } from './ws/file-lock';
 import { teamFile } from './team-log';
+import { recordIncident } from './ws/incidents';
 
 
 export async function getTeam(): Promise<TeamBot[]> {
@@ -15,7 +16,25 @@ export async function getTeam(): Promise<TeamBot[]> {
 
 // For the parked drain, which is synchronous end to end.
 export function getTeamSync(): TeamBot[] {
-  try { const j = JSON.parse(readFileSync(teamFile(), 'utf8')); return Array.isArray(j) ? j : []; } catch { return []; }
+  try {
+    const j = JSON.parse(readFileSync(teamFile(), 'utf8'));
+    if (Array.isArray(j)) return j;
+    reportUnreadableTeam('not-a-list');
+  } catch (e) {
+    const code = (e as NodeJS.ErrnoException).code;
+    if (code !== 'ENOENT') reportUnreadableTeam(code ?? 'invalid-json');
+  }
+  return [];
+}
+
+// The drain reads the file on every tick: one incident per hour is enough.
+const UNREADABLE_EVERY_MS = 3600_000;
+let unreadableAt = -Infinity;
+// `reason` is structural only: a JSON.parse message quotes the file's content.
+function reportUnreadableTeam(reason: string): void {
+  if (Date.now() - unreadableAt < UNREADABLE_EVERY_MS) return;
+  unreadableAt = Date.now();
+  recordIncident({ kind: 'team-unreadable', sessionKey: '-', detail: `team.json: ${reason}` });
 }
 
 async function writeTeam(list: TeamBot[]): Promise<void> {

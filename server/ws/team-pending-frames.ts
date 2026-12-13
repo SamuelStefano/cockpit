@@ -8,10 +8,10 @@ export function sendTeamPending(ws: WebSocket): void {
 
 // Disk trouble must not break the turn: the question still shows from the
 // transcript in the open thread, only the roster/badge would miss it.
-export function recordBotQuestion(botId: string, sessionKey: string, content: unknown, now = Date.now()): void {
+export function recordBotQuestion(botId: string, sessionKey: string, content: unknown, now = Date.now(), sessionId?: string): void {
   const questions = questionsIn(content);
   if (!questions) return;
-  try { broadcast({ t: 'team-pending', items: setPendingQuestion({ botId, sessionKey, questions, at: now }) }); } catch { /* see above */ }
+  try { broadcast({ t: 'team-pending', items: setPendingQuestion({ botId, sessionKey, sessionId, questions, at: now }) }); } catch { /* see above */ }
 }
 
 export function clearBotQuestion(botId: string): void {

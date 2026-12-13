@@ -16,12 +16,12 @@ let dir: string;
 beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), 'deck-rotate-'));
   mkdirSync(join(dir, 'handoffs'));
-  Object.assign(process.env, { COCKPIT_TEAM: join(dir, 'team.json'), COCKPIT_TEAM_LOG: join(dir, 'log.jsonl'), COCKPIT_HANDOFFS: join(dir, 'handoffs') });
+  Object.assign(process.env, { COCKPIT_TEAM: join(dir, 'team.json'), COCKPIT_TEAM_LOG: join(dir, 'log.jsonl'), COCKPIT_HANDOFFS: join(dir, 'handoffs'), COCKPIT_AWAITING: join(dir, 'awaiting.json'), COCKPIT_TEAM_PENDING: join(dir, 'pending.json') });
   await saveBot(bot('vegeta1'));
   await bindBotSession('vegeta1', OLD);
 });
 afterEach(() => {
-  for (const k of ['COCKPIT_TEAM', 'COCKPIT_TEAM_LOG', 'COCKPIT_HANDOFFS']) delete process.env[k];
+  for (const k of ['COCKPIT_TEAM', 'COCKPIT_TEAM_LOG', 'COCKPIT_HANDOFFS', 'COCKPIT_AWAITING', 'COCKPIT_TEAM_PENDING']) delete process.env[k];
   rmSync(dir, { recursive: true, force: true });
 });
 

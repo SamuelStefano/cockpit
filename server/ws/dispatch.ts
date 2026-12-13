@@ -76,9 +76,8 @@ import { scanClaudeImport, applyClaudeImport } from '../claude-import';
 import { copyHintCommand, IMPORT_KINDS } from '../../shared/claude-import';
 import { detach } from './detach';
 import { rotateBot } from '../team-rotate';
-import { botLiveKey, botLiveCount, startRun, routeSend, drainParked, runParkedInBackground, runParkedNow, acceptResumeOffer, refreshBusyElsewhere, orchestratorPaneTarget, type BgRunReject, type NowRunReject } from './runs';
+import { botLiveKey, botLiveCount, startRun, routeSend, drainParked, runParkedInBackground, runParkedNow, abandonQueueQuestion, acceptResumeOffer, refreshBusyElsewhere, orchestratorPaneTarget, type BgRunReject, type NowRunReject } from './runs';
 import { busyFrame, threads, stopSession, resolveThreadKey, runningSessionIds } from './threads';
-import { clearAwaiting } from './awaiting';
 import { addParked, removeParked, editParked, moveParked, clearParked, retryParked, retargetParked, parkedView, isQueuePaused, setQueuePaused, REJECT_MESSAGE } from './parked';
 import { refreshModels, withAgents, getLastModels } from './models';
 import { AGENT_PRESETS, agentIdOf } from '../../shared/agents';
@@ -1793,7 +1792,7 @@ export async function handle(ws: WebSocket, msg: ClientMsg, role?: Role, ctx: Ha
     // Abre mão da pergunta pendente: a fila volta a drenar nesta sessão sem que o
     // usuário responda o card.
     case 'queue-force': {
-      clearAwaiting(msg.sessionKey);
+      abandonQueueQuestion(msg.sessionKey);
       drainParked();
       // Sem este snapshot o clique não mudava NADA na tela quando o dreno não
       // subiu nada (outro processo é quem drena, ou a sessão não era a da vez):

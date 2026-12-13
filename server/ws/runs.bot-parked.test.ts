@@ -32,6 +32,11 @@ import { drainParked, startParkedDrainer } from './runs';
 import { threads } from './threads';
 import { addParked, clearParked, parkedView } from './parked';
 import { run } from '../engine/claude';
+import { runParkedNow, abandonQueueQuestion } from './runs';
+import { setAwaiting, clearAwaiting } from './awaiting';
+import { setPendingQuestion, clearPendingQuestion, readPendingQuestions } from '../team-pending';
+import { rotateBot } from '../team-rotate';
+import { isAwaiting } from './awaiting';
 
 type Opts = { prompt: string; resumeId?: string; onEvent: (e: unknown) => void; onClose: () => void };
 const calls = () => vi.mocked(run).mock.calls.map((c) => c[0] as unknown as Opts);
@@ -45,6 +50,8 @@ describe('parked messages of a bot', () => {
     threads.clear();
     clearParked(`bot-${BOT}`, 'admin');
     vi.mocked(run).mockClear();
+    clearAwaiting(NEW);
+    clearPendingQuestion(BOT);
     team({ previousSessionIds: [OLD], rotatedAt: 1 });
   });
 
@@ -68,5 +75,89 @@ describe('parked messages of a bot', () => {
     park('stale', OLD);
     drainParked();
     expect(calls()[0].resumeId).toBeUndefined();
+  });
+
+  it('holds the queue while the current session waits for an answer given in a tab', () => {
+    team({ sessionId: NEW });
+    setAwaiting(NEW);
+    const id = (park('queued'), parkedView()[0].id);
+    drainParked();
+    expect(runParkedNow(`bot-${BOT}`, id)).toEqual({ reject: 'aguardando-resposta' });
+    expect(calls()).toHaveLength(0);
+    abandonQueueQuestion(`bot-${BOT}`);
+    drainParked();
+    expect(calls()[0]).toMatchObject({ prompt: 'queued', resumeId: NEW });
+  });
+
+  it('holds the queue while the bot has an open question, until it is forced', () => {
+    setPendingQuestion({ botId: BOT, sessionKey: 'bot-biris0001', questions: [{ question: 'qual?', header: 'h', options: [{ label: 'a', description: '' }] }] as never, at: 1 });
+    park('queued');
+    drainParked();
+    expect(calls()).toHaveLength(0);
+    abandonQueueQuestion(`bot-${BOT}`);
+    drainParked();
+    expect(calls()).toHaveLength(1);
+  });
+
+  const SIDE = '8ef8f243-a5aa-4082-bb40-29b66e7fa756';
+  const ask = (sessionKey: string, sessionId: string) => {
+    setAwaiting(sessionKey);
+    setPendingQuestion({ botId: BOT, sessionKey, sessionId, questions: [{ question: 'qual?', header: 'h', options: [{ label: 'a', description: '' }] }] as never, at: 1 });
+  };
+  const withSide = () => {
+    team({ sessionId: NEW, extraSessionIds: [SIDE] });
+    clearAwaiting(SIDE);
+    clearAwaiting('new-tab');
+    clearAwaiting(`bot-${BOT}`);
+    clearParked(SIDE, 'admin');
+  };
+  const parkSide = () => addParked(SIDE, { prompt: 'side', resumeId: SIDE, botId: BOT });
+
+  it('a question of the main conversation does not hold the parallel one', () => {
+    withSide();
+    ask('new-tab', NEW);
+    parkSide();
+    drainParked();
+    expect(calls().map((c) => c.prompt)).toEqual(['side']);
+    expect(readPendingQuestions()).toHaveLength(1);
+  });
+
+  it('a question of a parallel conversation does not hold the main one', () => {
+    withSide();
+    ask(SIDE, SIDE);
+    park('main', NEW);
+    drainParked();
+    expect(calls().map((c) => c.prompt)).toEqual(['main']);
+    expect(readPendingQuestions()).toHaveLength(1);
+  });
+
+  it('holds the main queue for a first-turn question asked under a new- key', () => {
+    withSide();
+    ask('new-tab', NEW);
+    park('main', NEW);
+    drainParked();
+    expect(calls()).toHaveLength(0);
+  });
+
+  it('forcing the parallel queue keeps the question of the main one', () => {
+    withSide();
+    ask(NEW, NEW);
+    parkSide();
+    abandonQueueQuestion(SIDE);
+    expect(isAwaiting(NEW)).toBe(true);
+    expect(readPendingQuestions()).toHaveLength(1);
+  });
+
+  it('a manual rotation drops the open question of the retired session', async () => {
+    team({ sessionId: NEW });
+    ask('new-tab', NEW);
+    setAwaiting(NEW);
+    writeFileSync(join(dir, `${BOT}.md`), 'palavra '.repeat(200));
+    expect(await rotateBot(BOT, () => false)).toMatchObject({ ok: true });
+    expect(readPendingQuestions()).toHaveLength(0);
+    expect(isAwaiting(NEW)).toBe(false);
+    park('after');
+    drainParked();
+    expect(calls()).toHaveLength(1);
   });
 });
