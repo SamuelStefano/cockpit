@@ -239,6 +239,11 @@ export async function readBusyElsewhereSessionIds(): Promise<string[]> {
   return busyIds.filter((id) => !own.has(id)).sort();
 }
 
+// Every session with a live `claude`, idle ones and this process's own included.
+export async function readAliveSessionIds(): Promise<string[]> {
+  return (await readRecords(procRegistryDir())).filter((r) => pidAlive(r.pid)).map((r) => r.sessionId);
+}
+
 // The subset of the above that is a HEADLESS turn (no tmux pane): a `claude -p`
 // the other Deck process spawned. Its process exits when the turn closes, so a
 // prompt parked for it is safe to drain later — unlike a busy cv-shell, whose

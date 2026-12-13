@@ -13,7 +13,7 @@ import { coerceItem, type ParkedItem } from './parked';
 // pra perceber — o chat fica mudo até o usuário reclamar. Este arquivo é a memória
 // que atravessa o restart: quem estiver aqui quando o agente sobe é um turno que
 // não fechou, e é retomado no boot.
-const LIVE_PATH = process.env.COCKPIT_LIVE_RUNS ?? join(homedir(), '.cockpit', 'live-runs.json');
+export const LIVE_PATH = process.env.COCKPIT_LIVE_RUNS ?? join(homedir(), '.cockpit', 'live-runs.json');
 
 // Turno mais velho que isto não é retomado no boot: uma VPS que ficou dias fora
 // voltaria disparando trabalho que o usuário já esqueceu (e pagando por ele).
