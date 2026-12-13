@@ -5,9 +5,11 @@ import { Checkbox } from '../../components/primitives/Checkbox';
 import { Icon } from '../../components/primitives/Icon';
 import { IconButton } from '../../components/primitives/IconButton';
 import { tokens } from '../../components/primitives/tokens';
+import { useMediaQuery } from '../../components/primitives/useMediaQuery';
 import { useShikiTokens } from '../../components/primitives/useShikiTokens';
 import { fileAnchor, githubFileUrl, isGenerated, langOf, markChanges, splitPath, threadsForFile } from './diff-parse';
 import { toast } from '../../components/primitives/toast-bus';
+import { PrDiffFileName } from './PrDiffFileName';
 import { PrDiffRows } from './PrDiffRows';
 import { PrThreadNote } from './PrThreadNote';
 import type { DiffFileView } from './usePrDiff';
@@ -38,6 +40,7 @@ interface PrDiffFileCardProps {
 
 export const PrDiffFileCard = memo(function PrDiffFileCard({ file, rows, open, viewed, prUrl, threads, wrap, wrapPaths = false, onToggle, onViewed }: PrDiffFileCardProps) {
   const { dir, name } = splitPath(file.path);
+  const narrow = useMediaQuery('(max-width: 480px)');
   const code = useMemo(() => (open && rows.length <= HIGHLIGHT_MAX_ROWS ? rows.map((r) => (r.t === 'hunk' ? '' : r.text)).join('\n') : ''), [open, rows]);
   const shiki = useShikiTokens(code, langOf(file.path));
   const fileThreads = useMemo(() => threadsForFile(threads, file.path, rows), [threads, file.path, rows]);
@@ -70,6 +73,16 @@ export const PrDiffFileCard = memo(function PrDiffFileCard({ file, rows, open, v
     </>
   );
 
+  const nameClass = `font-mono text-[12px] leading-snug ${viewed ? 'text-neutral-400' : 'text-neutral-100'}`;
+  const nameToggle = (
+    <button type="button" onClick={toggle} aria-expanded={open} title={file.path} aria-label={file.path} className={`flex min-w-0 flex-1 items-center gap-1.5 rounded-md py-1 text-left ${tokens.focusRing}`}>
+      {chevron}
+      {narrow
+        ? <PrDiffFileName name={name} className={nameClass} />
+        : <span className={`min-w-0 [overflow-wrap:anywhere] ${nameClass}`}>{name}</span>}
+    </button>
+  );
+
   return (
     <section id={fileAnchor(file.path)} className="scroll-mt-14 overflow-clip rounded-xl border border-neutral-800 bg-neutral-950 [content-visibility:auto] [contain-intrinsic-size:auto_3rem]">
       <header className={`sticky top-0 z-10 bg-neutral-900/95 px-2 py-1.5 backdrop-blur-sm ${wrapPaths ? '' : 'flex items-center gap-2'} ${open ? 'border-b border-neutral-800' : ''}`}>
@@ -81,14 +94,21 @@ export const PrDiffFileCard = memo(function PrDiffFileCard({ file, rows, open, v
                 {badges}
               </div>
             )}
-            <div className="flex items-center gap-2">
-              <button type="button" onClick={toggle} aria-expanded={open} title={file.path} aria-label={file.path} className={`flex min-w-0 flex-1 items-center gap-1.5 rounded-md py-1 text-left ${tokens.focusRing}`}>
-                {chevron}
-                <span className={`min-w-0 font-mono text-[12px] leading-snug [overflow-wrap:anywhere] ${viewed ? 'text-neutral-400' : 'text-neutral-100'}`}>{name}</span>
-              </button>
-              {stats}
-              <span className="flex shrink-0 items-center">{actions}</span>
-            </div>
+            {narrow ? (
+              <>
+                <div className="flex">{nameToggle}</div>
+                <div className="flex items-center justify-between gap-2 pl-5">
+                  {stats}
+                  <span className="flex shrink-0 items-center">{actions}</span>
+                </div>
+              </>
+            ) : (
+              <div className="flex items-center gap-2">
+                {nameToggle}
+                {stats}
+                <span className="flex shrink-0 items-center">{actions}</span>
+              </div>
+            )}
           </>
         ) : (
           <>

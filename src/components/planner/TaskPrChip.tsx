@@ -1,6 +1,6 @@
 import type { PlannerTask } from '../../../shared/planner';
 import { useTaskPrState } from '../../planner/pr-states';
-import { Badge } from '../primitives';
+import { Badge, tokens } from '../primitives';
 
 const CHIP = {
   open: { tone: 'info', label: 'PR aberta' },
@@ -15,7 +15,7 @@ export function TaskPrChip({ task, onComplete }: { task: PlannerTask; onComplete
     <span className="flex flex-wrap items-center gap-1" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
       <Badge tone={CHIP[state].tone}>{CHIP[state].label}</Badge>
       {state === 'merged' && task.column !== 'done' && onComplete && (
-        <Badge tone="orange" title="Mover para concluídas" onClick={onComplete} className="pointer-coarse:h-11 pointer-coarse:px-3">Concluir?</Badge>
+        <Badge tone="orange" title="Mover para concluídas" onClick={onComplete} className={tokens.chipTouch}>Concluir?</Badge>
       )}
     </span>
   );
