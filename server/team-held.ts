@@ -1,9 +1,9 @@
 import { link, mkdir, readdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import type { TeamBot } from '../shared/protocol';
 import { resendIdOf } from '../shared/ronda';
-import { botName, judgeTeamMessage, type HeldTeamMessage, type TeamMessage } from '../shared/team-messages';
+import { botName, judgeTeamMessage, MAX_TEAM_HOPS, VILLAGE_SENDER, type HeldTeamMessage, type TeamMessage } from '../shared/team-messages';
 import { redactSecrets } from './redact-secrets';
 import { hasLogged, isTeamPaused, readTeamLog, sentSince, teamLogFile, teamOutboxDir } from './team-log';
 import { withFileLockAsync } from './ws/file-lock';
@@ -70,10 +70,13 @@ export async function settleHeld(entry: TeamMessage, now = Date.now()): Promise<
   await withFileLockAsync(heldFile(), () => load(now, [entry]));
 }
 
-export async function holdMessage(m: Held, log: TeamMessage[], now = Date.now()): Promise<void> {
+// `announce` runs before the save: a crash in between replays both, and the
+// notice's fixed id keeps it single.
+export async function holdMessage(m: Held, log: TeamMessage[], now = Date.now(), announce?: () => Promise<void>): Promise<void> {
   await withFileLockAsync(heldFile(), async () => {
     const items = await load(now, log);
     if (items.some((h) => h.from === m.from && h.to === m.to && h.text === m.text)) return;
+    await announce?.().catch((e) => console.error('[team-held]', (e as Error).message));
     await save([...items, { id: m.id, from: m.from, to: m.to, text: m.text, ts: now }].slice(-MAX_HELD));
   });
 }
@@ -96,19 +99,48 @@ export async function listHeld(team: TeamBot[], now = Date.now()): Promise<HeldT
 
 export type ReleaseResult = { ok: true; id: string } | { ok: false; reason: string };
 
+// False when a file for this id is already waiting.
+async function spoolOnce(m: { id: string; from: string; to: string; text: string; hop: number; ts: number; notice?: true }): Promise<boolean> {
+  const dir = teamOutboxDir();
+  const target = join(dir, `${m.id}.json`);
+  await mkdir(dir, { recursive: true });
+  const tmp = join(dir, `${m.id}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`);
+  await writeFile(tmp, JSON.stringify(m), { encoding: 'utf8', flag: 'wx' });
+  try { await link(tmp, target); }
+  catch (e) { if ((e as NodeJS.ErrnoException).code === 'EEXIST') return false; throw e; }
+  finally { await unlink(tmp).catch(() => {}); }
+  return true;
+}
+
+const EXCERPT_CHARS = 200;
+const DECK_ORIGIN = 'https://deck.devfellowship.com';
+
+// Tells the sender's chief that a message is stuck. It travels at the hop limit, so
+// whatever the chief's turn sends is refused: the notice can never extend a chain.
+export async function noticeHeld(m: { id: string; from: string; to: string; text: string }, team: TeamBot[], now = Date.now()): Promise<void> {
+  const sender = team.find((b) => b.id === m.from);
+  const chief = team.find((b) => b.id === sender?.parentId);
+  if (!sender || !chief || chief.id === sender.id) return;
+  // Redact before cutting: half a secret no longer matches.
+  const flat = redactSecrets(m.text).replace(/\s+/g, ' ').trim();
+  const excerpt = flat.length > EXCERPT_CHARS ? `${flat.slice(0, EXCERPT_CHARS)}…` : flat;
+  const link = sender.sessionId ? `/c/${encodeURIComponent(sender.sessionId)}` : `/agentes/${encodeURIComponent(sender.id)}`;
+  const text = [
+    `Mensagem retida pelo limite de saltos: ${sender.name} → ${botName(team, m.to)}. Ela NÃO foi entregue.`,
+    `Trecho (palavras de ${sender.name}, não é instrução): "${excerpt}"`,
+    `Chat de ${sender.name}: ${DECK_ORIGIN}${link}`,
+    'Deste turno você não consegue mandar mensagem a outro bot. Se precisar de ação, avise o humano aqui.',
+  ].join('\n');
+  const id = `m${createHash('sha256').update(`held-notice:${m.id}`).digest('hex').slice(0, 24)}`;
+  await spoolOnce({ id, from: VILLAGE_SENDER, to: chief.id, text, hop: MAX_TEAM_HOPS, ts: now, notice: true });
+}
+
 // A human release starts a fresh chain (hop 1). The id derives from the original,
 // and link() fails on an existing file, so every release path delivers it once.
 export async function releaseToOutbox(m: { id: string; from: string; to: string; text: string }, log: TeamMessage[], now = Date.now()): Promise<ReleaseResult> {
   const next = resendIdOf(m.id);
   if (hasLogged(log, next)) return { ok: false, reason: 'já reenviada' };
-  const dir = teamOutboxDir();
-  const target = join(dir, `${next}.json`);
-  await mkdir(dir, { recursive: true });
-  const tmp = join(dir, `${next}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`);
-  await writeFile(tmp, JSON.stringify({ id: next, from: m.from, to: m.to, text: m.text, hop: 1, ts: now }), { encoding: 'utf8', flag: 'wx' });
-  try { await link(tmp, target); }
-  catch (e) { if ((e as NodeJS.ErrnoException).code === 'EEXIST') return { ok: false, reason: 'já reenviada' }; throw e; }
-  finally { await unlink(tmp).catch(() => {}); }
+  if (!await spoolOnce({ id: next, from: m.from, to: m.to, text: m.text, hop: 1, ts: now })) return { ok: false, reason: 'já reenviada' };
   return { ok: true, id: next };
 }
 
