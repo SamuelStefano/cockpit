@@ -36,6 +36,39 @@ describe('RondaPanel', () => {
     expect(screen.getByText('Cita uma data que já passou: 02/01')).toBeTruthy();
   });
 
+  it('keeps a choice enabled, with the note, when another of its dates is ahead', () => {
+    for (const label of ['Manter 02/01 e 20/12/2099', 'Qua 02/01 ou 20/12/2099', 'Adiar de 02/01 para 20/12/2099']) {
+      render(<RondaPanel view={{ status: 'live', rows }} count={4} actions={{ bots: [], questions: dated('Qual?', label), onAnswer: vi.fn() }} onDone={vi.fn()} onClose={vi.fn()} />);
+      expect((screen.getByRole('button', { name: label }) as HTMLButtonElement).disabled, label).toBe(false);
+      expect(screen.getByText('Cita uma data que já passou: 02/01')).toBeTruthy();
+      cleanup();
+    }
+  });
+
+  it('keeps a choice enabled when the date sits mid-sentence', () => {
+    const label = 'Cobrar quem não pagou até 02/01';
+    render(<RondaPanel view={{ status: 'live', rows }} count={4} actions={{ bots: [], questions: dated('Qual?', label), onAnswer: vi.fn() }} onDone={vi.fn()} onClose={vi.fn()} />);
+    expect((screen.getByRole('button', { name: label }) as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.getByText('Cita uma data que já passou: 02/01')).toBeTruthy();
+    expect(screen.queryByText('já passou')).toBeNull();
+  });
+
+  it('disables a choice made of two dates that both passed', () => {
+    const label = 'Qui 02/01, 17h30 ou Sex 03/01';
+    render(<RondaPanel view={{ status: 'live', rows }} count={4} actions={{ bots: [], questions: dated('Qual?', label), onAnswer: vi.fn() }} onDone={vi.fn()} onClose={vi.fn()} />);
+    expect((screen.getByRole('button', { name: label }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('does not overwrite typed text when a choice is tapped offline', () => {
+    render(<RondaPanel view={{ status: 'live', rows: [rows[2]] }} count={1} actions={{ ...actions(), onAnswer: vi.fn(() => false) }} onDone={vi.fn()} onClose={vi.fn()} />);
+    const input = screen.getByLabelText('Responder') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'meu texto' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sim' }));
+    expect(input.value).toBe('meu texto');
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Enviar' })).toBeTruthy();
+  });
+
   it('keeps the text after a failed send and retries only on tap', () => {
     const onAnswer = vi.fn().mockReturnValueOnce(false).mockReturnValue(true);
     const onDone = vi.fn();

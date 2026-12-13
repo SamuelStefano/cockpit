@@ -5,7 +5,7 @@ import { meetingFromItem, type RondaRow } from './world/ronda-view';
 import { isPastOption, RondaAnswer } from './RondaAnswer';
 import { tokens } from '../../components/primitives/tokens';
 import { RondaAssign } from './RondaAssign';
-import { pastDates as pastDatesIn, pastDatesInQuestions } from '../../../shared/past-dates';
+import { pastDatesInQuestions } from '../../../shared/past-dates';
 
 export interface RondaActions {
   bots: readonly { id: string; name: string }[];
@@ -24,9 +24,9 @@ export function RondaRowCard({ row, actions, onDone, highlighted = false }: { ro
   const question = item.kind === 'question' ? actions.questions.find((q) => q.botId === item.agentId) : undefined;
   const now = Date.now();
   const first = question?.questions[0];
-  // Dates on a disabled chip are already flagged there; the note covers the rest.
-  const onChips = new Set(question && actions.onAnswer ? (first?.options ?? []).filter((o) => isPastOption(o, question.at, now)).flatMap((o) => [o.label, o.description].flatMap((t) => (t ? pastDatesIn(t, question.at, now) : []))) : []);
-  const pastDates = question ? pastDatesInQuestions(question.questions, question.at, now).filter((d) => !onChips.has(d)) : [];
+  // A disabled chip flags its own dates; the note covers every other text.
+  const noted = question?.questions.map((q, i) => (i === 0 && actions.onAnswer ? { ...q, options: q.options.filter((o) => !isPastOption(o, question.at, now)) } : q));
+  const pastDates = question && noted ? pastDatesInQuestions(noted, question.at, now) : [];
   const meta = (row.name ? [row.name, row.age, row.detail] : [row.detail, row.age]).filter(Boolean).join(' · ');
   const openTask = item.kind === 'task' && actions.onOpenTask ? () => actions.onOpenTask?.(item.taskId) : undefined;
   const heading = item.kind === 'question' ? (

@@ -18,11 +18,19 @@ function calendarDay(year: number, month: number, day: number): number | null {
   return d.getUTCMonth() === month - 1 && d.getUTCDate() === day ? at : null;
 }
 
+// Only weekdays, times and connectors may sit around a date for the text to be nothing but dates.
+const DATE_FILLER_RE = /(?<![\p{L}\d])(?:(?:seg|ter|qua|qui|sex|s[aá]b|dom|segunda|ter[cç]a|quarta|quinta|sexta|s[aá]bado|domingo)(?:-feira)?|dia|às|as|e|ou|\d{1,2}(?:h(?:\d{2})?|:\d{2}))(?![\p{L}\d])/giu;
+
+export function isOnlyDates(text: string): boolean {
+  const rest = text.replace(DATE_RE, ' ');
+  return rest !== text && !/[\p{L}\d]/u.test(rest.replace(DATE_FILLER_RE, ' '));
+}
+
 // A date without a year means the occurrence closest to when it was written.
-export function pastDates(text: string, writtenAt: number, now: number): string[] {
+function datesIn(text: string, writtenAt: number, now: number) {
   const written = wallClock(writtenAt);
   const today = wallClock(now);
-  const found: string[] = [];
+  const found: { text: string; day: number; written: number; passed: boolean }[] = [];
   for (const m of text.matchAll(DATE_RE)) {
     const [whole, dd, mm, yy, hh, afterH, afterColon] = m;
     const cued = CUE_RE.test(text.slice(0, m.index));
@@ -33,11 +41,19 @@ export function pastDates(text: string, writtenAt: number, now: number): string[
     if (!days.length) continue;
     const day = days.reduce((a, b) => (Math.abs(b - written.day) < Math.abs(a - written.day) ? b : a));
     const minutes = hh === undefined ? null : Number(hh) * 60 + Number(afterH ?? afterColon ?? 0);
-    if (day < written.day) continue; // already past when asked: the question knew
     const passed = day < today.day || (day === today.day && minutes !== null && minutes < today.minutes);
-    if (passed) found.push(whole.trim());
+    found.push({ text: whole.trim(), day, written: written.day, passed });
   }
   return found;
+}
+
+// A date already past when asked is left out: the question knew.
+export function pastDates(text: string, writtenAt: number, now: number): string[] {
+  return datesIn(text, writtenAt, now).filter((d) => d.passed && d.day >= d.written).map((d) => d.text);
+}
+
+export function hasUpcomingDate(text: string, writtenAt: number, now: number): boolean {
+  return datesIn(text, writtenAt, now).some((d) => !d.passed);
 }
 
 export function pastDatesInQuestions(questions: readonly ToolQuestion[], writtenAt: number, now: number): string[] {
