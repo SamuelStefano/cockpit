@@ -67,6 +67,11 @@ describe('takePendingBatch — coalesce', () => {
 });
 
 describe('sameTurnParams', () => {
+  it('never joins handoffs or village rounds', () => {
+    const own = { ws: null, prompt: 'passagem', teamHop: 1, botId: 'b' };
+    expect(sameTurnParams(own, { ...own, prompt: 'vila' })).toBe(false);
+  });
+
   it('compara todo param que vai pro startRun', () => {
     const base = item('p', { mode: 'm', model: 'sonnet', maxBudgetUsd: 1, bypass: false, effort: 'low', mcps: ['a'], disallowedSkills: ['x'] });
     expect(sameTurnParams(base, { ...base, prompt: 'outro' })).toBe(true);

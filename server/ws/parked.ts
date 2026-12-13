@@ -264,7 +264,8 @@ export function moveParked(sessionKey: string, id: string, dir: -1 | 1): void {
 
 // Joga o item pro TOPO da fila. moveParked só troca com o vizinho: furar uma fila
 // de dez itens custaria nove mensagens, e cada troca é um broadcast que pisca na
-// UI. Retorna false quando o item sumiu da fila — o chamador desiste antes de
+// UI. O item escolhido perde a marca `teamMsg`: quem clicou pediu só ele, então o
+// dreno não pode juntar os vizinhos (nem o hop deles) no mesmo turno. Retorna false quando o item sumiu da fila — o chamador desiste antes de
 // matar o turno em andamento por um item que não existe mais.
 export function promoteParked(sessionKey: string, id: string): boolean {
   return withParkedLock(() => {
@@ -272,7 +273,7 @@ export function promoteParked(sessionKey: string, id: string): boolean {
     const arr = map[sessionKey];
     const i = arr ? arr.findIndex((x) => x.id === id) : -1;
     if (!arr || i < 0) return false;
-    if (i === 0) return true;
+    delete arr[i].teamMsg;
     arr.unshift(arr.splice(i, 1)[0]);
     map[sessionKey] = arr;
     saveParked(map);

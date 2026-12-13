@@ -81,6 +81,8 @@ export function hasPending(sessionKey: string): boolean {
 // foi como o `effort` ficou de fora antes, coalescendo turnos de esforço diferente.
 export function sameTurnParams(a: QueuedSend, b: QueuedSend): boolean {
   if (a.merge !== b.merge || !a.teamMsg !== !b.teamMsg) return false;
+  // A hop without the mark is a handoff or a village round: it runs alone.
+  if (!a.teamMsg && a.teamHop !== undefined) return false;
   return a.teamMsg ? sameBotRun(a, b) : sameParams(a, b);
 }
 

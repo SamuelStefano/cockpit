@@ -46,12 +46,14 @@ const SENT_AT = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo'
 const LINE_BREAK = /(\r\n|[\n\r\v\f\u0085\u2028\u2029])/;
 
 // Lines a sender could use to pass its own words off as another sender's (or the
-// human's) block are quoted, however they are padded or decorated.
+// human's) block are quoted, wherever the header sits and however it is padded.
+const IGNORED = /[\p{M}\p{Cf}\p{Default_Ignorable_Code_Point}\s>*_`#~|-]/gu;
+
 function quoteFraming(text: string): string {
   return text.split(LINE_BREAK).map((line, i) => {
     if (i % 2) return line;
-    const bare = line.normalize('NFKC').replace(/[\p{Cf}\s>*_`#~|-]/gu, '').toLowerCase();
-    return bare.startsWith('[mensagemde') || bare.startsWith('complementodopedidoanterior') ? `> ${line}` : line;
+    const bare = line.normalize('NFKC').normalize('NFD').replace(IGNORED, '').toLowerCase();
+    return bare.includes('[mensagemde') || bare.includes('complementodopedidoanterior') ? `> ${line}` : line;
   }).join('');
 }
 

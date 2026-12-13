@@ -108,6 +108,18 @@ describe('runParkedNow — furar a fila', () => {
     expect(queued()).toEqual(['A', 'C']);
   });
 
+  it('idle bot: runs only the chosen item, with its own hop', () => {
+    startParkedDrainer(3_600_000);
+    const add = (prompt: string, teamHop: number) => (addParked('s1', { prompt, teamHop, teamMsg: true }) as { id: string }).id;
+    add('um', 6);
+    const chosen = add('dois', 1);
+    add('tres', 2);
+    expect(runParkedNow('s1', chosen)).toEqual({ ok: true });
+    expect(lastPrompt()).toBe('dois');
+    expect(threads.get('s1')?.parked?.teamHop).toBe(1);
+    expect(queued()).toEqual(['um', 'tres']);
+  });
+
   it('item que não existe mais não mata o turno em andamento', () => {
     fill();
     startRun({ ws: null, sessionKey: 's1', prompt: 'turno em andamento' });
