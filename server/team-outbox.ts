@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { TeamBot } from '../shared/protocol';
 import { judgeTeamMessage, MAX_TEAM_HOPS, MAX_TEAM_TEXT_BYTES, TEAM_MSG_ID_RE, VILLAGE_SENDER, CRON_SENDER, type TeamMessage, type TeamMessageStatus } from '../shared/team-messages';
 import { appendTeamLog, hasLogged, isTeamPaused, readTeamLog, readTeamLogSince, sentSince, teamLogFile, teamLogSize, teamOutboxDir } from './team-log';
-import { holdMessage, noticeHeld, settleHeld } from './team-held';
+import { flushHeldNotices, holdMessage, settleHeld } from './team-held';
 import { withFileLockAsync } from './ws/file-lock';
 import { recordWallEvent } from './wall-events';
 
@@ -135,8 +135,7 @@ async function judgeAndDeliver(spool: SpoolMessage, team: TeamBot[], log: TeamMe
     // Only the hop brake is held for the owner. A handoff is not: it would apply to a task that moved on.
     if (!spool.handoff && !spool.notice && !isTeamPaused() && spool.hop >= MAX_TEAM_HOPS) {
       // Past the limit means it was sent from a notice turn: held, but not announced again.
-      const announce = spool.hop === MAX_TEAM_HOPS ? () => noticeHeld(spool, team, nowMs) : undefined;
-      await holdMessage(spool, log, nowMs, announce).catch((e) => console.error('[team-held]', (e as Error).message));
+      await holdMessage(spool, log, nowMs, spool.hop === MAX_TEAM_HOPS).catch((e) => console.error('[team-held]', (e as Error).message));
     }
     return { status: 'blocked', reason: verdict.reason, text: spool.text };
   }
@@ -201,6 +200,7 @@ export async function drainOutbox(deps: OutboxDeps, dir = teamOutboxDir()): Prom
   draining = true;
   try {
     await recoverStale(dir);
+    await flushHeldNotices(deps.getTeam, (deps.now ?? Date.now)()).catch((e) => console.error('[team-held]', (e as Error).message));
     for (const path of await claimOutbox(dir)) await processClaimed(path, deps).catch((e) => console.error('[team-outbox]', (e as Error).message));
   } finally { draining = false; }
 }
