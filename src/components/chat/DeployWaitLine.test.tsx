@@ -26,7 +26,7 @@ describe('deploy wait line', () => {
     const open = vi.fn();
     const wait = { commit: 'abc12345', subject: 'feat: nova', turns: [{ sessionId: 's1' }, { sessionId: 'zzzzzzzz-9' }] };
     render(<DeployWaitLine view={{ wait, get: vi.fn(), sessions, open }} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Deploy esperando · abc12345 · 2 turnos abertos' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Deploy esperando · 2 turnos abertos · abc12345' }));
     fireEvent.click(screen.getByRole('button', { name: 'Corrigir fila' }));
     expect(open).toHaveBeenCalledWith('s1');
     expect(screen.getByText('Conversa zzzzzzzz')).toBeTruthy();

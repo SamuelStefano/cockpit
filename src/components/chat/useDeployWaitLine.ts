@@ -19,7 +19,7 @@ export function waitedLabel(since: number | undefined, now: number): string | nu
 export function deployWaitSummary(wait: DeployWait, now: number): string {
   const n = wait.turns.length;
   const turns = wait.checkFailed ? 'turnos desconhecidos' : n === 0 ? 'nenhum turno aberto' : n === 1 ? '1 turno aberto' : `${n} turnos abertos`;
-  return ['Deploy esperando', wait.commit, waitedLabel(wait.since, now), turns].filter(Boolean).join(' · ');
+  return [['Deploy', waitedLabel(wait.since, now) ?? 'esperando'].join(' '), turns, wait.commit].join(' · ');
 }
 
 export function useDeployWaitLine(view: DeployWaitView) {
