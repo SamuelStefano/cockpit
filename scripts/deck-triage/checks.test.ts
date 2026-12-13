@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { AUTH_FLOW_MIN_STALLS, authFlowCheck, loginCheck, PROBE_TOKEN, runChecks } from './checks.ts';
+import { AUTH_FLOW_MIN_STALLS, authFlowCheck, loginCheck, MAX_PRELOADS, PROBE_TOKEN, runChecks } from './checks.ts';
 
 describe('PROBE_TOKEN', () => {
   it('is an unsigned ES256 JWT with an unknown kid', () => {
@@ -93,7 +93,7 @@ describe('spa_bundle', () => {
     '<link rel="modulepreload" crossorigin href="https://evil.example/assets/x.js">',
   ].join('\n');
 
-  const bundle = async (files: Record<string, string>) => {
+  const bundle = async (files: Record<string, string>, { page = html, status = {} as Record<string, number> } = {}) => {
     const urls: string[] = [];
     const f = await runChecks({
       cfg: { relay: { host: 'x', keyFile: 'y' }, dokploy: null, localRepo: '/x' },
@@ -101,7 +101,7 @@ describe('spa_bundle', () => {
       fetchImpl: (async (url: string) => {
         urls.push(url);
         const path = new URL(url).pathname;
-        return new Response(path === '/' ? html : files[path] ?? '');
+        return new Response(path === '/' ? page : files[path] ?? '', { status: status[path] ?? 200 });
       }) as never,
       resolve4: async () => ['163.176.220.63'],
       wsUpgrade: async () => 101,
@@ -119,5 +119,32 @@ describe('spa_bundle', () => {
   it('fails when no chunk has the relay address', async () => {
     const { check } = await bundle({});
     expect(check).toMatchObject({ status: 'fail', detail: expect.stringContaining('não contêm') });
+  });
+
+  const relay = 'x="wss://deck-relay.devfellowship.com"';
+  const many = [
+    '<script type="module" crossorigin src="/assets/index-a.js"></script>',
+    ...Array.from({ length: MAX_PRELOADS + 1 }, (_, i) => `<link rel="modulepreload" crossorigin href="/assets/c${i}.js">`),
+  ].join('\n');
+
+  it.each(['/assets/useBoxes-b.js', '/assets/index-a.js'])('warns instead of failing when %s answers 5xx', async (path) => {
+    const { check } = await bundle({}, { status: { [path]: 503 } });
+    expect(check).toMatchObject({ status: 'warn', detail: `HTTP 503 em ${path}` });
+  });
+
+  it('still fails when a chunk answers 404', async () => {
+    const { check } = await bundle({}, { status: { '/assets/useBoxes-b.js': 404 } });
+    expect(check?.status).toBe('fail');
+  });
+
+  it('warns, reading no more than the cap, when the list was cut without a hit', async () => {
+    const { check, urls } = await bundle({ [`/assets/c${MAX_PRELOADS}.js`]: relay }, { page: many });
+    expect(check).toMatchObject({ status: 'warn', detail: expect.stringContaining(`${MAX_PRELOADS} de ${MAX_PRELOADS + 1}`) });
+    expect(urls.filter((u) => /\/assets\/c\d+\.js$/.test(u))).toHaveLength(MAX_PRELOADS);
+  });
+
+  it('is ok with more preloads than the cap when one within it has the address', async () => {
+    const { check } = await bundle({ '/assets/c0.js': relay }, { page: many });
+    expect(check?.status).toBe('ok');
   });
 });
