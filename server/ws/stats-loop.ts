@@ -2,6 +2,7 @@ import { collect } from '../stats';
 import { broadcast } from './broadcast';
 import { markStatsAt } from './threads';
 import { publishCapacity } from './capacity';
+import { deployHoldUntil } from '../deploy-hold';
 
 // Um timer único: amostra a máquina e empurra pra todos os clientes abertos.
 // 2s é suave e mantém o delta de CPU significativo.
@@ -49,6 +50,8 @@ export function startStatsLoop(hasClients: () => boolean) {
       const r = evalSaturation(sat, stats.cpu, memPct, now);
       sat = r.state;
       if (r.saturated) stats.saturated = r.saturated;
+      const holdUntil = deployHoldUntil(now);
+      if (holdUntil) stats.deployHoldUntil = holdUntil;
       broadcast({ t: 'stats', stats });
       markStatsAt(now);
       publishCapacity();

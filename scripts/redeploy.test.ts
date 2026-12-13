@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, afterAll } from 'vitest';
-import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
-import { mkdtempSync, rmSync, mkdirSync, copyFileSync, realpathSync } from 'node:fs';
+import { spawn, spawnSync, execFileSync, type ChildProcess } from 'node:child_process';
+import { mkdtempSync, rmSync, mkdirSync, copyFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -81,5 +81,30 @@ describe('redeploy: escolha de alvos', () => {
   it('não se mata: o próprio redeploy tem o padrão no argv', () => {
     expect(alvos()).not.toMatch(/DRY RUN, mataria:.*\b0\b/);
     expect(() => alvos()).not.toThrow();
+  });
+});
+
+// deploy-when-idle saw an idle box before a build that takes minutes.
+describe('redeploy: última olhada depois do build', () => {
+  const check = (out: string) => {
+    const f = `${ROOT}/busy-${Math.random().toString(36).slice(2)}.sh`;
+    writeFileSync(f, out ? `echo '${out}'\n` : 'true\n');
+    return f;
+  };
+  const run = (busy: string) => spawnSync('bash', [SCRIPT], { env: { ...process.env, REDEPLOY_DRY_RUN: '1', REDEPLOY_BUSY_CHECK: busy }, encoding: 'utf8' });
+
+  it('a turn that started meanwhile skips the restart with 75', () => {
+    const pid = iscaArgumento('server/index.ts', ROOT);
+    const r = run(check('claude -p pid 42'));
+    expect(r.status).toBe(75);
+    expect(r.stdout).toContain('restart adiado');
+    expect(r.stdout).not.toContain(String(pid));
+  });
+
+  it('an idle box goes on to the restart', () => {
+    const pid = iscaArgumento('server/index.ts', ROOT);
+    const r = run(check(''));
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain(String(pid));
   });
 });

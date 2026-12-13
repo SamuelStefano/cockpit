@@ -19,6 +19,7 @@ import type { ShownMessage } from './chat/shown';
 import { useCompacting } from './chat/useCompacting';
 import { TurnBanners } from './chat/TurnBanners';
 import { SaturationBanner } from './chat/SaturationBanner';
+import { DeployHoldLine } from './chat/DeployHoldLine';
 import { useChatPanel, type Phase } from './chat/useChatPanel';
 import { useFileDrop } from './chat/useFileDrop';
 import { useTurnBit } from './chat/useTurnBit';
@@ -149,6 +150,8 @@ export function ChatPanel({ session, messages, phase, settled = false, terminalB
       {!keyboardOpen && phase === 'idle' && (
         <SaturationBanner sessionId={session?.id} contextTokens={contextTokens} contextModel={contextModel} busy={handoffBusy} onHandoff={onHandoff} cost={sendCost ?? null} />
       )}
+
+      {!keyboardOpen && <DeployHoldLine until={usage?.stats?.deployHoldUntil} />}
 
       <FocusCollapse hidden={focus}>{turnStatus}</FocusCollapse>
 

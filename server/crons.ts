@@ -5,6 +5,7 @@ import { join, dirname } from 'node:path';
 import type { Cron } from '../shared/protocol';
 import { nextRunAt, isDue, RETRY_DELAY_MS, RETRY_MAX, type CronFireOutcome } from '../shared/cron-schedule';
 import { withFileLockAsync } from './ws/file-lock';
+import { isDeployHeld } from './deploy-hold';
 
 export { nextRunAt, isDue };
 
@@ -140,13 +141,23 @@ export function runCronNow(id: string, fire: (c: Cron) => unknown, now = Date.no
 // pra não duplicar disparos.
 const CHECK_MS = 30_000;
 let ticking = false;
-export function startCronLoop(fire: (c: Cron) => unknown): void {
+// During a deploy hold the tick fires nothing and marks nothing: the crons stay due
+// on disk (a restart keeps them) and the first tick after the release fires each one
+// once, oldest due first. A cron due several times meanwhile still fires once.
+export function dueCrons(list: Cron[], now: number): Cron[] {
+  // Asked from the last run, nextRunAt is the slot that made the cron due.
+  const dueAt = (c: Cron) => nextRunAt(c, c.lastRun ?? c.createdAt);
+  return list.filter((c) => isDue(c, now)).sort((a, b) => dueAt(a) - dueAt(b));
+}
+
+export function startCronLoop(fire: (c: Cron) => unknown, held: () => boolean = isDeployHeld): void {
   const tick = async () => {
     if (ticking) return; // sem overlap entre ticks
+    if (held()) return;
     ticking = true;
     try {
       const now = Date.now();
-      const due = (await getCrons()).filter((c) => isDue(c, now));
+      const due = dueCrons(await getCrons(), now);
       for (const c of due) {
         // markRan ANTES de disparar: uma varredura concorrente já vê o cron como
         // rodado (não dispara em dobro). best-effort no fire.

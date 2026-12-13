@@ -3,6 +3,7 @@ import { maxHop, sameBotRun, sameParams, threads, type RunParams } from './threa
 import { saveOwnQueue } from './pending-store';
 import { MAX_PROMPT_BYTES } from '../../shared/limits';
 import { MAX_TEAM_BATCH_BYTES } from '../../shared/team-messages';
+import { isBotOriginated } from '../deploy-hold';
 
 // Fila de prompts triados como 'wait'/'merge' enquanto o turno da sessão rodava.
 // Drenada (sequencialmente) no onClose do turno atual — um turno por vez, mantendo
@@ -122,4 +123,15 @@ export function takeAllPending(sessionKey: string): QueuedSend[] {
   pending.delete(sessionKey);
   persist();
   return arr;
+}
+
+// Deploy hold: takes only the bot messages, in order, and leaves the human ones to
+// run. Held in memory they would keep scripts/pending-live.sh blocking the deploy.
+export function takeBotPending(sessionKey: string): QueuedSend[] {
+  const arr = pending.get(sessionKey);
+  if (!arr?.some(isBotOriginated)) return [];
+  const rest = arr.filter((x) => !isBotOriginated(x));
+  if (rest.length) pending.set(sessionKey, rest); else pending.delete(sessionKey);
+  persist();
+  return arr.filter(isBotOriginated);
 }

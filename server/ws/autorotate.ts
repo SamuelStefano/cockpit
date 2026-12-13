@@ -23,6 +23,7 @@ import { resumableId } from './resume';
 import { readSessionLock, isLockLive, defaultSessionLockDeps } from './session-run-lock';
 import { hasPending } from './pending';
 import { botLiveKey, hasResumeOffer, startRun } from './runs';
+import { isDeployHeld } from '../deploy-hold';
 import { threads } from './threads';
 import { ctxVerdict, inResetCooldown } from './ctx-guard';
 import { quotaHold } from './quota';
@@ -248,7 +249,8 @@ async function askHandoff(team: TeamBot[], bot: TeamBot, sid: string, now: numbe
 
 // One action per tick: handoff turns and cold starts never pile up.
 export async function autoRotateTick(now = Date.now()): Promise<void> {
-  if (autoRotateOff() || isTeamPaused()) return;
+  // A handoff request is a new bot turn: it waits out a deploy hold like the others.
+  if (autoRotateOff() || isTeamPaused() || isDeployHeld()) return;
   const team = await getTeam();
   const limit = autoRotateLimit();
   for (const bot of team) {

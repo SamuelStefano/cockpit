@@ -99,6 +99,17 @@ build_frontend() {
 
 [ -z "${REDEPLOY_DRY_RUN:-}" ] && build_frontend
 
+# The build takes minutes, and deploy-when-idle.sh saw an idle box before it. A turn
+# that started meanwhile (a human one; a deploy hold keeps bots and crons out) would
+# die in the restart, so the caller gets 75 and keeps waiting instead.
+if [ -n "${REDEPLOY_BUSY_CHECK:-}" ]; then
+  busy=$(bash "$REDEPLOY_BUSY_CHECK" 2>/dev/null)
+  if [ -n "$busy" ]; then
+    echo "[redeploy] turno em voo depois do build ($(echo "$busy" | head -1)); restart adiado"
+    exit 75
+  fi
+fi
+
 restart_inner "server/index.ts" "backend"
 restart_inner "server/agent.ts" "agente"
 
