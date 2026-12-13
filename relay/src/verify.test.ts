@@ -1,6 +1,6 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { generateKeyPairSync, sign as edSign } from 'node:crypto';
-import { validateClaims, verifyAgentSignature, makeChallenge, emailVerified, isEd25519Spki } from './verify';
+import { validateClaims, verifyAgentSignature, makeChallenge, makeEmailGate, TransientLookupError, isEd25519Spki } from './verify';
 import { parseRootEmails } from '../../shared/identity';
 
 const ISS = 'https://proj.supabase.co/auth/v1';
@@ -10,37 +10,37 @@ describe('validateClaims', () => {
   const roots = parseRootEmails('boss@dfl.com');
   // email_verified é pré-requisito dos papéis privilegiados (o cadastro é aberto e o
   // root sai do claim `email`), então a base dos testes já vem verificada.
-  const base = { iss: ISS, sub: 'uid-1', email: 'alice@dfl.com', aud: 'authenticated', exp: NOW + 3600, email_verified: true };
+  const base = { iss: ISS, sub: 'uid-1', email: 'alice@dfl.com', aud: 'authenticated', exp: NOW + 3600 };
 
   it('accepts a well-formed token and resolves the account role', () => {
-    const id = validateClaims(base, { iss: ISS, nowSec: NOW, rootEmails: roots, isAdmin: false });
+    const id = validateClaims(base, { iss: ISS, nowSec: NOW, rootEmails: roots, isAdmin: false, emailConfirmed: true });
     expect(id).toEqual({ accountId: 'uid-1', email: 'alice@dfl.com', role: 'fellow', expMs: (NOW + 3600) * 1000 });
   });
 
   it('derives root from the env allowlist', () => {
-    const id = validateClaims({ ...base, email: 'boss@dfl.com' }, { iss: ISS, nowSec: NOW, rootEmails: roots, isAdmin: false });
+    const id = validateClaims({ ...base, email: 'boss@dfl.com' }, { iss: ISS, nowSec: NOW, rootEmails: roots, isAdmin: false, emailConfirmed: true });
     expect(id?.role).toBe('root');
   });
 
   it('rejects a wrong issuer', () => {
-    expect(validateClaims({ ...base, iss: 'https://evil/' }, { iss: ISS, nowSec: NOW, rootEmails: roots, isAdmin: false })).toBeNull();
+    expect(validateClaims({ ...base, iss: 'https://evil/' }, { iss: ISS, nowSec: NOW, rootEmails: roots, isAdmin: false, emailConfirmed: true })).toBeNull();
   });
 
   it('rejects a missing authenticated audience', () => {
-    expect(validateClaims({ ...base, aud: 'anon' }, { iss: ISS, nowSec: NOW, rootEmails: roots, isAdmin: false })).toBeNull();
+    expect(validateClaims({ ...base, aud: 'anon' }, { iss: ISS, nowSec: NOW, rootEmails: roots, isAdmin: false, emailConfirmed: true })).toBeNull();
   });
 
   it('rejects an expired token', () => {
-    expect(validateClaims({ ...base, exp: NOW - 1 }, { iss: ISS, nowSec: NOW, rootEmails: roots, isAdmin: false })).toBeNull();
+    expect(validateClaims({ ...base, exp: NOW - 1 }, { iss: ISS, nowSec: NOW, rootEmails: roots, isAdmin: false, emailConfirmed: true })).toBeNull();
   });
 
   it('rejects a token missing sub or email', () => {
-    expect(validateClaims({ ...base, sub: undefined }, { iss: ISS, nowSec: NOW, rootEmails: roots, isAdmin: false })).toBeNull();
-    expect(validateClaims({ ...base, email: undefined }, { iss: ISS, nowSec: NOW, rootEmails: roots, isAdmin: false })).toBeNull();
+    expect(validateClaims({ ...base, sub: undefined }, { iss: ISS, nowSec: NOW, rootEmails: roots, isAdmin: false, emailConfirmed: true })).toBeNull();
+    expect(validateClaims({ ...base, email: undefined }, { iss: ISS, nowSec: NOW, rootEmails: roots, isAdmin: false, emailConfirmed: true })).toBeNull();
   });
 
   it('accepts an array audience that includes authenticated', () => {
-    const id = validateClaims({ ...base, aud: ['authenticated', 'other'] }, { iss: ISS, nowSec: NOW, rootEmails: roots, isAdmin: false });
+    const id = validateClaims({ ...base, aud: ['authenticated', 'other'] }, { iss: ISS, nowSec: NOW, rootEmails: roots, isAdmin: false, emailConfirmed: true });
     expect(id?.accountId).toBe('uid-1');
   });
 });
@@ -75,33 +75,57 @@ describe('verifyAgentSignature (Ed25519)', () => {
   });
 });
 
-describe('emailVerified (pré-requisito de papel privilegiado)', () => {
-  const roots = parseRootEmails('boss@dfl.com');
-  const opts = { iss: ISS, nowSec: NOW, rootEmails: roots, isAdmin: true };
+describe('privileged roles need the server-side confirmation', () => {
   const base = { iss: ISS, sub: 'uid-1', email: 'boss@dfl.com', aud: 'authenticated', exp: NOW + 3600 };
+  const opts = { iss: ISS, nowSec: NOW, rootEmails: parseRootEmails('boss@dfl.com'), isAdmin: true };
 
-  it('lê o claim de topo e o do user_metadata (formato do Supabase)', () => {
-    expect(emailVerified({ email_verified: true })).toBe(true);
-    expect(emailVerified({ user_metadata: { email_verified: true } })).toBe(true);
+  it('ignores every email_verified claim in the token', () => {
+    const forged = { ...base, email_verified: true, user_metadata: { email_verified: true } };
+    expect(validateClaims(forged, { ...opts, emailConfirmed: false })?.role).toBe('fellow');
+    expect(validateClaims(base, { ...opts, emailConfirmed: true })?.role).toBe('root');
+  });
+});
+
+describe('makeEmailGate', () => {
+  const answers = (...list: Array<string | null | Error>) => async () => {
+    const next = list.shift();
+    if (next instanceof Error) throw next;
+    return next ?? null;
+  };
+
+  it('accepts only the confirmed address that matches', async () => {
+    expect(await makeEmailGate(answers('Boss@dfl.com'), () => 0)('u', 'boss@dfl.com')).toBe(true);
+    expect(await makeEmailGate(answers('other@dfl.com'), () => 0)('u', 'boss@dfl.com')).toBe(false);
+    expect(await makeEmailGate(answers(null), () => 0)('u', 'boss@dfl.com')).toBe(false);
+    expect(await makeEmailGate(undefined, () => 0)('u', 'boss@dfl.com')).toBe(false);
   });
 
-  it('fail-closed: ausente, string ou tipo errado contam como não verificado', () => {
-    expect(emailVerified({})).toBe(false);
-    expect(emailVerified({ email_verified: 'true' })).toBe(false);
-    expect(emailVerified({ user_metadata: null })).toBe(false);
-    expect(emailVerified({ user_metadata: { email_verified: 'yes' } })).toBe(false);
+  it('keeps the last confirmation through a failed lookup, for 10 minutes, per account', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    let now = 0;
+    const down = new TransientLookupError('503');
+    const gate = makeEmailGate(answers('a@x', down, down, down), () => now);
+    expect(await gate('u', 'a@x')).toBe(true);
+    expect(await gate('u', 'a@x')).toBe(true);
+    expect(await gate('other', 'a@x')).toBe(false);
+    now = 10 * 60_000;
+    expect(await gate('u', 'a@x')).toBe(false);
   });
 
-  // O ataque que isto fecha: cadastro aberto + root derivado do email = quem soubesse
-  // o email da allowlist virava root sem provar posse da caixa.
-  it('sem verificação, o email da allowlist NÃO vira root (cai pra fellow)', () => {
-    expect(validateClaims(base, opts)?.role).toBe('fellow');
-    expect(validateClaims({ ...base, email_verified: true }, opts)?.role).toBe('root');
+  it('denies and forgets on any other error', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const gate = makeEmailGate(answers('a@x', new Error('401'), new TransientLookupError('503')), () => 0);
+    expect(await gate('u', 'a@x')).toBe(true);
+    expect(await gate('u', 'a@x')).toBe(false);
+    expect(await gate('u', 'a@x')).toBe(false);
   });
 
-  it('sem verificação, a flag is_admin também não eleva', () => {
-    expect(validateClaims({ ...base, email: 'alice@dfl.com' }, opts)?.role).toBe('fellow');
-    expect(validateClaims({ ...base, email: 'alice@dfl.com', user_metadata: { email_verified: true } }, opts)?.role).toBe('admin');
+  it('forgets an account the server says is no longer confirmed', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const gate = makeEmailGate(answers('a@x', null, new TransientLookupError('503')), () => 0);
+    expect(await gate('u', 'a@x')).toBe(true);
+    expect(await gate('u', 'a@x')).toBe(false);
+    expect(await gate('u', 'a@x')).toBe(false);
   });
 });
 
@@ -117,8 +141,8 @@ describe('isEd25519Spki', () => {
 });
 
 describe('root pinned by user id', () => {
-  const base = { iss: ISS, sub: 'uid-root', email: 'boss@dfl.com', aud: 'authenticated', exp: NOW + 3600, email_verified: true };
-  const opts = { iss: ISS, nowSec: NOW, rootEmails: parseRootEmails('boss@dfl.com'), isAdmin: false };
+  const base = { iss: ISS, sub: 'uid-root', email: 'boss@dfl.com', aud: 'authenticated', exp: NOW + 3600 };
+  const opts = { iss: ISS, nowSec: NOW, rootEmails: parseRootEmails('boss@dfl.com'), isAdmin: false, emailConfirmed: true };
 
   it('keeps root when sub is listed', () => {
     expect(validateClaims(base, { ...opts, rootUserIds: new Set(['uid-root']) })?.role).toBe('root');

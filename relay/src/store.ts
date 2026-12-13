@@ -1,5 +1,6 @@
 import { randomBytes, createHash } from 'node:crypto';
 import type { DiagReportRow, RelayStore } from './index';
+import { TransientLookupError } from './verify';
 
 const PAIRING_TTL_MIN = 10;
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -19,6 +20,8 @@ export interface StoreConfig {
 // TCP desistir — minutos, com o pré-auth ocupando slot o tempo todo.
 const REQ_TIMEOUT_MS = 10_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// Below the 8 s browser auth deadline, so a hung Admin API still reaches the fallback.
+const CONFIRM_TIMEOUT_MS = 4_000;
 const SHARE_PURGE_PAGE = 100;
 const SHARE_PURGE_ROUNDS = 50;
 
@@ -62,6 +65,23 @@ export function supabaseStore(cfg: StoreConfig): RelayStore {
       const enc = encodeURIComponent(accountId);
       const row = await getOne<{ is_admin: boolean }>(`/account?id=eq.${enc}&select=is_admin`);
       return row?.is_admin === true;
+    },
+
+    async confirmedEmail(accountId) {
+      if (!UUID.test(accountId)) return null;
+      let res: Response;
+      try {
+        res = await f(`${cfg.url.replace(/\/$/, '')}/auth/v1/admin/users/${accountId}`, { headers, signal: AbortSignal.timeout(CONFIRM_TIMEOUT_MS) });
+      } catch (e) {
+        throw new TransientLookupError(e instanceof Error ? e.message : 'fetch failed');
+      }
+      if (res.status === 404) return null;
+      if (res.status >= 500) throw new TransientLookupError(`user read failed: ${res.status}`);
+      if (!res.ok) throw new Error(`user read failed: ${res.status}`);
+      const user = (await res.json()) as { id?: string; email?: string; email_confirmed_at?: string | null; banned_until?: string | null };
+      if (user.id !== accountId) throw new Error('user mismatch');
+      if (user.banned_until && Date.parse(user.banned_until) > Date.now()) return null;
+      return user.email && user.email_confirmed_at ? user.email : null;
     },
 
     async listAccounts() {

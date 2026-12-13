@@ -16,10 +16,10 @@ export type AccountRole = 'root' | 'admin' | 'fellow';
 // `emailVerified` é PRÉ-REQUISITO dos papéis privilegiados. O root sai do claim
 // `email` e o cadastro é aberto: sem esta trava, uma sessão com email não confirmado
 // carregaria root só por ter o endereço certo. Vale também pro admin — troca de email
-// não confirmada herdaria a flag. Fail-closed: claim ausente conta como NÃO verificado.
+// não confirmada herdaria a flag. Fail-closed: sem confirmação lida no servidor, NÃO verificado.
 //
 // ATENÇÃO ao limite disto: com "Confirm email" DESLIGADO no projeto, o GoTrue cria a
-// conta já confirmada e o claim chega `true` — o gate deixa passar. Quem protege a
+// conta já com `email_confirmed_at` — o gate deixa passar. Quem protege a
 // allowlist é a confirmação ligada no Supabase; esta função é defesa em profundidade.
 export function roleFromIdentity(
   email: string | null | undefined,

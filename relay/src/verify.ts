@@ -13,6 +13,9 @@ export interface Identity {
   // JWT expiry (ms epoch). The browser socket is closed at this instant: a login
   // checked only at open kept a stolen/expired/signed-out token's channel alive.
   expMs?: number;
+  // Role held back because the e-mail could not be confirmed. Grants nothing; it only
+  // keeps protections such as "root cannot be deleted" in force.
+  withheld?: AccountRole;
 }
 
 // Valida os claims já decodificados de um JWT Supabase. PURA (sem rede): checa
@@ -20,7 +23,7 @@ export interface Identity {
 // null em qualquer falha → o chamador trata como identidade falha → fellow.
 export function validateClaims(
   claims: Record<string, unknown> | null | undefined,
-  opts: { iss: string; nowSec: number; rootEmails: ReadonlySet<string>; rootUserIds?: ReadonlySet<string>; isAdmin: boolean },
+  opts: { iss: string; nowSec: number; rootEmails: ReadonlySet<string>; rootUserIds?: ReadonlySet<string>; isAdmin: boolean; emailConfirmed: boolean },
 ): Identity | null {
   if (!claims) return null;
   const { iss, sub, email, aud, exp } = claims as {
@@ -34,17 +37,42 @@ export function validateClaims(
   // Root also pinned by id: a fresh sign-up with a root e-mail has a different sub, so
   // with the id list set it gets no root and falls through to admin/fellow.
   const pinned = !opts.rootUserIds || opts.rootUserIds.size === 0 || opts.rootUserIds.has(sub);
-  const role = roleFromIdentity(email, opts.isAdmin, pinned ? opts.rootEmails : new Set(), emailVerified(claims));
+  const role = roleFromIdentity(email, opts.isAdmin, pinned ? opts.rootEmails : new Set(), opts.emailConfirmed);
   return { accountId: sub, email, role, expMs: exp * 1000 };
 }
 
-// O Supabase põe `email_verified` em `user_metadata`; outros provedores usam o claim
-// de topo (OIDC). Lemos os dois e exigimos `true` literal — string "true", ausência
-// ou qualquer outro valor conta como não verificado (fail-closed).
-export function emailVerified(claims: Record<string, unknown>): boolean {
-  if (claims.email_verified === true) return true;
-  const meta = claims.user_metadata;
-  return !!meta && typeof meta === 'object' && (meta as { email_verified?: unknown }).email_verified === true;
+// No JWT claim proves the e-mail: `user_metadata.email_verified` is writable by the user.
+// The proof is auth.users.email_confirmed_at, read by the server (Admin API).
+const STALE_OK_MS = 10 * 60_000;
+
+// Network failure, timeout or 5xx: the only case where an earlier confirmation still counts.
+export class TransientLookupError extends Error {}
+
+// `lookup` returns the confirmed address or null for "not confirmed". A transient failure
+// falls back to the last confirmation; any other error denies and forgets it.
+export function makeEmailGate(lookup: ((accountId: string) => Promise<string | null>) | undefined, nowMs: () => number) {
+  const known = new Map<string, { email: string; at: number }>();
+  return async (accountId: string, email: string): Promise<boolean> => {
+    const wanted = email.trim().toLowerCase();
+    if (!lookup) return false;
+    try {
+      const confirmed = (await lookup(accountId))?.trim().toLowerCase() ?? null;
+      if (confirmed === wanted) {
+        known.set(accountId, { email: wanted, at: nowMs() });
+        return true;
+      }
+      known.delete(accountId);
+      return false;
+    } catch (e) {
+      console.error('[relay] e-mail confirmation lookup failed:', e instanceof Error ? e.message : e);
+      if (!(e instanceof TransientLookupError)) {
+        known.delete(accountId);
+        return false;
+      }
+      const last = known.get(accountId);
+      return !!last && last.email === wanted && nowMs() - last.at < STALE_OK_MS;
+    }
+  };
 }
 
 // Wrapper com jose: verifica assinatura do JWT contra o JWKS (cacheado) e devolve os
