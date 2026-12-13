@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RondaRow } from './world/ronda-view';
 import { RondaPanel } from './RondaPanel';
 import type { RondaActions } from './RondaRowCard';
+import { pruneDrafts } from './ronda-drafts';
 
 const rows: RondaRow[] = [
   { item: { kind: 'task', key: 't:t1', taskId: 't1', since: 0 }, title: 'Fazer X', detail: 'tarefa aberta sem dono', age: 'há 2 d', action: 'assign' },
@@ -18,7 +19,7 @@ const actions = (): RondaActions => ({
 });
 
 describe('RondaPanel', () => {
-  afterEach(cleanup);
+  afterEach(() => { cleanup(); pruneDrafts([]); });
 
   const dated = (question: string, label: string) => [{ botId: 'abot', sessionKey: 's', at: Date.parse('2020-01-01T12:00:00-03:00'), questions: [{ question, header: 'h', multiSelect: false, options: [{ label }] }] }];
 
@@ -81,6 +82,48 @@ describe('RondaPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
     expect(onAnswer).toHaveBeenCalledTimes(2);
     expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  const answerPanel = (a: RondaActions) => render(<RondaPanel view={{ status: 'live', rows: [rows[2]] }} count={1} actions={a} onDone={vi.fn()} onClose={vi.fn()} />);
+  const field = () => screen.getByLabelText('Responder') as HTMLInputElement;
+
+  it('brings the text back when a sent answer is refused and the card returns', () => {
+    const a = { ...actions(), onAnswer: vi.fn(() => true) };
+    answerPanel(a);
+    fireEvent.change(field(), { target: { value: 'minha resposta' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar' }));
+    cleanup();
+    pruneDrafts(a.questions);
+    answerPanel(a);
+    expect(field().value).toBe('minha resposta');
+    expect(a.onAnswer).toHaveBeenCalledTimes(1);
+  });
+
+  it('brings a tapped option back, still replaceable by another tap', () => {
+    const a = { ...actions(), onAnswer: vi.fn(() => true) };
+    answerPanel(a);
+    fireEvent.click(screen.getByRole('button', { name: 'Sim' }));
+    cleanup();
+    answerPanel(a);
+    expect(field().value).toBe('Sim');
+  });
+
+  it('drops the draft once the question is gone, and never shows it on a newer one', () => {
+    const a = actions();
+    answerPanel(a);
+    fireEvent.change(field(), { target: { value: 'velho' } });
+    cleanup();
+    answerPanel({ ...a, questions: [{ ...a.questions[0], at: 3 }] });
+    expect(field().value).toBe('');
+    cleanup();
+    pruneDrafts([]);
+    answerPanel(a);
+    expect(field().value).toBe('');
+  });
+
+  it('puts the meeting link on the last line of the card', () => {
+    answerPanel({ ...actions(), onConvene: vi.fn() });
+    expect(screen.getByRole('listitem').lastElementChild).toBe(screen.getByRole('button', { name: 'Convocar reunião' }));
   });
 
   it('opens an ownerless task from its row', () => {

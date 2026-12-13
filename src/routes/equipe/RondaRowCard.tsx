@@ -36,7 +36,10 @@ export function RondaRowCard({ row, actions, onDone, highlighted = false }: { ro
     </>
   ) : (
     <>
-      <div className="truncate font-medium">{row.title}</div>
+      <div className="flex items-center gap-2">
+        <div className="min-w-0 flex-1 truncate font-medium">{row.title}</div>
+        {openTask && <Icon name="chevronRight" size={16} className="shrink-0 text-neutral-400" />}
+      </div>
       <div className="text-neutral-400">{meta}</div>
     </>
   );
@@ -51,14 +54,10 @@ export function RondaRowCard({ row, actions, onDone, highlighted = false }: { ro
     <li className={`rounded-md px-2 py-1.5 ${tone}`} data-ronda-kind={item.kind} data-ronda-key={item.key} data-highlighted={highlighted ? '1' : undefined}>
       <div className="flex items-start justify-between gap-2">
         {openTask ? (
-          <button type="button" onClick={openTask} className={`flex min-h-11 min-w-0 flex-1 items-center justify-between gap-2 rounded-md text-left ${tokens.focusRing}`}>
-            <span className="min-w-0">{heading}</span>
-            <Icon name="chevronRight" size={16} className="shrink-0 text-neutral-400" />
+          <button type="button" onClick={openTask} className={`flex min-h-11 min-w-0 flex-1 flex-col justify-center rounded-md text-left ${tokens.focusRing}`}>
+            {heading}
           </button>
-        ) : <div className="min-w-0">{heading}</div>}
-        {actions.onConvene && (
-          <Button size="xs" variant="secondary" className="pointer-coarse:min-h-11" onClick={() => { actions.onConvene?.(meetingFromItem(item, row.title), onDone); }}>Convocar reunião</Button>
-        )}
+        ) : <div className="min-w-0 flex-1">{heading}</div>}
         {row.action === 'resend' && item.kind === 'hop' && actions.onResend && (
           <Button size="xs" variant="secondary" className="pointer-coarse:min-h-11" onClick={() => release(item.msgId, item.masked)}>{confirming ? 'Liberar o original' : 'Liberar'}</Button>
         )}
@@ -78,7 +77,7 @@ export function RondaRowCard({ row, actions, onDone, highlighted = false }: { ro
         </div>
       )}
       {row.action === 'answer' && item.kind === 'question' && question && actions.onAnswer && (
-        <RondaAnswer question={question} onAnswer={(text) => {
+        <RondaAnswer key={question.at} question={question} onAnswer={(text) => {
           const sent = actions.onAnswer?.(item.agentId, text);
           if (sent !== false) onDone();
           return sent;
@@ -86,6 +85,12 @@ export function RondaRowCard({ row, actions, onDone, highlighted = false }: { ro
       )}
       {row.action === 'assign' && item.kind === 'task' && actions.onAssign && (
         <RondaAssign bots={actions.bots} onAssign={(botId) => { actions.onAssign?.(item.taskId, botId); onDone(); }} />
+      )}
+      {actions.onConvene && (
+        // The margins keep the 44px hit area clear of the controls above and inside the card.
+        <button type="button" onClick={() => { actions.onConvene?.(meetingFromItem(item, row.title), onDone); }} className={`relative mt-3.5 mb-1.5 block text-left text-[13px] leading-5 text-neutral-400 after:absolute after:inset-x-0 after:-inset-y-3 after:content-[''] ${tokens.focusRing}`}>
+          Convocar reunião
+        </button>
       )}
     </li>
   );
