@@ -23,6 +23,8 @@ import { startVillageRound } from './village/timer';
 import { startVillageAlerts } from './village/alerts';
 import { startTeamMessaging } from './ws/team-deliver';
 import { takeOrphanRuns } from './ws/recover';
+import { freezePending } from './ws/pending';
+import { recoverPending } from './ws/pending-recover';
 import { readMemInfo } from './ws/mem-guard';
 import { startRunReaper } from './ws/reaper';
 import { busyFrame, killAllRuns, threads } from './ws/threads';
@@ -430,6 +432,7 @@ export function runAgent(relayUrl: string): void {
   // drainerEnabled em runs.ts evita dreno dobrado com o index/loopback). Roda
   // sem depender de browser aberto — é justamente o ponto: enfileirar à noite e
   // acordar com tudo drenado quando a quota voltou.
+  recoverPending(); // in-turn messages a dead process left on disk
   startParkedDrainer();
   startAutoRotate();
   startVillageRound();
@@ -546,6 +549,7 @@ function gracefulShutdown(code = 0): void {
   // A second signal or a throw during the 300ms grace must not re-run this.
   if (shuttingDown) return;
   shuttingDown = true;
+  freezePending();
   for (const sessionKey of threads.keys()) {
     broadcast({ t: 'error', sessionKey, message: 'Agente reiniciado — retomando este turno assim que ele voltar.' });
   }

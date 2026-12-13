@@ -48,7 +48,7 @@ export async function deliverTeamMessage(m: SpoolMessage, team: TeamBot[]): Prom
     // Only the drainer's process ticks parked.json; elsewhere the in-turn queue,
     // drained by this process's own onClose, is the one that moves.
     if (isDrainerEnabled()) return park(resume ?? live, params, prompt, resume);
-    return enqueuePending(live, { ...params, ws: null, prompt, merge: false }) ? 'queued' : 'failed';
+    return enqueuePending(live, { ...params, ws: null, prompt, merge: false, qid: `team-${m.id}`, resumeId: resume }) ? 'queued' : 'failed';
   };
   const live = botLiveKey(m.to, resume);
   if (live) return queueLive(live);

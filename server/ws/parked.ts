@@ -43,6 +43,8 @@ export interface ParkedItem {
   appendSystemPrompt?: string;
   teamHop?: number;
   profile?: TeamProfile;
+  botSide?: boolean;
+  allowWorkflow?: boolean;
   at: number;
   // Quantas vezes este item já voltou pra fila depois de um turno que não o consumiu.
   attempts?: number;
@@ -79,6 +81,8 @@ export function coerceItem(o: unknown): ParkedItem | null {
     appendSystemPrompt: typeof r.appendSystemPrompt === 'string' ? r.appendSystemPrompt : undefined,
     teamHop: typeof r.teamHop === 'number' ? r.teamHop : undefined,
     profile: r.profile === 'restricted' || r.profile === 'full' ? (r.profile as TeamProfile) : undefined,
+    botSide: r.botSide === true ? true : undefined,
+    allowWorkflow: r.allowWorkflow === true ? true : undefined,
     at: typeof r.at === 'number' ? r.at : Date.now(),
     attempts: typeof r.attempts === 'number' ? r.attempts : undefined,
     held: r.held === true ? true : undefined,
@@ -145,15 +149,17 @@ export const REJECT_MESSAGE: Record<ParkedReject, string> = {
 };
 
 // Enfileira. Retorna o id novo ou o motivo da recusa.
-export function addParked(sessionKey: string, item: Omit<ParkedItem, 'id' | 'at'>): { id: string } | { reject: ParkedReject } {
+// `givenId`: an item already parked under it is not added again.
+export function addParked(sessionKey: string, item: Omit<ParkedItem, 'id' | 'at'>, givenId?: string): { id: string } | { reject: ParkedReject } {
   if (!SESSION_KEY_RE.test(sessionKey)) return { reject: 'sessao-invalida' };
   if (typeof item.prompt !== 'string' || Buffer.byteLength(item.prompt) > CONFIG.maxPromptBytes) return { reject: 'prompt-grande' };
   return withParkedLock(() => {
     const map = loadParked();
     const arr = map[sessionKey] ?? [];
+    if (givenId && arr.some((x) => x.id === givenId)) return { id: givenId };
     if (arr.length >= MAX_PARKED) return { reject: 'fila-cheia' as const };
     if (!(sessionKey in map) && Object.keys(map).length >= MAX_SESSIONS) return { reject: 'sessoes-demais' as const };
-    const id = newParkedId();
+    const id = givenId ?? newParkedId();
     arr.push({ ...item, id, at: Date.now() });
     map[sessionKey] = arr;
     saveParked(map);
