@@ -26,7 +26,7 @@ describe('RondaMobile', () => {
 
   it('shows the empty state', () => {
     render(<RondaMobile view={{ status: 'live', rows: [] }} count={0} actions={actions} onDone={vi.fn()} />);
-    expect(screen.getByText('Nada parado')).toBeTruthy();
+    expect(screen.getByText('Nada esperando você')).toBeTruthy();
   });
 
   it('gives action buttons a 44px target on touch', () => {

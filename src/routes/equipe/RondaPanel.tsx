@@ -1,4 +1,4 @@
-import { Button, EmptyState } from '../../components/primitives';
+import { Button } from '../../components/primitives';
 import type { RondaView } from './world/ronda-view';
 import type { SinceSummary } from './world/since-last-seen';
 import { RondaSummary } from './RondaSummary';
@@ -30,7 +30,7 @@ export function RondaPanel({ view, count, actions, onDone, onClose, summary = nu
       )}
       {view.status === 'loading' && <p role="status" className="py-4 text-center text-neutral-400">Carregando a ronda...</p>}
       {view.status === 'offline' && <p role="alert" className="py-4 text-center text-amber-300">Sem sinal do servidor: não dá para saber o que está parado agora.</p>}
-      {view.status === 'live' && view.rows.length === 0 && <EmptyState size="sm" icon="check" title="Nada parado" description="Nenhum bot esperando você agora." />}
+      {view.status === 'live' && view.rows.length === 0 && <p className="py-2 text-neutral-400">Nada esperando você</p>}
       {view.status === 'live' && view.rows.length > 0 && (
         <ul className="scroll-thin min-h-0 space-y-1.5 overflow-y-auto">
           {view.rows.map((r) => <RondaRowCard key={r.item.key} row={r} actions={actions} onDone={() => onDone(r.item.key)} />)}

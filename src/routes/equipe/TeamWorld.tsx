@@ -195,7 +195,7 @@ export function TeamWorld({ state, connected, onRefresh, bots, meetings, onMeeti
   }, [round.close]);
   const rondaActions = useMemo((): RondaActions => (demo
     ? { bots: DEMO_TEAM, questions: [] }
-    : { bots, questions: ronda?.questions ?? [], onAnswer: ronda?.onAnswer, onResume: ronda?.onResume, onResend: ronda?.onResend, onAssign: ronda?.onAssign, onConvene: isAdmin ? convene : undefined }), [demo, bots, ronda, convene, isAdmin]);
+    : { bots, questions: ronda?.questions ?? [], onAnswer: ronda?.onAnswer, onResume: ronda?.onResume, onResend: ronda?.onResend, onAssign: ronda?.onAssign, onOpenTask: ronda?.onOpenTask, onConvene: isAdmin ? convene : undefined }), [demo, bots, ronda, convene, isAdmin]);
   const [carrierOpen, setCarrierOpen] = useState(false);
   const demoPlant = useDemoPlant(location.search);
   const shownPlant = demo ? demoPlant : plant;

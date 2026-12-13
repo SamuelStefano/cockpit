@@ -27,7 +27,7 @@ export interface Team {
   onMeetingStart: (input: MeetingInput) => void;
   talk: TalkState;
   onTalkOpen: (botId: string, recording: boolean) => void;
-  onTalkSend: (botId: string, text: string, recording: boolean) => void;
+  onTalkSend: (botId: string, text: string, recording: boolean) => boolean;
   onTalkClose: () => void;
   watch: WatchView;
   onWatchOpen: (botId: string) => void;
@@ -145,7 +145,9 @@ export function useTeam(send: (m: ClientMsg) => boolean): Team {
     onTalkSend: useCallback((botId: string, text: string, recording: boolean) => {
       const msgId = `talk-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
       dispatchTalk({ t: 'sent', msgId });
-      if (!send({ t: 'team-talk-send', botId, text, msgId, recording })) dispatchTalk({ t: 'chunk', botId, chunk: { kind: 'error', message: 'Sem conexão.' } });
+      const sent = send({ t: 'team-talk-send', botId, text, msgId, recording });
+      if (!sent) dispatchTalk({ t: 'chunk', botId, chunk: { kind: 'error', message: 'Sem conexão.' } });
+      return sent;
     }, [send]),
     onTalkClose: useCallback(() => { dispatchTalk({ t: 'close' }); }, []),
     watch,
