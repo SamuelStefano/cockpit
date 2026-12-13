@@ -8,7 +8,7 @@ vi.mock('../../lib/supabase', () => ({
   supabase: { auth: { getSession: async () => ({ data: { session: { access_token: 't' } } }) }, from: () => ({ insert }) },
 }));
 
-import { useDiagReporter } from './useDiagReporter';
+import { LOGIN_REFUSED_HOLD_MS, useDiagReporter } from './useDiagReporter';
 import { boxStore } from '../../cockpit/boxes-store';
 import { noteRelayFrame, recordConnEvent, resetTelemetryForTests } from '../connectionTelemetry';
 import { PERSIST_MS, REPEAT_MS } from './incidentScheduler';
@@ -54,5 +54,28 @@ describe('useDiagReporter — box offline since yesterday (Tainan)', () => {
     recordConnEvent('dial');
     const { result } = renderHook(() => useDiagReporter({ conn: 'down', authRejected: false, agentOnline: false, showOffline: true, offlineSince: Date.now() }));
     expect(result.current.cause).toBe('relay-unreachable');
+  });
+});
+
+describe('useDiagReporter — login refused', () => {
+  const refused = { conn: 'down' as const, authRejected: true, agentOnline: false, showOffline: false, offlineSince: null };
+  const ok = { ...refused, conn: 'connected' as const, authRejected: false, agentOnline: true };
+  const wait = async (ms: number) => { await act(async () => { vi.advanceTimersByTime(ms); }); await flush(); };
+
+  it('files nothing when auth succeeds after the refresh', async () => {
+    const { rerender } = renderHook((p) => useDiagReporter(p), { initialProps: refused as Parameters<typeof useDiagReporter>[0] });
+    await wait(1_000);
+    rerender(ok);
+    await wait(10 * 60_000);
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it('files the report once the refusal outlives the retry', async () => {
+    renderHook(() => useDiagReporter(refused));
+    await wait(LOGIN_REFUSED_HOLD_MS - 1);
+    expect(insert).not.toHaveBeenCalled();
+    await wait(1);
+    expect(insert).toHaveBeenCalledTimes(1);
+    expect((insert.mock.calls[0][0] as { kind: string }).kind).toBe('login-refused');
   });
 });

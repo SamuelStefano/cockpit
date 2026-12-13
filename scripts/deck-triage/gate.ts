@@ -11,6 +11,11 @@ export type Verdict =
   | { verdict: 'confirmed'; reason: string; trusted?: string }
   | { verdict: 'suppress'; reason: string };
 
+// An open outage only absorbs reports it can explain: an agent that died uncleanly
+// is its own machine's problem, and a stale bundle address does not refuse logins.
+const explains = (kind: string, failing: Check[]): boolean =>
+  kind !== 'unclean-exit' && !(kind === 'login-refused' && failing.every((c) => c.id === 'spa_bundle'));
+
 // A browser report alone proves nothing (a laptop on hotel wifi files one too). Only a
 // failure seen from this VPS or several accounts at once earns a message. One account alone
 // never does, and neither do kinds that fire during routine use (expired session, agent
@@ -19,9 +24,10 @@ export type Verdict =
 // auto-filed reports (a laptop that lost wifi) never escalate on that basis.
 export function decide(inc: Incident, synthFailing: Check[], all: Incident[], nowMs: number, trusted: ReadonlySet<string> = new Set()): Verdict {
   const t = inc.email && trusted.has(inc.email.toLowerCase()) ? inc.email : undefined;
-  if (synthFailing.length) return { verdict: 'confirmed', reason: `checagem sintética falhando: ${synthFailing.map((c) => c.id).join(', ')}`, trusted: t };
+  const related = explains(inc.kind, synthFailing) ? synthFailing : [];
+  if (related.length) return { verdict: 'confirmed', reason: `checagem sintética falhando: ${related.map((c) => c.id).join(', ')}`, trusted: t };
   if (t && inc.kind === TRUSTED_KIND) return { verdict: 'confirmed', reason: `reportado por ${t} (confiável)`, trusted: t };
-  if (ROUTINE_KINDS.has(inc.kind)) return { verdict: 'suppress', reason: `${inc.kind} é rotina com checagens verdes` };
+  if (ROUTINE_KINDS.has(inc.kind)) return { verdict: 'suppress', reason: synthFailing.length ? `${inc.kind} é rotina e a queda aberta não o explica` : `${inc.kind} é rotina com checagens verdes` };
   const accounts = new Set(all.filter((o) => o.kind === inc.kind && nowMs - o.lastAt <= MULTI_ACCOUNT_WINDOW_MS).map((o) => o.accountId));
   if (accounts.size >= 2) return { verdict: 'confirmed', reason: `${accounts.size} contas com ${inc.kind} em 10 min` };
   return { verdict: 'suppress', reason: 'uma conta só, checagens verdes' };

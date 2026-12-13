@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { ConnState } from '../../components/primitives';
 import { boxStore } from '../../cockpit/boxes-store';
+import { RELAY_AUTH_RETRY_MS } from '../../cockpit/ws-auth';
 import { sealState, type SealState } from '../../cockpit/sealed-socket';
 import { wsBase } from '../../cockpit/session';
 import { SUPABASE_ENABLED } from '../../lib/supabase';
@@ -9,6 +10,9 @@ import { connectionCause, selectedBox, type ConnCause } from './connectionCause'
 import { scheduler, sendDiagReport, setDiagSnapshot } from './diagReport';
 
 const TICK_MS = 5_000;
+// A 4401 triggers a session refresh and, at the latest, one retry: a stale token
+// recovers within that window and is not worth a report.
+export const LOGIN_REFUSED_HOLD_MS = RELAY_AUTH_RETRY_MS + TICK_MS;
 const SEAL_ERRORS: ReadonlySet<SealState> = new Set(['rejected', 'unsupported', 'enroll-failed']);
 
 function hostOf(base: string): string {
@@ -18,7 +22,8 @@ function hostOf(base: string): string {
 interface Input { conn: ConnState; authRejected: boolean; agentOnline: boolean; showOffline: boolean; offlineSince: number | null }
 
 // Works out why the Deck is down (for the notice) and files the identified diag
-// report while it stays down: after 20 s, then every 5 min, capped per hour.
+// report while it stays down: after 20 s (35 s for a refused login), then every
+// 5 min, capped per hour.
 export function useDiagReporter({ conn, authRejected, agentOnline, showOffline, offlineSince }: Input): { cause: ConnCause | null; box: ReturnType<typeof selectedBox> } {
   const boxes = useSyncExternalStore(boxStore.subscribe, boxStore.get);
   const seal = useSyncExternalStore(sealState.subscribe, sealState.get);
@@ -40,7 +45,7 @@ export function useDiagReporter({ conn, authRejected, agentOnline, showOffline, 
     if (!SUPABASE_ENABLED) return;
     const run = () => {
       const key = incidentRef.current;
-      const d = scheduler.tick(key, Date.now(), key === 'login-refused');
+      const d = scheduler.tick(key, Date.now(), key === 'login-refused' ? LOGIN_REFUSED_HOLD_MS : undefined);
       if (!d.send || !key) return;
       recordConnEvent('diag_report', { kind: key, repeat: d.repeat });
       void sendDiagReport(key, { auto: true, repeat: d.repeat, offlineMs: sinceRef.current ? Date.now() - sinceRef.current : null });

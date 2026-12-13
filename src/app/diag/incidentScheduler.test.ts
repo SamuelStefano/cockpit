@@ -34,21 +34,21 @@ describe('incident scheduler', () => {
 
   it('sends immediate incidents at once', () => {
     const s = createIncidentScheduler();
-    expect(s.tick('login-refused', 0, true).send).toBe(true);
+    expect(s.tick('login-refused', 0, 0).send).toBe(true);
   });
 
   it(`caps automatic reports at ${MAX_PER_HOUR} per hour, one-offs included`, () => {
     const s = createIncidentScheduler({ repeatMs: 1000 });
     let n = 0;
-    for (let t = PERSIST_MS; t < PERSIST_MS + 60_000; t += 1000) if (s.tick('x', t, true).send) n++;
+    for (let t = PERSIST_MS; t < PERSIST_MS + 60_000; t += 1000) if (s.tick('x', t, 0).send) n++;
     expect(n).toBe(MAX_PER_HOUR);
     expect(s.once('js:boom', 70_000)).toBe(false);
-    expect(s.tick('x', PERSIST_MS + 3600_000, true).send).toBe(true);
+    expect(s.tick('x', PERSIST_MS + 3600_000, 0).send).toBe(true);
   });
 
   it('the button has its own hourly budget', () => {
     const s = createIncidentScheduler({ repeatMs: 1 });
-    for (let t = 0; t < 10; t++) s.tick('x', t, true);
+    for (let t = 0; t < 10; t++) s.tick('x', t, 0);
     let n = 0;
     for (let t = 0; t < 20; t++) if (s.manual(100 + t)) n++;
     expect(n).toBe(MAX_MANUAL_PER_HOUR);

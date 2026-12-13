@@ -1,5 +1,5 @@
 // When to file a diag report. An incident is one failure state (its key); it is
-// reported once it has lasted PERSIST_MS (immediate ones at once), then again
+// reported once it has lasted PERSIST_MS (or the hold the caller asks for), then again
 // every REPEAT_MS while it lasts — the "cron" the admin reads. Automatic reports
 // share one hourly budget; the button has its own, so a busy incident never
 // silences the person asking for help.
@@ -30,11 +30,11 @@ export function createIncidentScheduler(limits: { persistMs?: number; repeatMs?:
 
   return {
     // Call on every state change and on a timer; `key` null = no incident.
-    tick(key: string | null, now: number, immediate = false): SendDecision {
+    tick(key: string | null, now: number, holdMs = persistMs): SendDecision {
       if (!key) { current = null; return { send: false, repeat: 0 }; }
       if (!current || current.key !== key) current = { key, since: now, lastSent: null, repeat: 0 };
       const due = current.lastSent === null
-        ? now - current.since >= (immediate ? 0 : persistMs)
+        ? now - current.since >= holdMs
         : now - current.lastSent >= repeatMs;
       if (!due || !spend(now)) return { send: false, repeat: current.repeat };
       current.lastSent = now;

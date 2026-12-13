@@ -497,8 +497,7 @@ export function runAgent(relayUrl: string): void {
   startSelfUpdate({ cwd: process.cwd(), busy: () => threads.size > 0, restart: restartForUpdate });
   startCliAutoUpdate({ busy: () => threads.size > 0 });
   startNodeUpgrade({ cwd: process.cwd(), busy: () => threads.size > 0, restart: restartForUpdate });
-  process.on('SIGTERM', () => gracefulShutdown(0));
-  process.on('SIGINT', () => gracefulShutdown(0));
+  installCleanExit(process, gracefulShutdown);
   installCrashBackstop(process, gracefulShutdown, (err) => {
     diag.flush();
     writePending(realFs, agentDir(), 'crash', String((err as Error)?.stack ?? err).split('\n').slice(0, 15));
@@ -520,6 +519,14 @@ function sendPendingDiag(ws: WebSocket): void {
 export function restartForUpdate(): void {
   broadcast({ t: 'agent-restarting', reason: 'update' });
   setTimeout(() => gracefulShutdown(0), 1000);
+}
+
+// SIGHUP is a closed terminal (on Windows, a closed console window). Without a
+// handler the process dies with the running marker on disk and the next boot files
+// an unclean-exit report. SIGBREAK (Ctrl+Break) exists only on Windows.
+export function installCleanExit(proc: NodeJS.EventEmitter, shutdown: (code: number) => void, platform: NodeJS.Platform = process.platform): void {
+  const signals = ['SIGTERM', 'SIGINT', 'SIGHUP', ...(platform === 'win32' ? ['SIGBREAK'] : [])];
+  for (const signal of signals) proc.on(signal, () => shutdown(0));
 }
 
 // Same backstop index.ts has. Without it an unexpected throw in the agent made
