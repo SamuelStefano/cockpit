@@ -9,7 +9,7 @@ import { useKanban } from '../../planner/useKanban';
 import { useKanbanFilter } from '../../planner/useKanbanFilter';
 import type { PlannerApi } from '../../planner/usePlanner';
 
-export function KanbanModal({ open, onClose, planner, bots }: { open: boolean; onClose: () => void; planner: PlannerApi; bots?: TeamBot[] }) {
+export function KanbanModal({ open, onClose, planner, bots, taskId = null }: { open: boolean; onClose: () => void; planner: PlannerApi; bots?: TeamBot[]; taskId?: string | null }) {
   const k = useKanban(planner);
   const f = useKanbanFilter(planner.tasks, open && !k.editingId);
   const [now, setNow] = useState(() => Date.now());
@@ -18,7 +18,7 @@ export function KanbanModal({ open, onClose, planner, bots }: { open: boolean; o
     if (!open) return;
     setNow(Date.now());
     onPlannerGet();
-    k.setEditingId(null);
+    k.setEditingId(taskId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, onPlannerGet]);
   const editing = k.editingId ? planner.tasks.find((t) => t.id === k.editingId) : undefined;

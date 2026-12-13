@@ -25,7 +25,7 @@ describe('rondaView', () => {
     const v = rondaView({ status: 'live', panel, receivedAt: NOW, now: NOW }, name, (id) => (id === 't1' ? 'Fazer X' : undefined));
     if (v.status !== 'live') throw new Error('not live');
     expect(v.rows.map((r) => [r.title, r.action, r.age])).toEqual([
-      ['A fez uma pergunta', 'answer', 'há 30 min'],
+      ['Pergunta de A', 'answer', 'há 30 min'],
       ['Fazer X', 'assign', 'há 2 d'],
       ['Recado de A para B', 'resend', 'há 2 h'],
       ['Equipe pausada', 'resume', 'há 5 min'],

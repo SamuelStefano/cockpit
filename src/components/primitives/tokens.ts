@@ -71,6 +71,9 @@ export const tokens = {
   // a menos de 40px de centro a centro — ali a área roubaria o toque do vizinho.
   touchTarget: "relative pointer-coarse:before:absolute pointer-coarse:before:left-1/2 pointer-coarse:before:top-1/2 pointer-coarse:before:h-10 pointer-coarse:before:w-10 pointer-coarse:before:-translate-x-1/2 pointer-coarse:before:-translate-y-1/2 pointer-coarse:before:content-['']",
   chipTouch: "relative pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-[13px] pointer-coarse:after:content-['']",
+  // 44px no dedo pro botão xs (30px) sem mudar o visual. Vizinhos precisam de
+  // 14px na vertical e 8px na horizontal pra uma área não roubar a outra.
+  buttonTouch: "relative pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:min-w-11 pointer-coarse:after:-inset-y-[8px] pointer-coarse:after:content-['']",
   // Mesma meta de 40px quando o vizinho está a menos de 40px: aqui a caixa REAL
   // cresce (ícone centrado, sem fundo novo), porque a área invisível do
   // `touchTarget` roubaria o toque do botão ao lado.

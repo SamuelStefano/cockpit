@@ -8,7 +8,7 @@ import type { RondaActions } from './RondaRowCard';
 const rows: RondaRow[] = [
   { item: { kind: 'task', key: 't:t1', taskId: 't1', since: 0 }, title: 'Fazer X', detail: 'tarefa aberta sem dono', age: 'há 2 d', action: 'assign' },
   { item: { kind: 'hop', key: 'h:m1', msgId: 'mheld0001', from: 'a', to: 'b', cause: 'hops', resendable: true, since: 1 }, title: 'Recado', detail: 'retido', age: 'há 2 h', action: 'resend' },
-  { item: { kind: 'question', key: 'q:a', agentId: 'abot', since: 2 }, title: 'A fez uma pergunta', detail: 'esperando', age: 'agora', action: 'answer' },
+  { item: { kind: 'question', key: 'q:a', agentId: 'abot', since: 2 }, title: 'Pergunta de A', detail: 'esperando', age: 'agora', action: 'answer' },
   { item: { kind: 'pause', key: 'pause', by: 'admin', since: 3 }, title: 'Equipe pausada', detail: '', age: 'agora', action: 'resume' },
 ];
 const actions = (): RondaActions => ({
@@ -20,16 +20,80 @@ const actions = (): RondaActions => ({
 describe('RondaPanel', () => {
   afterEach(cleanup);
 
-  it('warns about a date already past in the question', () => {
-    const questions = [{ botId: 'abot', sessionKey: 's', at: Date.parse('2020-01-01T12:00:00-03:00'), questions: [{ question: 'Qual?', header: 'h', multiSelect: false, options: [{ label: 'Qua 02/01' }] }] }];
-    render(<RondaPanel view={{ status: 'live', rows }} count={4} actions={{ bots: [], questions }} onDone={vi.fn()} onClose={vi.fn()} />);
+  const dated = (question: string, label: string) => [{ botId: 'abot', sessionKey: 's', at: Date.parse('2020-01-01T12:00:00-03:00'), questions: [{ question, header: 'h', multiSelect: false, options: [{ label }] }] }];
+
+  it('disables a choice whose date already passed', () => {
+    const onAnswer = vi.fn();
+    render(<RondaPanel view={{ status: 'live', rows }} count={4} actions={{ bots: [], questions: dated('Qual?', 'Qua 02/01'), onAnswer }} onDone={vi.fn()} onClose={vi.fn()} />);
+    const chip = screen.getByRole('button', { name: 'Qua 02/01' });
+    expect((chip as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText('já passou')).toBeTruthy();
+    expect(screen.queryByText(/Cita/)).toBeNull();
+  });
+
+  it('keeps a note when only the question text has a past date', () => {
+    render(<RondaPanel view={{ status: 'live', rows }} count={4} actions={{ bots: [], questions: dated('Sai Qua 02/01?', 'Sim'), onAnswer: vi.fn() }} onDone={vi.fn()} onClose={vi.fn()} />);
     expect(screen.getByText('Cita uma data que já passou: 02/01')).toBeTruthy();
+  });
+
+  it('keeps a choice enabled, with the note, when another of its dates is ahead', () => {
+    for (const label of ['Manter 02/01 e 20/12/2099', 'Qua 02/01 ou 20/12/2099', 'Adiar de 02/01 para 20/12/2099']) {
+      render(<RondaPanel view={{ status: 'live', rows }} count={4} actions={{ bots: [], questions: dated('Qual?', label), onAnswer: vi.fn() }} onDone={vi.fn()} onClose={vi.fn()} />);
+      expect((screen.getByRole('button', { name: label }) as HTMLButtonElement).disabled, label).toBe(false);
+      expect(screen.getByText('Cita uma data que já passou: 02/01')).toBeTruthy();
+      cleanup();
+    }
+  });
+
+  it('keeps a choice enabled when the date sits mid-sentence', () => {
+    const label = 'Cobrar quem não pagou até 02/01';
+    render(<RondaPanel view={{ status: 'live', rows }} count={4} actions={{ bots: [], questions: dated('Qual?', label), onAnswer: vi.fn() }} onDone={vi.fn()} onClose={vi.fn()} />);
+    expect((screen.getByRole('button', { name: label }) as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.getByText('Cita uma data que já passou: 02/01')).toBeTruthy();
+    expect(screen.queryByText('já passou')).toBeNull();
+  });
+
+  it('disables a choice made of two dates that both passed', () => {
+    const label = 'Qui 02/01, 17h30 ou Sex 03/01';
+    render(<RondaPanel view={{ status: 'live', rows }} count={4} actions={{ bots: [], questions: dated('Qual?', label), onAnswer: vi.fn() }} onDone={vi.fn()} onClose={vi.fn()} />);
+    expect((screen.getByRole('button', { name: label }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('does not overwrite typed text when a choice is tapped offline', () => {
+    render(<RondaPanel view={{ status: 'live', rows: [rows[2]] }} count={1} actions={{ ...actions(), onAnswer: vi.fn(() => false) }} onDone={vi.fn()} onClose={vi.fn()} />);
+    const input = screen.getByLabelText('Responder') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'meu texto' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sim' }));
+    expect(input.value).toBe('meu texto');
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Enviar' })).toBeTruthy();
+  });
+
+  it('keeps the text after a failed send and retries only on tap', () => {
+    const onAnswer = vi.fn().mockReturnValueOnce(false).mockReturnValue(true);
+    const onDone = vi.fn();
+    render(<RondaPanel view={{ status: 'live', rows: [rows[2]] }} count={1} actions={{ ...actions(), onAnswer }} onDone={onDone} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Sim' }));
+    expect((screen.getByLabelText('Responder') as HTMLInputElement).value).toBe('Sim');
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(onDone).not.toHaveBeenCalled();
+    expect(onAnswer).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    expect(onAnswer).toHaveBeenCalledTimes(2);
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens an ownerless task from its row', () => {
+    const onOpenTask = vi.fn();
+    render(<RondaPanel view={{ status: 'live', rows: [rows[0]] }} count={1} actions={{ ...actions(), onOpenTask }} onDone={vi.fn()} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: /Fazer X/ }));
+    expect(onOpenTask).toHaveBeenCalledWith('t1');
   });
 
   it('shows loading and offline without looking empty', () => {
     render(<RondaPanel view={{ status: 'loading' }} count={null} actions={actions()} onDone={vi.fn()} onClose={vi.fn()} />);
     expect(screen.getByText('Carregando a ronda...')).toBeTruthy();
-    expect(screen.queryByText('Nada parado')).toBeNull();
+    expect(screen.queryByText('Nada esperando você')).toBeNull();
     cleanup();
     render(<RondaPanel view={{ status: 'offline' }} count={null} actions={actions()} onDone={vi.fn()} onClose={vi.fn()} />);
     expect(screen.getByRole('alert')).toBeTruthy();
@@ -38,7 +102,7 @@ describe('RondaPanel', () => {
   it('shows the clear state when nothing is stuck', () => {
     render(<RondaPanel view={{ status: 'live', rows: [] }} count={0} actions={actions()} onDone={vi.fn()} onClose={vi.fn()} />);
     expect(screen.getByText('Precisa de você (0)')).toBeTruthy();
-    expect(screen.getByText('Nada parado')).toBeTruthy();
+    expect(screen.getByText('Nada esperando você')).toBeTruthy();
   });
 
   it('unblocks each item in one tap', () => {
@@ -74,7 +138,7 @@ describe('RondaPanel', () => {
     const onDone = vi.fn();
     render(<RondaPanel view={{ status: 'live', rows: [rows[2]] }} count={1} actions={{ ...actions(), onConvene }} onDone={onDone} onClose={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Convocar reunião' }));
-    expect(onConvene).toHaveBeenCalledWith({ participants: ['abot'], question: 'A fez uma pergunta' }, expect.any(Function));
+    expect(onConvene).toHaveBeenCalledWith({ participants: ['abot'], question: 'Pergunta de A' }, expect.any(Function));
     expect(onDone).not.toHaveBeenCalled();
   });
 

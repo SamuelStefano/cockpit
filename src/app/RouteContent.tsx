@@ -1,4 +1,5 @@
-import { Suspense, useEffect, useMemo, type ReactNode } from 'react';
+import { Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { KanbanModal } from '../components/planner/KanbanModal';
 import { MobileLayout } from '../components/Mobile';
 import { DesktopLayout } from './DesktopLayout';
 import { AgentCenter } from './AgentCenter';
@@ -69,6 +70,7 @@ export function RouteContent({ route, agentRoute, skillRoute, isMobile, isAdmin,
     [prsReady, isAdmin, onOpenSession, onSendTo, onLaunchAgent],
   );
   const plannerTasks = c.planner.tasks;
+  const [rondaTaskId, setRondaTaskId] = useState<string | null>(null);
   const ronda = useMemo<TeamWorldRonda>(() => ({
     questions: c.pendingQuestions,
     taskTitles: new Map(plannerTasks.map((t) => [t.id, t.title])),
@@ -76,7 +78,8 @@ export function RouteContent({ route, agentRoute, skillRoute, isMobile, isAdmin,
     onResume: () => c.onTeamPauseSet(false),
     onResend: c.onHopResend,
     onAssign: c.onTaskAssign,
-  }), [c.pendingQuestions, plannerTasks, c.onTalkSend, c.onTeamPauseSet, c.onHopResend, c.onTaskAssign]);
+    onOpenTask: isAdmin ? setRondaTaskId : undefined,
+  }), [isAdmin, c.pendingQuestions, plannerTasks, c.onTalkSend, c.onTeamPauseSet, c.onHopResend, c.onTaskAssign]);
   const onAgentsPage = route === '/agentes';
   useEffect(() => { if (onAgentsPage && isAdmin && connected) onTeamStateGet(); }, [onAgentsPage, isAdmin, connected, onTeamStateGet]);
   const view = (() => {
@@ -225,6 +228,7 @@ export function RouteContent({ route, agentRoute, skillRoute, isMobile, isAdmin,
       <ChunkErrorBoundary>
         <ChatPrDepsContext.Provider value={prDeps}>
           <Suspense fallback={<RouteFallback />}>{view}</Suspense>
+          {rondaTaskId && <KanbanModal open onClose={() => setRondaTaskId(null)} planner={c.planner} bots={c.bots} taskId={rondaTaskId} />}
         </ChatPrDepsContext.Provider>
       </ChunkErrorBoundary>
     </div>
