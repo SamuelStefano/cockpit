@@ -53,6 +53,7 @@ import { readPendingQuestions } from '../team-pending';
 import { botConversation, isQuestionOf } from './bot-conversation';
 import { threads, maxHop, admitRun, resolveThreadKey, stopSession, stopEpochOf, clearStopEpoch, shouldPreserveLive, runParams, sameParams, type Thread, type RunParams } from './threads';
 import { isAreaAdmissionBlocked } from '../canvas/autopause-loop';
+import { liveCanDoMore } from './live-input';
 import { enqueuePending, takePendingBatch, takeAllPending, takeBotPending, notePendingResume, isPendingFrozen, framePrompt, type QueuedSend } from './pending';
 import { isBotOriginated, isDeployHeld } from '../deploy-hold';
 import { readOrchestratorSync, isTmuxAliveSync, paneLostClaudeSync, tmuxStateSync } from '../canvas/orchestrator';
@@ -342,7 +343,8 @@ export function drainParked(sendNow?: string): void {
     const pre = ctxVerdict({ sessionId: first.resumeId, sessionKey, usage: getLastPlanUsage() });
     if (billsClaudePlan(first.model) && (pre.kind === 'quota' || pre.kind === 'cold-busy')) continue;
     if (liveKey) {
-      if (deliverIntoBgWait(liveKey, sessionKey)) fired++;
+      // An item the live process would over-privilege waits for it to close and spawns its own.
+      if (!liveCanDoMore(threads.get(liveKey)!.params, first) && deliverIntoBgWait(liveKey, sessionKey)) fired++;
       continue;
     }
     // Runs on a 30s timer: a disk error here must not escape as an uncaughtException.
@@ -1517,7 +1519,7 @@ export async function routeSend(o: RouteSendOptions) {
   // triagem, a mensagem entra como o próximo turno da conversa, igual ao
   // terminal. `send` falhar (corrida rara com o fechamento natural do stdin)
   // cai pro caminho normal abaixo, como se o turno tivesse acabado de fechar.
-  if (cur.pendingBgTasks?.length && cur.handle.send(prompt)) {
+  if (cur.pendingBgTasks?.length && !liveCanDoMore(cur.params, params) && cur.handle.send(prompt)) {
     if (msgId) broadcast({ t: 'user', sessionKey, id: msgId, text: prompt, ts: Date.now() });
     cur.prompt = prompt;
     cur.bgWaitSince = undefined;
