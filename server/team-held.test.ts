@@ -271,4 +271,40 @@ describe('held message notice to the sender chief', () => {
     expect(text).not.toContain('ghp_');
     expect(teamPrompt('a Vila', text)).not.toMatch(/^\[Mensagem de Samuel/m);
   });
+
+  it('says how many the cap pushed out, without postponing the window', async () => {
+    for (let i = 0; i < MAX_HELD + 5; i++) spool({ text: `n${i}` });
+    await hold();
+    await run(); await run();
+    expect(sent).toHaveBeenCalledTimes(1);
+    expect(sent.mock.calls[0][0].text).toContain('Mais 5 mensagem(ns)');
+  });
+
+  it('keeps the window of a pushed out message', async () => {
+    spool({ text: 'primeira' });
+    await hold();
+    for (let i = 0; i < MAX_HELD; i++) spool({ text: `n${i}` });
+    await hold(after - 1);
+    await run(); await run();
+    expect(sent).toHaveBeenCalledTimes(1);
+    expect(sent.mock.calls[0][0].text).toContain('Mais 1 mensagem(ns)');
+  });
+
+  it('does not say "not delivered" about a release already on its way', async () => {
+    spool({ text: 'liberada' });
+    await hold();
+    const [{ id }] = await listHeld(org, 2_000);
+    await deliverHeld(id, org, after);
+    await run(); await run();
+    expect(sent.mock.calls.map(([m]) => m.text)).toEqual(['liberada']);
+  });
+
+  it('fits many recipients with long names', async () => {
+    const { heldNoticeText } = await import('./team-held-notice');
+    const many = Array.from({ length: MAX_HELD }, (_, i) => bot(`r${i}`, `${'é'.repeat(80)}${i}`));
+    const text = heldNoticeText(org[1], many.map((b, i) => ({ to: b.id, text: `${i} ${'x'.repeat(400)}` })), many);
+    expect(Buffer.byteLength(text)).toBeLessThanOrEqual(MAX_TEAM_TEXT_BYTES);
+    expect(text).toContain('e mais 45');
+    expect(text).toMatch(/Mais \d+ mensagem/);
+  });
 });

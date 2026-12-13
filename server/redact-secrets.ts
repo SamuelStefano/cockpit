@@ -18,7 +18,9 @@ const RULES: Rule[] = [
   // everything before it may be key body. Runs after the full-block rule.
   { re: /^[\s\S]*?-----END (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----/g, to: MASK },
   // URLs with credentials: scheme://user:pass@host -> keep scheme and host.
-  { re: /\b([a-z][a-z0-9+.-]*:\/\/)[^\s/@:'"]+:[^\s/@'"]+@/gi, to: (_m, scheme) => `${scheme}${MASK}@` },
+  // The user may be empty (redis) and the password may hold "@": it runs to the last one of the host part.
+  // ":3000?…" is a port, not a password.
+  { re: /\b([a-z][a-z0-9+.-]*:\/\/)[^\s/@:'"]*:(?!\d{1,5}[?#])[^\s/@'"]+(?:@[^\s/@'"?#,<>|]*)*@/gi, to: (_m, scheme) => `${scheme}${MASK}@` },
   // Anthropic, then OpenAI (sk-, sk-proj-), both before the generic rules.
   { re: /\bsk-ant-[A-Za-z0-9_-]{20,}/g, to: MASK },
   { re: /\bsk-(?:proj-|svcacct-|admin-)?[A-Za-z0-9_-]{20,}/g, to: MASK },
@@ -34,6 +36,13 @@ const RULES: Rule[] = [
   { re: /\bxox[abposr]-[A-Za-z0-9-]{10,}/g, to: MASK },
   { re: /\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}/g, to: MASK },
   { re: /\bsbp_[a-f0-9]{40}\b/g, to: MASK },
+  // Supabase secret key, npm, GitLab, Hugging Face, Docker Hub and webhook signing secrets.
+  { re: /\bsb_secret_[A-Za-z0-9_-]{16,}/g, to: MASK },
+  { re: /\bnpm_[A-Za-z0-9]{30,}/g, to: MASK },
+  { re: /\bglpat-[A-Za-z0-9_-]{20,}(?:\.[A-Za-z0-9_-]+)*/g, to: MASK },
+  { re: /\bhf_[A-Za-z0-9]{30,}/g, to: MASK },
+  { re: /\bdckr_pat_[A-Za-z0-9_-]{20,}/g, to: MASK },
+  { re: /\bwhsec_[A-Za-z0-9+/=]{24,}/g, to: MASK },
   // JWT (Supabase anon/service_role and every other): three base64url parts, header starts with eyJ.
   { re: /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g, to: MASK },
   // Authorization headers.
