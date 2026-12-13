@@ -50,6 +50,7 @@ import { readMemoriesSafe } from '../memories';
 import { botThreadKey } from '../../shared/team';
 import { clearBotQuestion } from './team-pending-frames';
 import { readPendingQuestions } from '../team-pending';
+import { botConversation, isQuestionOf } from './bot-conversation';
 import { threads, admitRun, resolveThreadKey, stopSession, stopEpochOf, clearStopEpoch, shouldPreserveLive, runParams, sameParams, type Thread, type RunParams } from './threads';
 import { isAreaAdmissionBlocked } from '../canvas/autopause-loop';
 import { enqueuePending, takePendingBatch, takeAllPending, type QueuedSend } from './pending';
@@ -821,14 +822,21 @@ function botParkedItem(sessionKey: string, item: ParkedItem): { item: ParkedItem
   return { item: { ...item, resumeId, ...(handoff && !prompt.includes(handoff) ? { appendSystemPrompt: prompt + handoff } : {}) }, wait };
 }
 
-// A bot's queue runs on the bot's current session, which may have asked from a
-// browser tab: the latch is then under the session id, not under `bot-<id>`.
+// Only the conversation the item will run in can hold it: a question open in a
+// parallel chat (or in a retired session) says nothing about this one. That
+// conversation may have asked from a browser tab, under its session id.
+function itemQuestion(sessionKey: string, item: ParkedItem & { botId: string }) {
+  const bot = getTeamSync().find((b) => b.id === item.botId);
+  const { keys } = botConversation(item.botId, bot, sessionKey, item.resumeId);
+  const open = readPendingQuestions().some((q) => q.botId === item.botId && isQuestionOf(q, keys));
+  return { keys, open };
+}
+
 function isQueueAwaiting(sessionKey: string, item: ParkedItem): boolean {
   if (isAwaiting(sessionKey)) return true;
   if (!item.botId) return false;
-  const bot = getTeamSync().find((b) => b.id === item.botId);
-  return [item.resumeId, bot?.sessionId].some((id) => !!id && isAwaiting(id))
-    || readPendingQuestions().some((q) => q.botId === item.botId);
+  const { keys, open } = itemQuestion(sessionKey, { ...item, botId: item.botId });
+  return open || [...keys].some(isAwaiting);
 }
 
 // "Force the queue" abandons the question: drop every latch isQueueAwaiting reads,
@@ -837,9 +845,19 @@ export function abandonQueueQuestion(sessionKey: string): void {
   clearAwaiting(sessionKey);
   const head = parkedHeads().find((h) => h.sessionKey === sessionKey)?.first;
   if (!head?.botId) return;
-  const bot = getTeamSync().find((b) => b.id === head.botId);
-  for (const id of [botParkedItem(sessionKey, head).item.resumeId, bot?.sessionId]) if (id) clearAwaiting(id);
-  clearBotQuestion(head.botId);
+  const { keys, open } = itemQuestion(sessionKey, { ...botParkedItem(sessionKey, head).item, botId: head.botId });
+  for (const id of keys) clearAwaiting(id);
+  if (open) clearBotQuestion(head.botId);
+}
+
+// A new turn moves its own conversation past the open question. A main turn also
+// drops a stale one; neither touches the question of another live conversation.
+function clearQuestionPassedBy(botId: string, sessionKey: string, resumeId: string | undefined, botSide: boolean | undefined): void {
+  const q = readPendingQuestions().find((x) => x.botId === botId);
+  if (!q) return;
+  const bot = getTeamSync().find((b) => b.id === botId);
+  const { side, keys } = botConversation(botId, bot, sessionKey, resumeId, botSide);
+  if (isQuestionOf(q, keys) || (!side && !isQuestionOf(q, new Set(bot?.extraSessionIds)))) clearBotQuestion(botId);
 }
 
 export function startRun(o: StartRunOptions): 'pane' | 'rejected' | 'parked' | 'locked' | undefined {
@@ -993,7 +1011,7 @@ export function startRun(o: StartRunOptions): 'pane' | 'rejected' | 'parked' | '
   scheduleTeamStatePush();
   // Any new turn of the bot (a routine, a peer's message) moves its thread past the
   // open question: the card goes read-only, so the roster must stop waiting too.
-  if (params.botId && !forkId) clearBotQuestion(params.botId);
+  if (params.botId && !forkId) clearQuestionPassedBy(params.botId, sessionKey, resumeId, params.botSide);
   // Eco da mensagem do usuário a todos os clientes ANTES do 'started' (bolha do
   // usuário aparece antes da do assistente). Só quando o cliente mandou msgId — o
   // dedup no remetente depende de casar o id otimista dele.

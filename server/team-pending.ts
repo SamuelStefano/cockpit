@@ -17,7 +17,8 @@ function coerce(raw: unknown): TeamPendingQuestion | null {
   const o = raw as Record<string, unknown>;
   if (typeof o.botId !== 'string' || !ID_RE.test(o.botId) || typeof o.sessionKey !== 'string' || typeof o.at !== 'number') return null;
   const questions = questionsOf('AskUserQuestion', { questions: o.questions });
-  return questions ? { botId: o.botId, sessionKey: o.sessionKey, questions, at: o.at } : null;
+  const sessionId = typeof o.sessionId === 'string' ? { sessionId: o.sessionId } : {};
+  return questions ? { botId: o.botId, sessionKey: o.sessionKey, ...sessionId, questions, at: o.at } : null;
 }
 
 // Read on every call, like awaiting.json: the question is written by whichever

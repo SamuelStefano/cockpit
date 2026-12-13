@@ -181,7 +181,7 @@ export function translate(sessionKey: string, thread: Thread, ev: ClaudeEvent) {
         thread.stopped = true;
         thread.questioned = true;
         setAwaiting(sessionKey);
-        if (thread.params.botId) recordBotQuestion(thread.params.botId, sessionKey, content);
+        if (thread.params.botId) recordBotQuestion(thread.params.botId, sessionKey, content, Date.now(), thread.sessionId);
         thread.handle.kill();
       }
       return;

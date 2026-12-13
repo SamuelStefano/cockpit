@@ -10,7 +10,7 @@ process.env.COCKPIT_AWAITING = join(dir, 'awaiting.json');
 process.env.COCKPIT_TEAM_PENDING = join(dir, 'team-pending.json');
 
 const SID = '6ef8f243-a5aa-4082-bb40-29b66e7fa756';
-const team = vi.hoisted(() => ({ bindBotSideSession: vi.fn(async (): Promise<unknown[] | null> => [{ id: 'capo1' }]), bindBotSession: vi.fn(async (): Promise<unknown[] | null> => [{ id: 'capo1' }]) }));
+const team = vi.hoisted(() => ({ getTeamSync: vi.fn(() => []), bindBotSideSession: vi.fn(async (): Promise<unknown[] | null> => [{ id: 'capo1' }]), bindBotSession: vi.fn(async (): Promise<unknown[] | null> => [{ id: 'capo1' }]) }));
 vi.mock('../team', () => team);
 vi.mock('../canvas/cv-liveness', () => ({ readBusyElsewhereSessionIds: vi.fn(async () => []) }));
 vi.mock('../canvas/orchestrator', () => ({ readOrchestratorSync: () => undefined, isTmuxAliveSync: () => false, paneLostClaudeSync: () => false, tmuxStateSync: () => 'alive' }));

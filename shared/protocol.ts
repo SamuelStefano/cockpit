@@ -514,7 +514,7 @@ export type TeamBotInput = Omit<TeamBot, 'sessionId' | 'rotatedAt' | 'createdAt'
 // A bot's AskUserQuestion still waiting on the human. Persisted server-side
 // (~/.cockpit/team-pending.json) so a question asked by a routine or a bot↔bot
 // turn, with nobody watching, survives a reload and reaches another device.
-export interface TeamPendingQuestion { botId: string; sessionKey: string; questions: ToolQuestion[]; at: number }
+export interface TeamPendingQuestion { botId: string; sessionKey: string; sessionId?: string; questions: ToolQuestion[]; at: number }
 // A file in a bot's workspace (`~/.cockpit/bots/<id>/workspace`), path relative to it.
 export interface BotFile { path: string; size: number; mtime: number }
 // Aba Computador: não há VM por bot — o computador é esta máquina, e o que é do
