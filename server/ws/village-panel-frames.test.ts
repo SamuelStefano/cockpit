@@ -12,7 +12,7 @@ vi.mock('../team-state-cache', () => ({
   readTasksCached: async () => { reads.tasks++; return []; },
 }));
 vi.mock('../village/alert-store', () => ({ readAlertMemory: async () => ({ open: [] }) }));
-vi.mock('./runs', () => ({ botLiveCount: () => 0, botLiveKey: () => undefined }));
+vi.mock('./runs', () => ({ botLiveCount: () => 0, botLiveKey: () => undefined, queuedBehindQuestions: () => new Map([['aaaa', 7]]) }));
 
 const socket = () => {
   const panels: VillagePanel[] = [];

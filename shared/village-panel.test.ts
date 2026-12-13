@@ -37,6 +37,12 @@ describe('village panel', () => {
     expect(build({ log: [msg(), msg({ ts: 150, status: 'delivered' })] }).houses[0].balloon).toBeNull();
   });
 
+  it('carries how many messages an open question holds, only for asking houses', () => {
+    const [a, b] = build({ asking: new Map([['a', 50]]), queued: new Map([['a', 7], ['b', 3]]) }).houses;
+    expect(a.queued).toBe(7);
+    expect(b).not.toHaveProperty('queued');
+  });
+
   it('takes the newest send by time per agent, the later line on a tie', () => {
     expect(build({ log: [msg({ ts: 150, status: 'delivered' }), msg({ ts: 120 })] }).houses[0].balloon).toBeNull();
     expect(build({ log: [msg({ ts: 150, status: 'delivered' }), msg({ ts: 150 })] }).houses[0]).toMatchObject({ balloon: 'blocked', since: 150 });

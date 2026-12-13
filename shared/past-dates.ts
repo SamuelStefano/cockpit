@@ -1,0 +1,46 @@
+import type { ToolQuestion } from './protocol';
+
+const TIME_ZONE = 'America/Sao_Paulo';
+const DATE_RE = /(?<![\d/.,-])(\d{1,2})\/(\d{1,2})(?:\/(\d{4}|\d{2}))?(?![\d/%]|[.,-]\d)(?:\s*(?:,|às|as)?\s*(\d{1,2})(?:h(\d{2})?|:(\d{2}))(?![\p{L}\d]))?/gu;
+const CUE_RE = /(?<!\p{L})(?:seg|ter|qua|qui|sex|s[aá]b|dom|segunda|ter[cç]a|quarta|quinta|sexta|s[aá]bado|domingo|dia|data|prazo)(?:-feira)?[\s,:(]*$/iu;
+const COUNT_RE = /^\s*(?:testes?|tests?|checks?|itens|items|pontos|PRs|arquivos|passos|bots)(?!\p{L})/iu;
+
+const parts = new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+
+function wallClock(ms: number) {
+  const p = Object.fromEntries(parts.formatToParts(ms).map((x) => [x.type, Number(x.value)]));
+  return { year: p.year, day: Date.UTC(p.year, p.month - 1, p.day), minutes: p.hour * 60 + p.minute };
+}
+
+function calendarDay(year: number, month: number, day: number): number | null {
+  const at = Date.UTC(year, month - 1, day);
+  const d = new Date(at);
+  return d.getUTCMonth() === month - 1 && d.getUTCDate() === day ? at : null;
+}
+
+// A date without a year means the occurrence closest to when it was written.
+export function pastDates(text: string, writtenAt: number, now: number): string[] {
+  const written = wallClock(writtenAt);
+  const today = wallClock(now);
+  const found: string[] = [];
+  for (const m of text.matchAll(DATE_RE)) {
+    const [whole, dd, mm, yy, hh, afterH, afterColon] = m;
+    const cued = CUE_RE.test(text.slice(0, m.index));
+    if (!yy && !cued && (dd.length < 2 || mm.length < 2 || COUNT_RE.test(text.slice(m.index + whole.length)))) continue;
+    if (dd === '24' && mm === '7' && !yy) continue;
+    const years = yy ? [yy.length === 2 ? 2000 + Number(yy) : Number(yy)] : [written.year - 1, written.year, written.year + 1];
+    const days = years.map((y) => calendarDay(y, Number(mm), Number(dd))).filter((d): d is number => d !== null);
+    if (!days.length) continue;
+    const day = days.reduce((a, b) => (Math.abs(b - written.day) < Math.abs(a - written.day) ? b : a));
+    const minutes = hh === undefined ? null : Number(hh) * 60 + Number(afterH ?? afterColon ?? 0);
+    if (day < written.day) continue; // already past when asked: the question knew
+    const passed = day < today.day || (day === today.day && minutes !== null && minutes < today.minutes);
+    if (passed) found.push(whole.trim());
+  }
+  return found;
+}
+
+export function pastDatesInQuestions(questions: readonly ToolQuestion[], writtenAt: number, now: number): string[] {
+  const texts = questions.flatMap((q) => [q.header, q.question, q.deadline, ...q.options.flatMap((o) => [o.label, o.description])]);
+  return [...new Set(texts.flatMap((t) => (t ? pastDates(t, writtenAt, now) : [])))];
+}

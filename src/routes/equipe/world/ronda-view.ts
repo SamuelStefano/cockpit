@@ -18,7 +18,7 @@ export function ageText(ms: number): string {
 
 function describe(item: RondaItem, nameOf: (id: string) => string, taskTitle: (id: string) => string | undefined): Omit<RondaRow, 'item' | 'age'> {
   switch (item.kind) {
-    case 'question': return { title: `${nameOf(item.agentId)} fez uma pergunta`, detail: 'esperando a sua resposta', action: 'answer' };
+    case 'question': return { title: `${nameOf(item.agentId)} fez uma pergunta`, detail: item.queued ? `segurando ${item.queued} ${item.queued === 1 ? 'mensagem' : 'mensagens'}` : 'esperando a sua resposta', action: 'answer' };
     case 'house-blocked': return { title: `${nameOf(item.agentId)} está travado`, detail: 'o último recado foi barrado', action: null };
     case 'hop': return { title: `Recado de ${nameOf(item.from)} para ${nameOf(item.to)}`, detail: `retido: ${CAUSE_TEXT[item.cause]}`, action: item.resendable ? 'resend' : null };
     case 'pause': return { title: 'Equipe pausada', detail: item.by === 'student' ? 'pausada por um aluno' : 'nenhum bot manda recado', action: 'resume' };
@@ -30,7 +30,8 @@ function describe(item: RondaItem, nameOf: (id: string) => string, taskTitle: (i
 export function rondaView(feed: PanelFeed, nameOf: (id: string) => string, taskTitle: (id: string) => string | undefined): RondaView {
   if (feed.status !== 'live') return { status: feed.status };
   const now = feed.panel.clock.now;
-  return { status: 'live', rows: buildRonda(feed.panel).map((item) => ({ item, ...describe(item, nameOf, taskTitle), age: ageText(now - item.since) })) };
+  const items = buildRonda(feed.panel).sort((a, b) => Number(b.kind === 'question') - Number(a.kind === 'question'));
+  return { status: 'live', rows: items.map((item) => ({ item, ...describe(item, nameOf, taskTitle), age: ageText(now - item.since) })) };
 }
 
 export function meetingFromItem(item: RondaItem, title: string): { participants: string[]; question: string } {
