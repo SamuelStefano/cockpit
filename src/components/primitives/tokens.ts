@@ -70,6 +70,7 @@ export const tokens = {
   // é um pseudo-elemento centrado, só no dedo. Não serve pra botão colado em outro
   // a menos de 40px de centro a centro — ali a área roubaria o toque do vizinho.
   touchTarget: "relative pointer-coarse:before:absolute pointer-coarse:before:left-1/2 pointer-coarse:before:top-1/2 pointer-coarse:before:h-10 pointer-coarse:before:w-10 pointer-coarse:before:-translate-x-1/2 pointer-coarse:before:-translate-y-1/2 pointer-coarse:before:content-['']",
+  chipTouch: "relative pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-[13px] pointer-coarse:after:content-['']",
   // Mesma meta de 40px quando o vizinho está a menos de 40px: aqui a caixa REAL
   // cresce (ícone centrado, sem fundo novo), porque a área invisível do
   // `touchTarget` roubaria o toque do botão ao lado.
