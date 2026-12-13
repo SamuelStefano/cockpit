@@ -154,6 +154,8 @@ function describe(m, name) {
   return `Não entregue (${m.reason ?? 'falha'}).`;
 }
 
+const heldNotice = (hop) => `Retida: cadeia longa demais (${hop} saltos). A mensagem foi guardada e será mostrada ao Samuel, que decide se entrega. Não reenvie; siga sem essa resposta.`;
+
 async function send(args) {
   const to = typeof args.to === 'string' ? args.to.trim() : '';
   const body = typeof args.text === 'string' ? args.text : '';
@@ -172,7 +174,7 @@ async function send(args) {
   renameSync(tmp, join(OUTBOX, `${id}.json`));
   // The backend has the final word and logs the cut; this only spares the wait.
   if (paused()) return text(describe({ status: 'blocked', reason: 'equipe pausada' }, target.name));
-  if (hop >= MAX_HOPS) return text(describe({ status: 'blocked', reason: `cadeia longa demais (${hop} saltos)` }, target.name));
+  if (hop >= MAX_HOPS) return text(heldNotice(hop));
   return text(describe(await awaitOutcome(id), target.name));
 }
 

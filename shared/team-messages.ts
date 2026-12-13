@@ -16,6 +16,9 @@ export interface TeamMessage {
   reason?: string;
 }
 
+// A hop-refused message waiting for the owner; names resolved, secrets masked.
+export interface HeldTeamMessage { id: string; from: string; to: string; text: string; ts: number }
+
 export const MAX_TEAM_HOPS = 6;
 export const MAX_TEAM_MSGS_PER_HOUR = 30;
 export const MAX_TEAM_TEXT_BYTES = 8 * 1024;

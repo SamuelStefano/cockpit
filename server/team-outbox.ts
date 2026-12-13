@@ -1,8 +1,9 @@
 import { mkdir, readdir, readFile, rename, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { TeamBot } from '../shared/protocol';
-import { judgeTeamMessage, MAX_TEAM_TEXT_BYTES, TEAM_MSG_ID_RE, VILLAGE_SENDER, type TeamMessage, type TeamMessageStatus } from '../shared/team-messages';
+import { judgeTeamMessage, MAX_TEAM_HOPS, MAX_TEAM_TEXT_BYTES, TEAM_MSG_ID_RE, VILLAGE_SENDER, type TeamMessage, type TeamMessageStatus } from '../shared/team-messages';
 import { appendTeamLog, hasLogged, isTeamPaused, readTeamLog, readTeamLogSince, sentSince, teamLogFile, teamLogSize, teamOutboxDir } from './team-log';
+import { holdMessage } from './team-held';
 import { withFileLockAsync } from './ws/file-lock';
 import { recordWallEvent } from './wall-events';
 
@@ -123,7 +124,11 @@ async function judgeAndDeliver(spool: SpoolMessage, team: TeamBot[], log: TeamMe
   const bad = invalid(spool, team);
   if (bad) return { status: 'blocked', reason: bad, text: spool.text };
   const verdict = judgeTeamMessage({ paused: isTeamPaused(), hop: spool.hop, sentLastHour: sentSince(log, spool.from, nowMs - HOUR_MS) });
-  if (!verdict.ok) return { status: 'blocked', reason: verdict.reason, text: spool.text };
+  if (!verdict.ok) {
+    // Only the hop brake is held for the owner. A handoff is not: it would apply to a task that moved on.
+    if (!spool.handoff && !isTeamPaused() && spool.hop >= MAX_TEAM_HOPS) await holdMessage(spool, log, nowMs).catch((e) => console.error('[team-held]', (e as Error).message));
+    return { status: 'blocked', reason: verdict.reason, text: spool.text };
+  }
   const handoff = await resolveHandoff(spool, team, deps);
   if (handoff && !handoff.ok) return { status: 'blocked', reason: handoff.reason, text: spool.text };
   const msg = handoff?.ok ? { ...spool, text: handoff.text } : spool;

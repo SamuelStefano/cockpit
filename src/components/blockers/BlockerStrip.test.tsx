@@ -45,4 +45,14 @@ describe('BlockerStrip', () => {
     render(<BlockerStrip {...base} items={items} />);
     expect(screen.getByRole('button', { expanded: true })).toBeTruthy();
   });
+
+  it('shows a held message with deliver and discard', () => {
+    const held = { items: [{ id: 'mheld0001', from: 'Ada', to: 'Iris', text: 'retida', ts: Date.now() }], onDeliver: vi.fn(), onDiscard: vi.fn() };
+    render(<BlockerStrip {...base} held={held} />);
+    fireEvent.click(screen.getByRole('button', { expanded: false }));
+    fireEvent.click(screen.getByText('Entregar'));
+    fireEvent.click(screen.getByText('Descartar'));
+    expect(held.onDeliver).toHaveBeenCalledWith('mheld0001');
+    expect(held.onDiscard).toHaveBeenCalledWith('mheld0001');
+  });
 });

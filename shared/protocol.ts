@@ -16,7 +16,7 @@ import type { ProbeResult } from './provider-probe';
 import type { ClaudeImportResult, ClaudeImportScan, ImportKind } from './claude-import';
 import type { ByoKeyView } from './byo-providers';
 import type { AgentView, AgentPreset, AgentStatus, AgentCustomField } from './agents';
-import type { TeamMessage } from './team-messages';
+import type { TeamMessage, HeldTeamMessage } from './team-messages';
 import type { TeamMeeting } from './team-meeting';
 import type { ExecutorState, HeavyJob } from './heavy-job';
 import type { TeamState } from './team-state';
@@ -939,6 +939,9 @@ export type ClientMsg =
   | { t: 'team-wall-get' }
   | { t: 'village-panel-get' }
   | { t: 'team-message-resend'; id: string }
+  | { t: 'team-held-get' }
+  | { t: 'team-held-deliver'; id: string }
+  | { t: 'team-held-discard'; id: string }
   | { t: 'planner-task-assign'; id: string; botId: string }
   | { t: 'skill-list' }
   | { t: 'versions-list'; kind: VersionKind; id: string }
@@ -1157,6 +1160,7 @@ export type ServerMsg =
   | { t: 'team'; bots: TeamBot[] }
   | { t: 'team-messages'; items: TeamMessage[]; botId?: string; peer?: string; before?: number }
   | { t: 'team-message'; item: TeamMessage }
+  | { t: 'team-held'; items: HeldTeamMessage[]; error?: string }
   | { t: 'team-paused'; paused: boolean }
   | { t: 'village'; village: VillageView }
   | { t: 'village-plan'; plan: VillagePlanView }
