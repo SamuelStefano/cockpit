@@ -49,6 +49,7 @@ import { executorConfigured } from '../heavy-executor';
 import { readMemoriesSafe } from '../memories';
 import { botThreadKey } from '../../shared/team';
 import { clearBotQuestion } from './team-pending-frames';
+import { readPendingQuestions } from '../team-pending';
 import { threads, admitRun, resolveThreadKey, stopSession, stopEpochOf, clearStopEpoch, shouldPreserveLive, runParams, sameParams, type Thread, type RunParams } from './threads';
 import { isAreaAdmissionBlocked } from '../canvas/autopause-loop';
 import { enqueuePending, takePendingBatch, takeAllPending, type QueuedSend } from './pending';
@@ -305,7 +306,7 @@ export function drainParked(): void {
     // fosse a resposta — a pergunta virava passado (prompt humano depois dela) e o
     // card sumia sem nunca ter sido respondido. Só a resposta do usuário (ou o
     // queue-force) destrava.
-    if (isAwaiting(sessionKey)) continue;
+    if (isQueueAwaiting(sessionKey, first)) continue;
     const liveKey = resolveThreadKey(sessionKey);
     if (liveKey && !isBgWaiting(liveKey)) continue; // turno rodando: um por vez
     if (wait && !liveKey) continue;
@@ -518,8 +519,9 @@ export function runParkedNow(sessionKey: string, id: string, role?: Role): { ok:
   // Pergunta pendente: o drainer ignora a sessão até a resposta, então promover e
   // matar o turno deixaria o item no topo sem nada subir. Recusa aqui em vez de
   // limpar o latch: abrir mão do card é decisão explícita do usuário (queue-force).
-  if (isAwaiting(sessionKey)) return { reject: 'aguardando-resposta' };
   const peek = findParked(sessionKey, id);
+  const asking = peek ? isQueueAwaiting(sessionKey, botParkedItem(sessionKey, peek).item) : isAwaiting(sessionKey);
+  if (asking) return { reject: 'aguardando-resposta' };
   if (!peek) return { reject: 'sem-item' };
   if (peek.held) return { reject: 'segurado' }; // no teto de tentativas o drainer o ignora: retomar primeiro
   // Sessão ociosa aqui: promove e deixa o drainer subir. Disparar direto seria
@@ -819,6 +821,27 @@ function botParkedItem(sessionKey: string, item: ParkedItem): { item: ParkedItem
   return { item: { ...item, resumeId, ...(handoff && !prompt.includes(handoff) ? { appendSystemPrompt: prompt + handoff } : {}) }, wait };
 }
 
+// A bot's queue runs on the bot's current session, which may have asked from a
+// browser tab: the latch is then under the session id, not under `bot-<id>`.
+function isQueueAwaiting(sessionKey: string, item: ParkedItem): boolean {
+  if (isAwaiting(sessionKey)) return true;
+  if (!item.botId) return false;
+  const bot = getTeamSync().find((b) => b.id === item.botId);
+  return [item.resumeId, bot?.sessionId].some((id) => !!id && isAwaiting(id))
+    || readPendingQuestions().some((q) => q.botId === item.botId);
+}
+
+// "Force the queue" abandons the question: drop every latch isQueueAwaiting reads,
+// or the button would do nothing for a bot.
+export function abandonQueueQuestion(sessionKey: string): void {
+  clearAwaiting(sessionKey);
+  const head = parkedHeads().find((h) => h.sessionKey === sessionKey)?.first;
+  if (!head?.botId) return;
+  const bot = getTeamSync().find((b) => b.id === head.botId);
+  for (const id of [botParkedItem(sessionKey, head).item.resumeId, bot?.sessionId]) if (id) clearAwaiting(id);
+  clearBotQuestion(head.botId);
+}
+
 export function startRun(o: StartRunOptions): 'pane' | 'rejected' | 'parked' | 'locked' | undefined {
   const { ws, sessionKey, prompt, resumeId, msgId, auto, forkId, queued, flowHop } = o;
   const params = stripRestricted(runParams(o));
@@ -890,7 +913,11 @@ export function startRun(o: StartRunOptions): 'pane' | 'rejected' | 'parked' | '
     }
     return;
   }
-  if (!auto) clearAwaiting(sessionKey);
+  if (!auto) {
+    clearAwaiting(sessionKey);
+    // The answer may arrive on the bot's thread for a question latched by session id.
+    if (params.botId && resumeId && !forkId) clearAwaiting(resumeId);
+  }
   const replacing = threads.has(sessionKey);
   // D5: teto de concorrência efetivo = min(config, memória livre / ~350MB por
   // turno). `replacing` sempre passa (substituir a própria sessão nunca soma

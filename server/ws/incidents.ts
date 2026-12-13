@@ -19,6 +19,8 @@ const KEEP_LINES = 200;
 const MAX_DETAIL = 400;
 
 export type IncidentKind = 'silent-death' | 'cli-too-old' | 'orphan-resume' | 'run-error' | 'resume-exhausted' | 'reaped' | 'parked-requeue-cap' | 'file-lock-timeout' | 'parked-resume-morto' | 'parked-migrate-reject'
+  // team.json exists but cannot be read: the queue loses every bot's session.
+  | 'team-unreadable'
   // Gate de contexto (ws/ctx-guard.ts): sessão grande demais pra continuar, e
   // retomada automática cancelada pelo mesmo motivo. Viram incidente porque
   // exigem ação humana (handoff) — sem isso somem numa bolha de chat.
