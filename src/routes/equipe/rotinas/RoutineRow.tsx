@@ -25,7 +25,7 @@ export function RoutineRow({ routine, bots, now, compact = false, onToggle, onRu
   const del = useArmed();
   const bot = botOf(routine, bots);
   const state = lastRunState(routine, now);
-  const run = () => { onRun(); toast('Rotina disparada'); setOpen(false); };
+  const run = () => { onRun(); toast(routine.kind === 'recado' ? 'Enviando recado…' : 'Rotina disparada'); setOpen(false); };
   const sub = compact ? routine.prompt.replace(/\s+/g, ' ').trim() : routineSub(routine, bots);
   return (
     <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-b border-neutral-800/70 px-4 py-3 last:border-b-0 md:grid-cols-[auto_minmax(0,1fr)_170px_160px_auto]">

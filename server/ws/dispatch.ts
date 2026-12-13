@@ -1270,7 +1270,12 @@ export async function handle(ws: WebSocket, msg: ClientMsg, role?: Role, ctx: Ha
       if (!items) { send(ws, { t: 'error', message: 'cron não encontrado' }); return; }
       send(ws, { t: 'crons', items: visibleCrons(items, role) });
       const outcome = await fired;
-      if (outcome === 'bot-busy') send(ws, { t: 'error', message: 'o bot está no meio de um turno — a rotina roda no próximo horário' });
+      // A recado's result is only on disk after the delivery: the frame above predates it.
+      if (items.find((x) => x.id === msg.id)?.kind === 'recado') {
+        const after = await getCrons();
+        send(ws, { t: 'crons', items: visibleCrons(after, role) });
+        if (outcome !== 'started') send(ws, { t: 'error', message: `o recado não saiu: ${after.find((x) => x.id === msg.id)?.history?.at(-1)?.reason ?? 'falha na entrega'}` });
+      } else if (outcome === 'bot-busy') send(ws, { t: 'error', message: 'o bot está no meio de um turno — a rotina roda no próximo horário' });
       else if (outcome === 'bot-gone') send(ws, { t: 'error', message: 'o bot desta rotina foi removido' });
       return;
     }

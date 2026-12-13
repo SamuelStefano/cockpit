@@ -85,6 +85,18 @@ describe('history and toggles', () => {
     ] });
     expect(historyOf([r], NOW).map((x) => [x.id, x.failed, x.result.text])).toEqual([['r', false, 'na fila'], ['r', true, 'falhou · equipe pausada']]);
   });
+  it('never reads a recado as ok before its delivery is recorded', () => {
+    const at = brt(2026, 10, 28, 9);
+    const fresh = cron({ kind: 'recado', lastRun: at });
+    expect(lastRunState(fresh, NOW)).toEqual({ tone: 'muted', text: 'hoje 09:00 · sem confirmação de entrega' });
+    expect(historyOf([fresh], NOW)).toEqual([]);
+    const old = cron({ kind: 'recado', lastRun: at, history: [{ at: at - 1000, outcome: 'started' }] });
+    expect(lastRunState(old, NOW).tone).toBe('muted');
+    const skipped = cron({ kind: 'recado', lastRun: at, history: [{ at, outcome: 'skipped', reason: 'equipe pausada' }] });
+    expect(lastRunState(skipped, NOW)).toEqual({ tone: 'err', text: 'hoje 09:00 · falhou · equipe pausada' });
+    const sent = cron({ kind: 'recado', lastRun: at, history: [{ at, outcome: 'started' }] });
+    expect(lastRunState(sent, NOW).text).toBe('hoje 09:00 · entregue');
+  });
   it('a past one-shot cannot be turned back on', () => {
     const past = cron({ enabled: false, schedule: { kind: 'once', atMs: NOW - 1 } });
     expect(canToggleOn(past, NOW)).toBe(false);

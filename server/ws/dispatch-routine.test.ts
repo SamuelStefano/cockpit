@@ -60,6 +60,18 @@ describe('bot routine frames', () => {
     expect(crons.saveCron).not.toHaveBeenCalled();
   });
 
+  it('run now sends a skipped recado back as a failure with its reason', async () => {
+    const before = { ...routine, kind: 'recado' as const, lastRun: 10 };
+    const after = { ...before, lastFire: 'skipped' as const, history: [{ at: 11, outcome: 'skipped' as const, reason: 'equipe pausada' }] };
+    crons.getCrons.mockResolvedValueOnce([before] as never).mockResolvedValueOnce([after] as never);
+    crons.runCronNow.mockImplementationOnce(async (_id, fire) => { fire(before); return [before] as never; });
+    runs.fireCron.mockResolvedValueOnce('skipped');
+    await handle(ws, { t: 'cron-run', id: 'r1' }, 'admin');
+    const frames = bc.send.mock.calls.map((c) => c[1] as { t: string; items?: unknown });
+    expect(frames.filter((f) => f.t === 'crons').at(-1)?.items).toEqual([after]);
+    expect(frames).toContainEqual({ t: 'error', message: 'o recado não saiu: equipe pausada' });
+  });
+
   it('rejects a routine of a bot that does not exist', async () => {
     await handle(ws, { t: 'cron-save', cron: { ...routine, botId: 'ghost1' } }, 'admin');
     expect(crons.saveCron).not.toHaveBeenCalled();
