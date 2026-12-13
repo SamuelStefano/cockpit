@@ -45,39 +45,64 @@ export const PrDiffFileCard = memo(function PrDiffFileCard({ file, rows, open, v
   const change = CHANGE[file.change];
   const noteCount = fileThreads.count;
 
+  const toggle = () => onToggle(file.path, !open);
+  const chevron = <Icon name={open ? 'chevronDown' : 'chevronRight'} size={14} className="shrink-0 text-neutral-500" />;
+  const badges = (change || isGenerated(file.path) || noteCount > 0) && (
+    <>
+      {change && <Badge tone={change.tone}>{change.label}</Badge>}
+      {isGenerated(file.path) && <Badge>Gerado</Badge>}
+      {noteCount > 0 && <Badge tone="orange">{noteCount} {noteCount === 1 ? 'comentário' : 'comentários'}</Badge>}
+    </>
+  );
+  const stats = (
+    <span className="shrink-0 font-mono text-[12px] tabular-nums">
+      <span className="text-emerald-400">+{file.additions}</span> <span className="text-red-400">−{file.deletions}</span>
+    </span>
+  );
+  const actions = (
+    <>
+      <IconButton icon="copy" size="xs" label="Copiar caminho" className={`${wrapPaths ? touch : 'hidden sm:inline-flex'}`} onClick={() => { void navigator.clipboard?.writeText(file.path).then(() => toast('Caminho copiado')); }} />
+      <IconButton icon="external" size="xs" label="Abrir arquivo no GitHub" className={wrapPaths ? touch : undefined} onClick={() => { const tab = window.open('about:blank', '_blank'); void githubFileUrl(prUrl, file.path).then((u) => { if (tab) { tab.opener = null; tab.location.href = u; } }); }} />
+      <label className={`flex shrink-0 cursor-pointer items-center gap-1.5 pr-1 text-[12px] text-neutral-500 ${wrapPaths ? `${touch} justify-center` : ''}`}>
+        <Checkbox checked={viewed} onChange={() => onViewed(file)} label={viewed ? 'Desmarcar como visto' : 'Marcar como visto'} />
+        <span className="hidden sm:inline">Visto</span>
+      </label>
+    </>
+  );
+
   return (
     <section id={fileAnchor(file.path)} className="scroll-mt-14 overflow-clip rounded-xl border border-neutral-800 bg-neutral-950 [content-visibility:auto] [contain-intrinsic-size:auto_3rem]">
-      <header className={`sticky top-0 z-10 bg-neutral-900/95 px-2 py-1.5 backdrop-blur-sm ${wrapPaths ? 'flex flex-col gap-0.5' : 'flex items-center gap-2'} ${open ? 'border-b border-neutral-800' : ''}`}>
-        <button
-          type="button" onClick={() => onToggle(file.path, !open)} aria-expanded={open} title={wrapPaths ? file.path : undefined} aria-label={wrapPaths ? file.path : undefined}
-          className={`flex min-w-0 flex-1 items-center gap-1.5 rounded-md py-1 text-left ${tokens.focusRing}`}
-        >
-          <Icon name={open ? 'chevronDown' : 'chevronRight'} size={14} className="shrink-0 text-neutral-500" />
-          {wrapPaths
-            ? <span className="min-w-0 flex-1 font-mono text-[12px] leading-snug text-neutral-400">
-              {dir.split(/(?<=\/)/).map((seg, i) => <span key={i}>{seg}<wbr /></span>)}
-              <span className={`[overflow-wrap:anywhere] ${viewed ? 'text-neutral-400' : 'text-neutral-100'}`}>{name}</span>
-            </span>
-            : <span className={`min-w-0 truncate font-mono text-[12px] ${viewed ? 'text-neutral-500' : 'text-neutral-200'}`} title={file.path} dir="rtl">
-              <bdi><span className="text-neutral-500">{dir}</span>{name}</bdi>
-            </span>}
-          {change && <Badge tone={change.tone}>{change.label}</Badge>}
-          {isGenerated(file.path) && <Badge>Gerado</Badge>}
-          {noteCount > 0 && <Badge tone="orange">{noteCount} {noteCount === 1 ? 'comentário' : 'comentários'}</Badge>}
-        </button>
-        <span className={wrapPaths ? 'flex items-center justify-between gap-2 pl-5' : 'contents'}>
-          <span className="shrink-0 font-mono text-[12px] tabular-nums">
-            <span className="text-emerald-400">+{file.additions}</span> <span className="text-red-400">−{file.deletions}</span>
-          </span>
-          <span className={wrapPaths ? 'flex shrink-0 items-center gap-1' : 'contents'}>
-            <IconButton icon="copy" size="xs" label="Copiar caminho" className={`${wrapPaths ? touch : 'hidden sm:inline-flex'}`} onClick={() => { void navigator.clipboard?.writeText(file.path).then(() => toast('Caminho copiado')); }} />
-            <IconButton icon="external" size="xs" label="Abrir arquivo no GitHub" className={wrapPaths ? touch : undefined} onClick={() => { const tab = window.open('about:blank', '_blank'); void githubFileUrl(prUrl, file.path).then((u) => { if (tab) { tab.opener = null; tab.location.href = u; } }); }} />
-            <label className={`flex shrink-0 cursor-pointer items-center gap-1.5 pr-1 text-[12px] text-neutral-500 ${wrapPaths ? `${touch} justify-center` : ''}`}>
-              <Checkbox checked={viewed} onChange={() => onViewed(file)} label={viewed ? 'Desmarcar como visto' : 'Marcar como visto'} />
-              <span className="hidden sm:inline">Visto</span>
-            </label>
-          </span>
-        </span>
+      <header className={`sticky top-0 z-10 bg-neutral-900/95 px-2 py-1.5 backdrop-blur-sm ${wrapPaths ? '' : 'flex items-center gap-2'} ${open ? 'border-b border-neutral-800' : ''}`}>
+        {wrapPaths ? (
+          <>
+            {(dir || badges) && (
+              <div className="flex cursor-pointer items-center gap-1.5 pl-5" onClick={toggle}>
+                {dir && <span aria-hidden title={file.path} dir="rtl" className="min-w-0 truncate font-mono text-[11px] text-neutral-500"><bdi>{dir}</bdi></span>}
+                {badges}
+              </div>
+            )}
+            <div className="flex items-center gap-2">
+              <button type="button" onClick={toggle} aria-expanded={open} title={file.path} aria-label={file.path} className={`flex min-w-0 flex-1 items-center gap-1.5 rounded-md py-1 text-left ${tokens.focusRing}`}>
+                {chevron}
+                <span className={`min-w-0 font-mono text-[12px] leading-snug [overflow-wrap:anywhere] ${viewed ? 'text-neutral-400' : 'text-neutral-100'}`}>{name}</span>
+              </button>
+              {stats}
+              <span className="flex shrink-0 items-center">{actions}</span>
+            </div>
+          </>
+        ) : (
+          <>
+            <button type="button" onClick={toggle} aria-expanded={open} className={`flex min-w-0 flex-1 items-center gap-1.5 rounded-md py-1 text-left ${tokens.focusRing}`}>
+              {chevron}
+              <span className={`min-w-0 truncate font-mono text-[12px] ${viewed ? 'text-neutral-500' : 'text-neutral-200'}`} title={file.path} dir="rtl">
+                <bdi><span className="text-neutral-500">{dir}</span>{name}</bdi>
+              </span>
+              {badges}
+            </button>
+            {stats}
+            {actions}
+          </>
+        )}
       </header>
       {open && (
         <>

@@ -29,7 +29,7 @@ export function MergeModal({ pr, flow }: { pr: PrSummary; flow: Flow }) {
           </ul>
           <p className="text-[13px] text-neutral-400">Pra confirmar, digite <span className="font-mono text-neutral-100">{flow.expected}</span>.</p>
           <Input
-            mono autoFocus value={flow.typed} onChange={(e) => flow.setTyped(e.target.value)} placeholder={flow.expected}
+            mono autoFocus value={flow.typed} onChange={(e) => flow.setTyped(e.target.value)} placeholder={`Digite ${flow.expected}`}
             onKeyDown={(e) => { if (e.key === 'Enter') flow.confirm(); }} aria-label="Confirmação do merge"
           />
         </div>
