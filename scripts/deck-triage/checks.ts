@@ -170,19 +170,52 @@ async function dokployCheck(id: CheckId, appId: string, deps: CheckDeps): Promis
   }
 }
 
+export const MAX_PRELOADS = 30;
+export const MAX_CHUNK_BYTES = 5 * 1024 * 1024;
+
+async function readCapped(res: Response): Promise<string> {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for await (const c of res.body ?? []) {
+    size += c.length;
+    if (size > MAX_CHUNK_BYTES) throw new Error('chunk acima do limite de tamanho');
+    chunks.push(c);
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+// The build may put the relay address in any chunk the page preloads, not only in the entry.
+const preloadPaths = (html: string): string[] =>
+  [...html.matchAll(/<link\b[^>]*>/g)]
+    .filter(([tag]) => /\brel="modulepreload"/.test(tag))
+    .flatMap(([tag]) => /\bhref="(\/assets\/[A-Za-z0-9._-]+\.js)"/.exec(tag)?.[1] ?? [])
+    .slice(0, MAX_PRELOADS);
+
 async function bundleCheck(f: typeof fetch, resolve4: NonNullable<CheckDeps['resolve4']>): Promise<Check> {
   const id: CheckId = 'spa_bundle';
   try {
     const html = await (await f(`${SPA_URL}/`, { signal: AbortSignal.timeout(T) })).text();
     const src = /<script[^>]+type="module"[^>]+src="(\/assets\/[A-Za-z0-9._-]+\.js)"/.exec(html)?.[1];
     if (!src) return { id, status: 'fail', detail: 'index.html sem script de entrada' };
-    const js = await (await f(`${SPA_URL}${src}`, { signal: AbortSignal.timeout(15_000) })).text();
-    const hosts = [RELAY_HOSTNAME, RELAY_FALLBACK].filter((h) => js.includes(`wss://${h}`));
-    if (!hosts.length) return { id, status: 'fail', detail: `${src} não contém wss://${RELAY_HOSTNAME}` };
+    const signal = AbortSignal.timeout(15_000);
+    const hostsIn = async (path: string) => {
+      const js = await readCapped(await f(`${SPA_URL}${path}`, { signal, redirect: 'error' }));
+      return { path, hosts: [RELAY_HOSTNAME, RELAY_FALLBACK].filter((h) => js.includes(`wss://${h}`)) };
+    };
+    let found = [await hostsIn(src)].filter((c) => c.hosts.length);
+    if (!found.length) {
+      const chunks = await Promise.allSettled(preloadPaths(html).map(hostsIn));
+      found = chunks.flatMap((c) => (c.status === 'fulfilled' && c.value.hosts.length ? [c.value] : []));
+      const unread = chunks.find((c) => c.status === 'rejected');
+      if (!found.length && unread) throw unread.reason;
+    }
+    const hosts = [...new Set(found.flatMap((c) => c.hosts))];
+    if (!hosts.length) return { id, status: 'fail', detail: `${src} e os modulepreload não contêm wss://${RELAY_HOSTNAME}` };
+    const where = found[0].path;
     const resolved = await Promise.all(hosts.map((h) => withTimeout(resolve4('1.1.1.1', h), T, 'dns').then(() => true, () => false)));
     const live = hosts.filter((_, i) => resolved[i]);
-    if (!live.length) return { id, status: 'fail', detail: `${src} usa ${hosts.join(' + ')}, que não resolve` };
-    return { id, status: 'ok', detail: `${src} usa ${hosts.join(' + ')} (resolve: ${live.join(', ')})` };
+    if (!live.length) return { id, status: 'fail', detail: `${where} usa ${hosts.join(' + ')}, que não resolve` };
+    return { id, status: 'ok', detail: `${where} usa ${hosts.join(' + ')} (resolve: ${live.join(', ')})` };
   } catch (e) {
     return { id, status: 'warn', detail: cleanText((e as Error).message, 100) };
   }
