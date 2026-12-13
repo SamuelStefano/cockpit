@@ -71,6 +71,27 @@ describe('team-mcp', () => {
     expect(files[0]).toBe(`${body.id}.json`);
   });
 
+  it('takes the higher hop from the hop file written after spawn', async () => {
+    const hopFile = join(dir, 'hop');
+    writeFileSync(hopFile, '4');
+    await talk([call('team_send', { to: 'growth-ativacao', text: 'oi' })], [...argv(1), '--hop-file', hopFile]);
+    expect(JSON.parse(readFileSync(join(paths().outbox, spooled()[0]), 'utf8')).hop).toBe(5);
+  });
+
+  it('uses the spawn hop when the hop file was never written', async () => {
+    await talk([call('team_send', { to: 'growth-ativacao', text: 'oi' })], [...argv(1), '--hop-file', join(dir, 'absent')]);
+    expect(JSON.parse(readFileSync(join(paths().outbox, spooled()[0]), 'utf8')).hop).toBe(2);
+  });
+
+  it.each(['', 'abc', '3x'])('refuses to send or hand off when the hop file holds %j', async (content) => {
+    const hopFile = join(dir, 'hop');
+    writeFileSync(hopFile, content);
+    const handoffArgs = { taskId: 'mine', to: 'growth-ativacao', done: 'a', pending: 'b', reason: 'c', switchPoint: 'd' };
+    const replies = await talk([call('team_send', { to: 'growth-ativacao', text: 'oi' }), call('team_handoff', handoffArgs, 3)], [...argv(1), '--hop-file', hopFile]);
+    expect(replies.map((r) => r.result.isError)).toEqual([true, true]);
+    expect(spooled()).toEqual([]);
+  });
+
   it('reports the outcome the backend logged', async () => {
     const answered = talk([call('team_send', { to: 'growth-ativacao', text: 'oi' })], argv(0, 3000), () => {
       const t = setInterval(() => {

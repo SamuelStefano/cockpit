@@ -22,13 +22,19 @@ vi.mock('../engine/claude', () => ({
 }));
 vi.mock('./resume', () => ({ resumableId: vi.fn((id?: string) => id) }));
 vi.mock('./broadcast', () => ({ broadcast: vi.fn(), send: vi.fn(), setWss: vi.fn() }));
-vi.mock('./translate', () => ({ translate: vi.fn() }));
+vi.mock('./translate', () => ({
+  translate: vi.fn((_key: string, th: { text: string; bgWaitSince?: number }, ev: { out?: string; result?: boolean }) => {
+    if (ev.out) { th.text += ev.out; th.bgWaitSince = undefined; }
+    if (ev.result) th.bgWaitSince = Date.now();
+  }),
+}));
 vi.mock('../summary', () => ({ summarize: vi.fn(async () => {}) }));
 vi.mock('../engine/triage', () => ({ classify: vi.fn(), quickAnswer: vi.fn(), killSideRuns: vi.fn(), killSideRunsFor: vi.fn() }));
 vi.mock('./incidents', () => ({ recordIncident: vi.fn() }));
 vi.mock('./recover', () => ({ markRunLive: vi.fn(), clearRunLive: vi.fn(), takeOrphanRuns: vi.fn(() => []) }));
 
-import { drainParked, startParkedDrainer } from './runs';
+import { drainParked, startParkedDrainer, startRun } from './runs';
+import { markRunLive, clearRunLive } from './recover';
 import { threads, type Thread } from './threads';
 import { addParked, clearParked, parkedView } from './parked';
 import { run } from '../engine/claude';
@@ -76,5 +82,87 @@ describe('queue drainer and a turn waiting on a background task', () => {
     const view = parkedView();
     expect(view.map((p) => p.text)).toEqual(['next']);
     expect(run).not.toHaveBeenCalled();
+  });
+
+  function bgWaitTurn(teamHop?: number) {
+    const send = vi.fn(() => true);
+    const raiseHop = vi.fn(() => true);
+    vi.mocked(run).mockReturnValueOnce({ kill: vi.fn(), send, raiseHop });
+    startRun({ ws: null, sessionKey: S, prompt: 'old', resumeId: S, teamHop });
+    const opts = vi.mocked(run).mock.calls[0][0];
+    const emit = (ev: object) => opts.onEvent(ev as never);
+    threads.get(S)!.pendingBgTasks = [{ task_id: 't1' }];
+    emit({ out: 'first answer' });
+    emit({ result: true });
+    vi.mocked(markRunLive).mockClear();
+    vi.mocked(clearRunLive).mockClear();
+    vi.mocked(run).mockClear();
+    return { send, raiseHop, emit, close: opts.onClose };
+  }
+
+  it('raises the live turn to the hop of the bot message it takes', () => {
+    const { raiseHop } = bgWaitTurn(1);
+    addParked(S, { prompt: 'from bot', role: 'admin', resumeId: S, teamHop: 4 });
+    drainParked();
+    expect(raiseHop).toHaveBeenCalledWith(4);
+    expect(threads.get(S)!.params.teamHop).toBe(4);
+  });
+
+  it('never passes a lower hop for a second item with a lower one', () => {
+    const { raiseHop, emit } = bgWaitTurn(1);
+    for (const [prompt, teamHop] of [['high', 5], ['low', 2]] as const) {
+      addParked(S, { prompt, role: 'admin', resumeId: S, teamHop });
+      drainParked();
+      emit({ out: ` took ${prompt}` });
+      emit({ result: true });
+    }
+    expect(raiseHop.mock.calls).toEqual([[5], [5]]);
+    expect(threads.get(S)!.params.teamHop).toBe(5);
+  });
+
+  it('writes nothing and requeues once when the hop cannot be raised', () => {
+    const { send, raiseHop } = bgWaitTurn(1);
+    raiseHop.mockReturnValue(false);
+    addParked(S, { prompt: 'from bot', role: 'admin', resumeId: S, teamHop: 4 });
+    drainParked();
+    expect(send).not.toHaveBeenCalled();
+    expect(parkedView().map((p) => p.text)).toEqual(['from bot']);
+    expect(threads.get(S)!.parked).toBeUndefined();
+    expect(threads.get(S)!.params.teamHop).toBe(1);
+  });
+
+  it('keeps the item on the live-runs record until the turn produces output for it', () => {
+    const { send, emit } = bgWaitTurn();
+    addParked(S, { prompt: 'next', role: 'admin', resumeId: S, teamHop: 2 });
+    drainParked();
+    const held = expect.objectContaining({ parked: expect.objectContaining({ prompt: 'next' }), parkedFrom: S });
+    expect(markRunLive).toHaveBeenLastCalledWith(held);
+    expect(vi.mocked(markRunLive).mock.invocationCallOrder[0]).toBeLessThan(send.mock.invocationCallOrder[0]);
+    emit({});
+    emit({ result: true });
+    expect(clearRunLive).not.toHaveBeenCalled();
+    expect(markRunLive).toHaveBeenLastCalledWith(held);
+    emit({ out: ' second answer' });
+    expect(vi.mocked(markRunLive).mock.lastCall![0].parked).toBeUndefined();
+    expect(threads.get(S)!.parked).toBeUndefined();
+  });
+
+  it('requeues the item when the process closes without taking it', () => {
+    const { close } = bgWaitTurn();
+    addParked(S, { prompt: 'next', role: 'admin', resumeId: S });
+    drainParked();
+    vi.mocked(run).mockReturnValueOnce({ kill: vi.fn(), send: vi.fn(() => true) });
+    close();
+    expect(run).toHaveBeenCalledWith(expect.objectContaining({ prompt: 'next' }));
+  });
+
+  it('does not deliver again an item the turn already took', () => {
+    const { close, emit } = bgWaitTurn();
+    addParked(S, { prompt: 'next', role: 'admin', resumeId: S });
+    drainParked();
+    emit({ out: ' done' });
+    close();
+    expect(run).not.toHaveBeenCalledWith(expect.objectContaining({ prompt: 'next' }));
+    expect(parkedView()).toEqual([]);
   });
 });
