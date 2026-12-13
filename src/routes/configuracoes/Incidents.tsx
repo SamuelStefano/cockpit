@@ -14,6 +14,7 @@ export function Incidents({ summary, onGet }: { summary: IncidentSummary | null;
       description={summary?.since ? `Dados desde ${when(summary.since)}. O registro apaga o que é antigo.` : undefined}
       actions={<Button variant="secondary" size="sm" icon="rotate" onClick={onGet}>Atualizar</Button>}
     >
+      {summary?.triagerKey === false && <p className="text-[13px] text-amber-400">triador sem chave</p>}
       {!summary && <p className="text-[13px] text-neutral-500">Carregando…</p>}
       {summary?.error && <p className="text-[13px] text-amber-400">Não consegui ler o registro de falhas.</p>}
       {summary && !summary.error && summary.groups.length === 0 && <p className="text-[13px] text-neutral-500">Nenhuma falha registrada.</p>}

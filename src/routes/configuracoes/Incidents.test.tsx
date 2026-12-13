@@ -16,6 +16,14 @@ describe('Incidents', () => {
     expect(screen.getByText(/Dados desde/)).toBeTruthy();
   });
 
+  it('warns only when the triager has no key', () => {
+    render(<Incidents onGet={() => {}} summary={{ since: null, groups: [], triagerKey: false }} />);
+    expect(screen.getByText('triador sem chave')).toBeTruthy();
+    cleanup();
+    render(<Incidents onGet={() => {}} summary={{ since: null, groups: [], triagerKey: true }} />);
+    expect(screen.queryByText('triador sem chave')).toBeNull();
+  });
+
   it('covers unknown kinds and read failures', () => {
     const at = '2026-12-13T12:00:00.000Z';
     render(<Incidents onGet={() => {}} summary={{ since: at, groups: [{ kind: 'toString', count24h: 0, count7d: 0, sessions7d: 0, lastAt: at }] }} />);

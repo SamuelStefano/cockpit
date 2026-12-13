@@ -593,7 +593,7 @@ export interface DeckInfo { bootCommit: string; headCommit: string; inFlight: nu
 
 // Counts only: `detail` never leaves the box.
 export interface IncidentGroup { kind: string; count24h: number; count7d: number; sessions7d: number; lastAt: string }
-export interface IncidentSummary { since: string | null; groups: IncidentGroup[]; error?: boolean }
+export interface IncidentSummary { since: string | null; groups: IncidentGroup[]; error?: boolean; triagerKey?: boolean }
 
 export interface AdminHealth {
   claudeAuth: boolean;         // ~/.claude/.credentials.json existe?
