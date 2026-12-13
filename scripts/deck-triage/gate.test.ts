@@ -21,6 +21,17 @@ describe('decide', () => {
     expect(decide(i, [fail('dns_cf')], [i], NOW)).toMatchObject({ verdict: 'confirmed', reason: expect.stringContaining('dns_cf') });
   });
 
+  it('does not let an open outage absorb a report it cannot explain', () => {
+    const verdict = (kind: string, failing: Check['id'][]) => {
+      const i = inc(C, 0, 0, { kind });
+      return decide(i, failing.map(fail), [i], NOW).verdict;
+    };
+    expect(verdict('unclean-exit', ['public_status', 'login_path'])).toBe('suppress');
+    expect(verdict('login-refused', ['spa_bundle'])).toBe('suppress');
+    expect(verdict('login-refused', ['spa_bundle', 'login_path'])).toBe('confirmed');
+    expect(verdict('relay-unreachable', ['spa_bundle'])).toBe('confirmed');
+  });
+
   it('suppresses a single fresh report while synthetics are green', () => {
     const i = inc(C, 2 * MIN);
     expect(decide(i, [], [i], NOW).verdict).toBe('suppress');
@@ -49,7 +60,7 @@ describe('decide', () => {
       const a = inc(A, 0, 0, { kind });
       const b = inc(C, 0, 0, { kind });
       expect(decide(a, [], [a, b], NOW).verdict).toBe('suppress');
-      expect(decide(a, [fail('ws_upgrade')], [a, b], NOW).verdict).toBe('confirmed');
+      expect(decide(a, [fail('ws_upgrade')], [a, b], NOW).verdict).toBe(kind === 'unclean-exit' ? 'suppress' : 'confirmed');
     }
   });
 

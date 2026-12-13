@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { EventEmitter } from 'node:events';
-import { generateIdentityKeys, signChallenge, challengeMessage, backoffMs, canvasLoopGate, installCrashBackstop, relayLogLine } from './agent-main';
+import { generateIdentityKeys, signChallenge, challengeMessage, backoffMs, canvasLoopGate, installCrashBackstop, installCleanExit, relayLogLine } from './agent-main';
 import { verifyAgentSignature, makeChallenge } from '../relay/src/verify';
 
 const AID = 'agent-123';
@@ -88,5 +88,19 @@ describe('boxLabel', () => {
     expect(boxLabel({ DECK_BOX_LABEL: '  PC casa ' })).toBe('PC casa');
     expect(boxLabel({ DECK_BOX_LABEL: '  ' })).toBe(hostname());
     expect(boxLabel({})).toBe(hostname());
+  });
+});
+
+describe('installCleanExit', () => {
+  const run = (platform: NodeJS.Platform) => {
+    const proc = new EventEmitter();
+    const codes: number[] = [];
+    installCleanExit(proc, (c) => codes.push(c), platform);
+    return ['SIGTERM', 'SIGINT', 'SIGHUP', 'SIGBREAK'].filter((s) => proc.emit(s));
+  };
+
+  it('treats SIGHUP as a clean exit, plus SIGBREAK on Windows only', () => {
+    expect(run('linux')).toEqual(['SIGTERM', 'SIGINT', 'SIGHUP']);
+    expect(run('win32')).toEqual(['SIGTERM', 'SIGINT', 'SIGHUP', 'SIGBREAK']);
   });
 });
