@@ -1,5 +1,6 @@
 import type { WebSocket } from 'ws';
-import { sameParams, type RunParams } from './threads';
+import { sameParams, threads, type RunParams } from './threads';
+import { saveOwnQueue } from './pending-store';
 import { MAX_PROMPT_BYTES } from '../../shared/limits';
 
 // Fila de prompts triados como 'wait'/'merge' enquanto o turno da sessão rodava.
@@ -15,9 +16,35 @@ export interface QueuedSend extends RunParams {
   prompt: string;
   msgId?: string;
   merge?: boolean;
+  // Stable id, reused as the parked item id (dedupe across a restart).
+  qid?: string;
+  // Session to continue if this process dies before draining.
+  resumeId?: string;
 }
 
 const pending = new Map<string, QueuedSend[]>();
+let frozen = false;
+
+// `ws` cannot survive a restart; everything else is what the run needs.
+function persist(): void {
+  saveOwnQueue(new Map([...pending].map(([k, arr]) => [k, arr.map(({ ws: _ws, ...rest }) => rest)])));
+}
+
+// Shutdown: the killed children still close, and draining then would take items
+// off disk just to spawn turns that die with the process.
+export function freezePending(): void { frozen = true; }
+export function isPendingFrozen(): boolean { return frozen; }
+
+export function notePendingResume(sessionKey: string, resumeId: string): void {
+  const arr = pending.get(sessionKey);
+  if (!arr?.some((x) => x.resumeId !== resumeId)) return;
+  for (const it of arr) it.resumeId = resumeId;
+  persist();
+}
+
+export function framePrompt(merge: boolean | undefined, prompt: string): string {
+  return merge ? `Complemento do pedido anterior:\n\n${prompt}` : prompt;
+}
 
 // Teto da fila por sessão: sem isto, marteladas num turno ocupado enfileiram sem
 // limite — cada item segura um prompt (até maxPromptBytes) e um ws, a memória
@@ -27,8 +54,13 @@ export const MAX_PENDING = 50;
 export function enqueuePending(sessionKey: string, item: QueuedSend): boolean {
   const arr = pending.get(sessionKey) ?? [];
   if (arr.length >= MAX_PENDING) return false;
-  arr.push(item);
+  arr.push({
+    ...item,
+    qid: item.qid ?? item.msgId ?? `pn-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+    resumeId: item.resumeId ?? threads.get(sessionKey)?.sessionId,
+  });
   pending.set(sessionKey, arr);
+  persist();
   return true;
 }
 
@@ -67,8 +99,10 @@ export function takePendingBatch(sessionKey: string): { first: QueuedSend; text:
     batch.push(arr.shift()!);
   }
   if (arr.length === 0) pending.delete(sessionKey);
+  // Off disk BEFORE the dispatch: never delivered twice.
+  persist();
   const joined = batch.map((b) => b.prompt).join('\n\n');
-  return { first, text: first.merge ? `Complemento do pedido anterior:\n\n${joined}` : joined };
+  return { first, text: framePrompt(first.merge, joined) };
 }
 
 // Esvazia a fila de uma vez, pra migrá-la inteira pra fila estacionada (disco)
@@ -77,5 +111,6 @@ export function takeAllPending(sessionKey: string): QueuedSend[] {
   const arr = pending.get(sessionKey);
   if (!arr || arr.length === 0) return [];
   pending.delete(sessionKey);
+  persist();
   return arr;
 }

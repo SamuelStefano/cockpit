@@ -51,7 +51,7 @@ import { botThreadKey } from '../../shared/team';
 import { clearBotQuestion } from './team-pending-frames';
 import { threads, admitRun, resolveThreadKey, stopSession, stopEpochOf, clearStopEpoch, shouldPreserveLive, runParams, sameParams, type Thread, type RunParams } from './threads';
 import { isAreaAdmissionBlocked } from '../canvas/autopause-loop';
-import { enqueuePending, takePendingBatch, takeAllPending, type QueuedSend } from './pending';
+import { enqueuePending, takePendingBatch, takeAllPending, notePendingResume, isPendingFrozen, framePrompt, type QueuedSend } from './pending';
 import { readOrchestratorSync, isTmuxAliveSync, paneLostClaudeSync, tmuxStateSync } from '../canvas/orchestrator';
 import { orchestratorTermId, buildPastedSend } from '../../shared/canvas';
 import { hasTerm, openTerm, inputTerm } from '../terminals';
@@ -1004,6 +1004,7 @@ export function startRun(o: StartRunOptions): 'pane' | 'rejected' | 'parked' | '
         // O frame que traz o sessionId pode já vir com trabalho junto; nesse caso o
         // item nem chega ao disco, senão um restart tardio reenviaria o que já rodou.
         parkedConsumed = thread.tools.length > 0 || thread.text.trim() !== '';
+        notePendingResume(sessionKey, thread.sessionId);
         markRunLive({ sessionKey, sessionId: thread.sessionId, params: thread.params, startedAt: thread.startedAt, parked: parkedConsumed ? undefined : thread.parked, parkedFrom: thread.parkedFrom, flowHop: thread.flowHop });
       }
       // O prompt da fila só fica no registro em disco enquanto o turno não produziu
@@ -1256,6 +1257,8 @@ async function healOutdatedCli(p: { sessionKey: string; thread: Thread; resumeId
   recordIncident({ kind: 'cli-too-old', sessionKey, sessionId: thread.sessionId, detail: `${r.from || '?'} -> ${r.to || '?'} (exigida ${required ?? '?'}): ${r.ok ? 'atualizado' : r.message}`.slice(0, 400) });
   const closeAsFailed = (message: string) => {
     if (parked) requeueParked(thread.parkedFrom ?? sessionKey, parked, false);
+    // No turn left to drain the in-turn queue.
+    parkPending(sessionKey, thread.sessionId);
     thread.lastError = message;
     broadcast({ t: 'error', sessionKey, message });
     broadcast({ t: 'done', sessionKey, sessionId: thread.sessionId ?? '', stopped: true });
@@ -1292,25 +1295,37 @@ export function catchSpawn<T>(start: () => T): { handle: T } | { error: string }
 // conversa via resumeId (sessionId do turno recém-fechado). merge enquadra como
 // complemento explícito.
 function drainPending(sessionKey: string, resumeId?: string) {
+  if (isPendingFrozen()) return;
   const batch = takePendingBatch(sessionKey);
   if (!batch) return;
   const { first, text } = batch;
-  if (hasRoom(sessionKey)) {
-    // msgId undefined: a bolha do usuário já foi ecoada no routeSend (não duplica).
-    startRun({ ...runParams(first), ws: first.ws, sessionKey, prompt: text, resumeId });
-    return;
-  }
+  const keep = () => {
+    try {
+      const p = addParked(sessionKey, { ...runParams(first), prompt: text, resumeId }, first.qid);
+      if ('reject' in p) broadcast({ t: 'error', sessionKey, message: `A fila recusou a mensagem (${REJECT_MESSAGE[p.reject]}). Reenvie: ${text.slice(0, 120)}` });
+    } catch (e) {
+      broadcast({ t: 'error', sessionKey, message: `Não consegui guardar a mensagem (${(e as Error).message}). Reenvie: ${text.slice(0, 120)}` });
+    }
+  };
   // No room (memory / concurrent cap). Checked BEFORE startRun: its refusal would
   // tell the sender "tente de novo" while the batch is parked here, and a resend
-  // would then run twice. The in-turn queue lives only in memory, so park the
-  // batch (and the rest) on disk for the drainer.
-  broadcast({ t: 'error', sessionKey, message: 'Sem memória livre agora: a mensagem foi pra fila e sobe sozinha quando liberar.' });
-  try {
-    const p = addParked(sessionKey, { ...runParams(first), prompt: text, resumeId });
-    if ('reject' in p) broadcast({ t: 'error', sessionKey, message: `Sem memória livre e a fila recusou a mensagem (${p.reject}). Reenvie: ${text.slice(0, 120)}` });
-  } catch (e) {
-    broadcast({ t: 'error', sessionKey, message: `Não consegui guardar a mensagem (${(e as Error).message}). Reenvie: ${text.slice(0, 120)}` });
+  // would then run twice.
+  if (!hasRoom(sessionKey)) {
+    broadcast({ t: 'error', sessionKey, message: 'Sem memória livre agora: a mensagem foi pra fila e sobe sozinha quando liberar.' });
+    keep();
+  } else {
+    // queued: a deliberately queued message (team, user send) is not stopped by
+    // the context hard cap, with or without a client.
+    // msgId undefined: a bolha do usuário já foi ecoada no routeSend (não duplica).
+    const r = startRun({ ...runParams(first), ws: first.ws, sessionKey, prompt: text, resumeId, queued: true });
+    if (threads.has(sessionKey)) return;
+    // Nothing started: whatever refused it, the message stays on disk.
+    if (r !== 'pane' && r !== 'parked') {
+      keep();
+      broadcast({ t: 'error', sessionKey, message: 'A mensagem não subiu agora e ficou guardada na fila.' });
+    }
   }
+  // No thread = no onClose to drain the rest.
   parkPending(sessionKey, resumeId);
   broadcastQueue();
 }
@@ -1329,9 +1344,9 @@ function parkPending(sessionKey: string, resumeId?: string): void {
     try {
       r = addParked(sessionKey, {
         ...runParams(it),
-        prompt: it.merge ? `Complemento do pedido anterior:\n\n${it.prompt}` : it.prompt,
+        prompt: framePrompt(it.merge, it.prompt),
         resumeId,
-      });
+      }, it.qid);
     } catch (e) {
       broadcast({ t: 'error', sessionKey, message: `Não consegui guardar um prompt em espera (${(e as Error).message}). Reenvie: ${it.prompt.slice(0, 120)}` });
       recordIncident({ kind: 'run-error', sessionKey, detail: `park pending failed: ${(e as Error).message}`.slice(0, 400) });

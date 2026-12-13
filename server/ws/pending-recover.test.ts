@@ -1,0 +1,78 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync, statSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+
+vi.mock('./incidents', () => ({ recordIncident: vi.fn() }));
+
+import { pendingDir, ownerId } from './pending-store';
+import { enqueuePending, takePendingBatch } from './pending';
+import { recoverPending } from './pending-recover';
+import { parkedView, loadParked, clearParked } from './parked';
+
+const DEAD = '999999999-1';
+const script = new URL('../../scripts/pending-live.sh', import.meta.url).pathname;
+const live = () => execFileSync('bash', [script], { env: { ...process.env }, encoding: 'utf8' }).trim();
+const dead = (items: object[]) => {
+  mkdirSync(pendingDir(), { recursive: true });
+  writeFileSync(join(pendingDir(), `${DEAD}.json`), JSON.stringify({ s1: items }));
+};
+
+beforeEach(() => {
+  while (takePendingBatch('s1')) { /* empty */ }
+  rmSync(pendingDir(), { recursive: true, force: true });
+  clearParked('s1', 'admin');
+});
+
+describe('in-turn queue on disk', () => {
+  it('mirrors this process queue (0600, no ws) and removes the file on dispatch', () => {
+    enqueuePending('s1', { ws: {} as never, prompt: 'oi', msgId: 'm1' });
+    const path = join(pendingDir(), `${ownerId()}.json`);
+    expect(statSync(path).mode & 0o777).toBe(0o600);
+    expect(JSON.parse(readFileSync(path, 'utf8')).s1[0]).toEqual({ prompt: 'oi', msgId: 'm1', qid: 'm1' });
+    takePendingBatch('s1');
+    expect(existsSync(path)).toBe(false);
+  });
+
+  it('leaves a live process queue alone', () => {
+    enqueuePending('s1', { ws: null, prompt: 'oi' });
+    expect(recoverPending()).toBe(0);
+    expect(parkedView()).toHaveLength(0);
+  });
+
+  it('moves a dead process queue to the parked one once, with its params', () => {
+    const params = { botId: 'b1', profile: 'restricted', disallowedSkills: ['x'], teamHop: 2, appendSystemPrompt: 'p', botSide: true };
+    dead([{ prompt: 'um', qid: 'team-1', ...params }, { prompt: 'dois', qid: 'team-2' }]);
+    expect(recoverPending()).toBe(2);
+    expect(recoverPending()).toBe(0);
+    expect(parkedView().map((x) => x.id)).toEqual(['team-1', 'team-2']);
+    expect(loadParked().s1[0]).toMatchObject(params);
+    expect(readdirSync(pendingDir())).toEqual([]);
+  });
+
+  it('does not duplicate an item parked before a crash mid-recovery', () => {
+    dead([{ prompt: 'um', qid: 'team-1' }]);
+    recoverPending();
+    dead([{ prompt: 'um', qid: 'team-1' }]);
+    recoverPending();
+    expect(parkedView()).toHaveLength(1);
+  });
+});
+
+describe('scripts/pending-live.sh (deploy condition)', () => {
+  it('is empty with no queue or only a dead owner', () => {
+    expect(live()).toBe('');
+    dead([{ prompt: 'um' }]);
+    expect(live()).toBe('');
+  });
+
+  it('reports a live owner queue', () => {
+    enqueuePending('s1', { ws: null, prompt: 'oi' });
+    expect(live()).toContain(`${ownerId()}.json`);
+  });
+
+  it('is wired into deploy-when-idle.sh', () => {
+    const src = readFileSync(new URL('../../scripts/deploy-when-idle.sh', import.meta.url).pathname, 'utf8');
+    expect(src).toContain('[ -n "$(bash "$REPO/scripts/pending-live.sh")" ] && continue');
+  });
+});

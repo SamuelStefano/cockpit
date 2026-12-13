@@ -22,6 +22,8 @@ import { CONFIG } from './config';
 import { ensureBundledSkills } from './bundled-skills';
 import { failInterruptedMeetings } from './team-meetings';
 import { recoverHeavyJobs } from './heavy-jobs';
+import { freezePending } from './ws/pending';
+import { recoverPending } from './ws/pending-recover';
 import { liveHeavyDeps } from './ws/heavy-frames';
 import { visibleMeeting } from '../shared/team-meeting';
 import { sandboxUpstream, proxySandbox } from './sandbox-proxy';
@@ -89,6 +91,8 @@ async function main() {
 
   void failInterruptedMeetings().then((items) => { for (const item of items) broadcast({ t: 'team-meeting', item: visibleMeeting(item) }); }, () => {});
 
+  recoverPending();
+
   void recoverHeavyJobs(liveHeavyDeps()).catch(() => {});
 
   void refreshClaudeAiConnectors(fetch, true).then((changed) => {
@@ -102,6 +106,7 @@ async function main() {
   const shutdown = (code: number) => {
     if (closing) return;
     closing = true;
+    freezePending();
     // Paridade com o gracefulShutdown do agent.ts (PR #390): sem este aviso, um
     // restart local (tsx watch, supervisor, Ctrl-C) matava os turnos em voo SEM
     // nenhum frame pro cliente — o chat "parava do nada" com o spinner eterno.

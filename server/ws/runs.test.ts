@@ -701,7 +701,7 @@ describe('fila estacionada — teto de tokens', () => {
     startRun({ ws, sessionKey: 's4', prompt: 'resposta do usuário' });
     limited();
     closeLastRun();
-    expect(addParked).toHaveBeenCalledWith('s4', expect.objectContaining({ prompt: 'item enfileirado' }));
+    expect(addParked).toHaveBeenCalledWith('s4', expect.objectContaining({ prompt: 'item enfileirado' }), expect.any(String));
     expect(run).toHaveBeenCalledOnce();
   });
 
@@ -1811,7 +1811,7 @@ describe('a run refused for capacity with no socket keeps the work', () => {
     threads.get('q')!.endReason = 'success';
     memInfoMock.value = { availMb: 600, swapFreeMb: 4000, swapTotalMb: 4096 };
     vi.mocked(run).mock.calls[1][0].onClose!();
-    expect(vi.mocked(addParked)).toHaveBeenCalledWith('q', expect.objectContaining({ prompt: expect.stringContaining('depois disso'), resumeId: 'sess-q' }));
+    expect(vi.mocked(addParked)).toHaveBeenCalledWith('q', expect.objectContaining({ prompt: expect.stringContaining('depois disso'), resumeId: 'sess-q' }), expect.any(String));
   });
 
   it('a resume click refused for memory keeps the banner (offer sent again), not "not available"', () => {

@@ -55,6 +55,9 @@ while [ "$waited" -lt "$MAX_WAIT" ]; do
   # triagem, triador de incidentes). Reiniciar agora é exatamente o bug que este
   # lote fecha, então esperamos.
   [ -n "$(busy_claude)" ] && continue
+  # A live process still holds messages to run next; restarting now would cut in.
+  # The parked queue (parked.json) may wait hours and does not block.
+  [ -n "$(bash "$REPO/scripts/pending-live.sh")" ] && continue
   # Working tree sujo = humano (ou outro agente) editando; o redeploy subiria
   # código pela metade.
   if [ -n "$(git -C "$REPO" status --porcelain 2>/dev/null)" ]; then
