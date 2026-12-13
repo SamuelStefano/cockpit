@@ -9,8 +9,9 @@ import { TaskHandoffsView } from './TaskHandoffsView';
 import { TaskOwnerField } from './TaskOwnerField';
 import { TaskLinksEditor } from './TaskLinksEditor';
 import { TaskLinksView } from './TaskLinksView';
+import { TaskPrChip } from './TaskPrChip';
 
-interface Props { draft: PlannerTask; patch: (p: Partial<PlannerTask>) => void; refInvalid: boolean; bots?: TeamBot[] }
+interface Props { draft: PlannerTask; patch: (p: Partial<PlannerTask>) => void; refInvalid: boolean; bots?: TeamBot[]; onComplete?: () => void }
 
 const diffItems = ([1, 2, 3] as const).map((n) => ({ id: String(n), label: DIFFICULTY_LABELS[n] }));
 const colItems = PLANNER_COLUMNS.map((c) => ({ id: c, label: COLUMN_LABELS[c] }));
@@ -24,7 +25,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-export function TaskEditorFields({ draft, patch, refInvalid, bots = [] }: Props) {
+export function TaskEditorFields({ draft, patch, refInvalid, bots = [], onComplete }: Props) {
   const locked = isLockedRef(draft.ref);
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-4 py-4">
@@ -55,6 +56,7 @@ export function TaskEditorFields({ draft, patch, refInvalid, bots = [] }: Props)
         </Field>
       </div>
       {bots.length > 0 && <TaskOwnerField bots={bots} value={draft.ownerBotId} onChange={(ownerBotId) => patch({ ownerBotId })} />}
+      <TaskPrChip task={draft} onComplete={onComplete} />
       <TaskHandoffsView handoffs={draft.handoffs} bots={bots} />
       <div className="flex flex-col gap-1.5"><span className="text-[12px] text-neutral-500">Links</span>
         <TaskLinksEditor links={draft.links} onChange={(links) => patch({ links })} />

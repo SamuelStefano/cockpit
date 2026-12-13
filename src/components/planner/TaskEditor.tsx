@@ -27,7 +27,7 @@ export function TaskEditor({ task, bots, onSave, onDelete, onBack }: TaskEditorP
           <span className="flex-1 text-[13px] font-medium text-neutral-300">Editar task</span>
           <Button variant="ghost" size="sm" square icon="x" aria-label="Fechar editor" title="Fechar (Esc)" onClick={onBack} />
         </div>
-        <TaskEditorFields draft={ed.draft} patch={ed.patch} refInvalid={ed.refInvalid} bots={bots} />
+        <TaskEditorFields draft={ed.draft} patch={ed.patch} refInvalid={ed.refInvalid} bots={bots} onComplete={ed.complete} />
         <div className="flex items-center gap-2 border-t border-neutral-800/80 px-4 py-3">
           <Button variant="danger" size="sm" icon="trash" onClick={() => del.fire(() => onDelete(task.id))}>{del.armed ? 'Confirmar?' : 'Excluir'}</Button>
           <span className="ml-auto flex items-center gap-2">
