@@ -42,7 +42,9 @@ HOLD_MAX=${HOLD_MAX:-600}
 # The backend treats a deadline past 10 min (+1 min skew) as corrupt and ignores it.
 [ "$HOLD_MAX" -gt 600 ] && HOLD_MAX=600
 HOLD_COOLDOWN=${HOLD_COOLDOWN:-1800}
-case "${DECK_DEPLOY_HOLD:-}" in 0|false|off) HOLD_ON=0 ;; *) HOLD_ON=1 ;; esac
+# Same reading as server/deploy-hold.ts: trimmed, any case.
+hold_env=$(printf '%s' "${DECK_DEPLOY_HOLD:-}" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')
+case "$hold_env" in 0|false|off) HOLD_ON=0 ;; *) HOLD_ON=1 ;; esac
 
 mkdir -p "$(dirname "$LOG")"
 exec 9>"$LOCK"
@@ -102,6 +104,22 @@ not_shippable() {
   [ "$branch" != "main" ] && echo "HEAD em '$branch' (não main)"
 }
 
+# Idle = empty output AND exit 0. A missing or failing check is busy, never idle:
+# reading only the output let a broken check restart over live turns.
+check_failed=0
+box_busy() {
+  local out rc
+  out=$(bash "$BUSY" 2>&1)
+  rc=$?
+  if [ "$rc" != 0 ]; then
+    [ "$check_failed" = 1 ] || log "checagem de ocupado falhou (exit $rc: $(echo "$out" | head -1)); tratando como ocupada"
+    check_failed=1
+    return 0
+  fi
+  check_failed=0
+  [ -n "$out" ]
+}
+
 maybe_hold() {
   [ "$HOLD_ON" = 1 ] || return 0
   [ -e "$HOLD_FILE" ] && return 0
@@ -129,19 +147,24 @@ while [ "$waited" -lt "$MAX_WAIT" ] || hold_active; do
   # Qualquer `claude -p` vivo = trabalho de alguém em voo (turno, one-shot de
   # triagem, triador de incidentes), ou fila in-turn de um processo vivo.
   # Reiniciar agora é exatamente o bug que este script fecha, então esperamos.
-  if [ -n "$(bash "$BUSY")" ]; then maybe_hold; continue; fi
+  if box_busy; then
+    # A broken check holds nothing: bots would wait on a window that cannot open.
+    [ "$check_failed" = 1 ] || maybe_hold
+    continue
+  fi
   why=$(not_shippable)
   if [ -n "$why" ]; then
     log "$why aos ${waited}s; seguindo em espera"
     continue
   fi
   log "box ociosa aos ${waited}s; redeployando $target"
-  # redeploy.sh looks at the box again after the frontend build (minutes long): a
-  # human turn that started meanwhile makes it skip the restart with 75.
+  # redeploy.sh looks again after the frontend build: a turn that started meanwhile,
+  # a branch switch, a dirty tree or a new HEAD make it skip the restart with 75,
+  # leaving dist/ untouched.
   REDEPLOY_BUSY_CHECK="$BUSY" bash "$REDEPLOY" >>"$LOG" 2>&1 9>&-
   rc=$?
   if [ "$rc" = 75 ]; then
-    log "turno começou durante o build aos ${waited}s; restart adiado, seguindo em espera"
+    log "box mudou durante o build aos ${waited}s; restart adiado, seguindo em espera"
     continue
   fi
   log "redeploy terminou (exit $rc)"

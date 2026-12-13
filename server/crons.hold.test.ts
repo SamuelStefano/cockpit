@@ -2,7 +2,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { dueCrons, getCrons, startCronLoop } from './crons';
+import { dueCrons, getCrons, startCronLoop, carryHeldDue, markRan } from './crons';
+import { isDue, midnightInTz } from '../shared/cron-schedule';
 import type { Cron } from '../shared/protocol';
 
 const MIN = 60_000;
@@ -51,5 +52,26 @@ describe('crons during a deploy hold', () => {
     await vi.advanceTimersByTimeAsync(30_000);
     await new Promise((r) => setImmediate(r));
     expect(fired).toEqual(['oldest', 'every']);
+  });
+
+  it('a daily cron held across midnight still fires once after the release', async () => {
+    const midnight = midnightInTz(Date.now());
+    const slot = midnight - 5 * MIN;
+    const daily = cron('nightly', { createdAt: slot - 10 * 24 * 60 * MIN, lastRun: slot - 24 * 60 * MIN, schedule: { kind: 'daily', atMinute: 23 * 60 + 55 } });
+    writeFileSync(process.env.COCKPIT_CRONS!, JSON.stringify([daily]));
+
+    await carryHeldDue(slot + 2 * MIN);
+    const after = midnight + 4 * MIN;
+    expect(isDue(daily, after)).toBe(false);
+    const [held] = await getCrons();
+    expect(held.heldDueAt).toBe(slot);
+    expect(dueCrons([held], after).map((c) => c.id)).toEqual(['nightly']);
+
+    await markRan('nightly', after);
+    const [ran] = await getCrons();
+    expect(ran.heldDueAt).toBeUndefined();
+    expect(isDue(ran, after + MIN)).toBe(false);
+    await carryHeldDue(after + MIN);
+    expect((await getCrons())[0].heldDueAt).toBeUndefined();
   });
 });

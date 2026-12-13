@@ -99,6 +99,7 @@ describe('scripts/pending-live.sh (deploy condition)', () => {
     expect(busy).toContain('pending-live.sh');
     const src = readFileSync(new URL('../../scripts/deploy-when-idle.sh', import.meta.url).pathname, 'utf8');
     expect(src).toContain('BUSY=${BOX_BUSY:-$REPO/scripts/box-busy.sh}');
-    expect(src).toContain('if [ -n "$(bash "$BUSY")" ]; then maybe_hold; continue; fi');
+    expect(src).toContain('out=$(bash "$BUSY" 2>&1)');
+    expect(src).toContain('if box_busy; then');
   });
 });

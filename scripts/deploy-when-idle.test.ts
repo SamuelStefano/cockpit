@@ -140,4 +140,32 @@ describe('deploy-when-idle.sh · deploy hold', { timeout: 20_000 }, () => {
     await run({ MAX_WAIT: '2' });
     expect(logText()).not.toContain('segurando');
   });
+
+  it.each([
+    ['missing', (): void => rmSync(join(root, 'busy.sh'))],
+    ['failing without output', (): void => writeFileSync(join(root, 'busy.sh'), 'exit 1\n')],
+  ])('a %s busy check never redeploys nor holds', async (_name, breakCheck) => {
+    writeFileSync(waitFile(), `old-version ${nowS() - 1000} 0\n`);
+    breakCheck();
+    expect(await run({ MAX_WAIT: '2' })).toBe(0);
+    expect(existsSync(join(root, 'redeployed'))).toBe(false);
+    expect(existsSync(holdFile())).toBe(false);
+    expect(logText().match(/checagem de ocupado falhou/g)).toHaveLength(1);
+    expect(logText()).not.toContain('box ociosa');
+  });
+
+  it('a 75 from redeploy keeps waiting instead of finishing', async () => {
+    writeFileSync(waitFile(), `old-version ${nowS() - 1000} 0\n`);
+    writeFileSync(join(root, 'redeploy.sh'), `printf x >> "${join(root, 'tries')}"\nexit 75\n`);
+    expect(await run({ MAX_WAIT: '2' })).toBe(0);
+    expect(logText()).toContain('restart adiado, seguindo em espera');
+    expect(logText()).not.toContain('redeploy terminou');
+  });
+
+  it('DECK_DEPLOY_HOLD is read in any case, like the backend', async () => {
+    writeFileSync(waitFile(), `old-version ${nowS() - 1000} 0\n`);
+    busy(true);
+    await run({ DECK_DEPLOY_HOLD: ' OFF ', MAX_WAIT: '2' });
+    expect(logText()).not.toContain('segurando');
+  });
 });

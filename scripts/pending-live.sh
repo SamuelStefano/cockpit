@@ -13,3 +13,4 @@ for f in "$HOME"/.cockpit/pending/*.json; do
   fi
   echo "$f"
 done
+exit 0

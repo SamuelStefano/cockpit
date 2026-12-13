@@ -35,53 +35,99 @@ is_ours() {
   tr '\0' '\n' < "/proc/$pid/cmdline" 2>/dev/null | grep -qxF "$script"
 }
 
-restart_inner() {
-  local pattern="$1" label="$2"
-  local pids="" outros=0
+# Collects the inners of THIS checkout matching one pattern into PICKED.
+pick_inner() {
+  local pattern="$1" label="$2" outros=0
+  PICKED=""
   for pid in $(pgrep -f "$pattern" 2>/dev/null); do
     [ "$pid" = "$$" ] && continue
-    if is_ours "$pid" "$pattern"; then pids="$pids $pid"; else outros=$((outros + 1)); fi
+    if is_ours "$pid" "$pattern"; then PICKED="$PICKED $pid"; else outros=$((outros + 1)); fi
   done
-  if [ -z "${pids// /}" ]; then
+  if [ -z "${PICKED// /}" ]; then
     if [ "$outros" -gt 0 ]; then
       echo "[redeploy] $label: nenhum processo DESTE checkout ($ROOT); $outros de fora preservado(s)"
     else
       echo "[redeploy] $label: nenhum processo ativo (supervisor reergue sozinho)"
     fi
-    return 0
+  elif [ -n "${REDEPLOY_DRY_RUN:-}" ]; then
+    # Um script que manda SIGKILL precisa ser inspecionável sem matar nada — foi assim
+    # que o alvo errado (worktree vizinha, processo que só citava o caminho) passou
+    # despercebido. É o que redeploy.test.ts aciona.
+    echo "[redeploy] $label: DRY RUN, mataria:$PICKED"
+  else
+    echo "[redeploy] $label: reiniciando inner (pids:$PICKED)"
   fi
-  # Um script que manda SIGKILL precisa ser inspecionável sem matar nada — foi assim
-  # que o alvo errado (worktree vizinha, processo que só citava o caminho) passou
-  # despercebido. É o que redeploy.test.ts aciona.
-  if [ -n "${REDEPLOY_DRY_RUN:-}" ]; then
-    echo "[redeploy] $label: DRY RUN, mataria:$pids"
-    return 0
-  fi
-  echo "[redeploy] $label: reiniciando inner (pids: $pids)"
+}
+
+# Backend and agent get TERM in the same instant, right after the last look: a
+# backend-first `kill; sleep 3` left the agent a 3 s window to start a human turn
+# that the agent kill then cut.
+restart_inners() {
+  local all
+  pick_inner "server/index.ts" "backend"; all="$PICKED"
+  pick_inner "server/agent.ts" "agente"; all="$all $PICKED"
+  [ -z "${all// /}" ] && return 0
+  [ -n "${REDEPLOY_DRY_RUN:-}" ] && return 0
   # shellcheck disable=SC2086
-  kill -TERM $pids 2>/dev/null
+  kill -TERM $all 2>/dev/null
   sleep 3
   # Escalada SÓ nos PIDs originais que sobreviveram ao TERM — nunca re-grepar, pra
   # não matar um inner novo que o supervisor já tenha reerguido nesse meio-tempo.
-  for pid in $pids; do
+  for pid in $all; do
     if kill -0 "$pid" 2>/dev/null; then kill -KILL "$pid" 2>/dev/null; fi
   done
 }
 
 # The backend serves dist/ straight from disk, but nothing rebuilt it: on 11/09/2026
 # the server already ran #544 (Fable in the cron model picker) while the UI was still
-# the 10/09 bundle. Build aside and merge additively, since an open tab still lazy-loads
-# its old hashed chunks, then swap index.html last. A failed build keeps the old UI.
+# the 10/09 bundle. The build goes to a staging dir and dist/ only changes once the
+# restart is certain: a deferred restart (75) used to leave the new UI talking to the
+# old backend until the next idle window. On the guarded path the staging dir is
+# keyed by checkout and HEAD, so the retry after a 75 reuses it instead of building
+# again on a 3.7 GB box.
+STAGE_BASE="${TMPDIR:-/tmp}/deck-dist-$(printf '%s' "$ROOT" | cksum | cut -d' ' -f1)"
+stage=""
+
 build_frontend() {
-  local out="$ROOT/dist" tmp entry name
-  tmp=$(mktemp -d "${TMPDIR:-/tmp}/deck-dist.XXXXXX") || return 1
-  if ! (cd "$ROOT" && npx vite build --outDir "$tmp" --emptyOutDir >/dev/null 2>&1) || [ ! -s "$tmp/index.html" ]; then
+  # Only the guarded path keys a build by HEAD: it saw a clean main before the build.
+  local head=""
+  [ -n "$guarded" ] && head=$(git -C "$ROOT" rev-parse HEAD 2>/dev/null)
+  if [ -n "$head" ] && [ -s "$STAGE_BASE-$head/index.html" ]; then
+    stage="$STAGE_BASE-$head"
+    echo "[redeploy] frontend: reaproveitando o build de ${head:0:9}"
+    return 0
+  fi
+  local tmp
+  tmp=$(mktemp -d "$STAGE_BASE-build.XXXXXX") || return 1
+  local ok=1
+  if [ -n "${REDEPLOY_BUILD:-}" ]; then
+    bash "$REDEPLOY_BUILD" "$tmp" >/dev/null 2>&1 || ok=0
+  else
+    (cd "$ROOT" && npx vite build --outDir "$tmp" --emptyOutDir >/dev/null 2>&1) || ok=0
+  fi
+  if [ "$ok" = 0 ] || [ ! -s "$tmp/index.html" ]; then
     echo "[redeploy] frontend: vite build falhou, dist/ anterior mantido"
     rm -rf -- "$tmp"
     return 1
   fi
+  # Older staged builds of this checkout are stale once a new one exists.
+  for old in "$STAGE_BASE"-*; do
+    [ -d "$old" ] && [ "$old" != "$tmp" ] && rm -rf -- "$old"
+  done
+  if [ -n "$head" ] && mv "$tmp" "$STAGE_BASE-$head" 2>/dev/null; then
+    stage="$STAGE_BASE-$head"
+  else
+    stage="$tmp"
+  fi
+}
+
+# Merge additively, since an open tab still lazy-loads its old hashed chunks, then
+# swap index.html last.
+install_frontend() {
+  [ -n "$stage" ] || return 0
+  local out="$ROOT/dist" entry name
   mkdir -p "$out"
-  for entry in "$tmp"/*; do
+  for entry in "$stage"/*; do
     name=$(basename "$entry")
     [ "$name" = index.html ] && continue
     if [ -d "$entry" ]; then
@@ -90,28 +136,55 @@ build_frontend() {
       cp "$entry" "$out/$name.new" && mv -f "$out/$name.new" "$out/$name"
     fi
   done
-  cp "$tmp/index.html" "$out/index.html.new" && mv -f "$out/index.html.new" "$out/index.html"
+  cp "$stage/index.html" "$out/index.html.new" && mv -f "$out/index.html.new" "$out/index.html"
   # Chunks rewritten by this build get a fresh mtime; only orphans age out.
   find "$out/assets" -type f -mtime +7 -delete 2>/dev/null
-  rm -rf -- "$tmp"
+  rm -rf -- "$stage"
   echo "[redeploy] frontend: dist/ atualizado"
 }
 
-[ -z "${REDEPLOY_DRY_RUN:-}" ] && build_frontend
+# Why this checkout cannot ship now (empty = it can). Same rule as deploy-when-idle.
+not_shippable() {
+  if [ -n "$(git -C "$ROOT" status --porcelain 2>/dev/null)" ]; then echo "tree sujo"; return; fi
+  local branch
+  branch=$(git -C "$ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null)
+  [ "$branch" != "main" ] && echo "HEAD em '${branch:-?}' (não main)"
+}
 
-# The build takes minutes, and deploy-when-idle.sh saw an idle box before it. A turn
-# that started meanwhile (a human one; a deploy hold keeps bots and crons out) would
-# die in the restart, so the caller gets 75 and keeps waiting instead.
-if [ -n "${REDEPLOY_BUSY_CHECK:-}" ]; then
-  busy=$(bash "$REDEPLOY_BUSY_CHECK" 2>/dev/null)
-  if [ -n "$busy" ]; then
-    echo "[redeploy] turno em voo depois do build ($(echo "$busy" | head -1)); restart adiado"
-    exit 75
-  fi
+defer() {
+  echo "[redeploy] $1; restart adiado"
+  exit 75
+}
+
+# REDEPLOY_BUSY_CHECK = called by deploy-when-idle.sh, which saw an idle, clean main
+# before this run. The build takes a while: a human turn may start meanwhile, and
+# incident-ai.sh edits files and creates fix/incidente-* in this same checkout. Any
+# of those (or a check that cannot run) makes the caller get 75 and keep waiting.
+guarded=""
+[ -n "${REDEPLOY_BUSY_CHECK:-}" ] && guarded=1
+if [ -n "$guarded" ]; then
+  why=$(not_shippable)
+  [ -n "$why" ] && defer "$why antes do build"
+  head_before=$(git -C "$ROOT" rev-parse HEAD 2>/dev/null)
+  [ -n "$head_before" ] || defer "HEAD ilegível antes do build"
 fi
 
-restart_inner "server/index.ts" "backend"
-restart_inner "server/agent.ts" "agente"
+if [ -z "${REDEPLOY_DRY_RUN:-}" ] || [ -n "${REDEPLOY_BUILD:-}" ]; then build_frontend; fi
+
+if [ -n "$guarded" ]; then
+  # Idle = empty output AND exit 0. A missing or broken check reads as busy.
+  busy=$(bash "$REDEPLOY_BUSY_CHECK" 2>&1)
+  rc=$?
+  if [ "$rc" != 0 ]; then defer "checagem de ocupado falhou (exit $rc: $(echo "$busy" | head -1))"; fi
+  [ -n "$busy" ] && defer "turno em voo depois do build ($(echo "$busy" | head -1))"
+  why=$(not_shippable)
+  [ -n "$why" ] && defer "$why depois do build"
+  head_now=$(git -C "$ROOT" rev-parse HEAD 2>/dev/null)
+  [ "$head_now" = "$head_before" ] || defer "HEAD mudou durante o build (${head_before:0:9} -> ${head_now:0:9})"
+fi
+
+install_frontend
+restart_inners
 
 [ -n "${REDEPLOY_DRY_RUN:-}" ] && exit 0
 
