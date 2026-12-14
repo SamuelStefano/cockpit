@@ -49,6 +49,7 @@ import { handleBlockerFrame } from './blocker-frames';
 import { handleHeldFrame } from './held-frames';
 import { sendSessionFile } from './session-file-frames';
 import { sendDeliverable, sendDeliverables } from './deliverables-frames';
+import { sendDeployWait } from './deploy-wait-frames';
 import { saveBotFile, sendBotComputer, sendBotFile, sendBotFiles } from './team-files-frames';
 import { sendWsDiff, sendWsLog, sendWsRepos, wsConnect, wsRestore, wsSync } from './agents-repo-frames';
 import { validateBotInput, botIdFromKey, MAX_BOT_CONVERSATIONS } from '../../shared/team';
@@ -1083,6 +1084,10 @@ export async function handle(ws: WebSocket, msg: ClientMsg, role?: Role, ctx: Ha
     }
     case 'team-ws-connect': {
       await wsConnect(ws, msg.repo);
+      return;
+    }
+    case 'deploy-wait-get': {
+      await sendDeployWait(ws, role);
       return;
     }
     case 'deliverables-get': {

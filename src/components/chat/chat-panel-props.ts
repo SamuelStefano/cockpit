@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { DeployWaitView } from './useDeployWaitLine';
 import type { UsageDockProps } from '../chrome/sidebar/UsageDock';
 import type { ComposerCost } from './send-cost';
 import type { Session, Message, ToolTodo } from '../../data/types';
@@ -54,6 +55,8 @@ export interface ChatPanelProps {
   call: CallApi;
   // Read-only file panel for paths in the chat; absent = paths stay plain text.
   sessionFiles?: SessionFilesApi;
+  // Admin only: what the pending deploy waits on.
+  deployWait?: DeployWaitView;
   // Live line under the thread while a turn runs (Equipe's rotating bot status).
   turnStatus?: ReactNode;
   // Header chip for the team (stack + sheet) when the rail does not fit.

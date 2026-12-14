@@ -183,6 +183,15 @@ export type Message = UserMessage | AssistantMessage | CompactMessage;
 // janela de token pra o turno novo sobreviver.
 export type ResumeOfferReason = 'external-kill' | 'ctx-hard' | 'exhausted' | 'quota';
 
+export interface DeployWaitTurn { sessionId?: string; queued?: boolean }
+export interface DeployWait {
+  commit: string;
+  subject: string;
+  since?: number; // ms; absent when the watcher has not started the clock
+  turns: DeployWaitTurn[];
+  checkFailed?: boolean;
+}
+
 export interface SessionMeta {
   id: string;
   title: string;
@@ -938,6 +947,8 @@ export type ClientMsg =
   | { t: 'team-ws-connect'; repo: string }
   | { t: 'session-file-get'; sessionId: string; path: string }
   | { t: 'deliverables-get' }
+  // Admin only: what the pending deploy waits on (server/deploy-wait.ts).
+  | { t: 'deploy-wait-get' }
   | { t: 'deliverable-get'; path: string }
   | { t: 'team-computer-get'; botId: string }
   | { t: 'team-wall-get' }
@@ -1185,6 +1196,7 @@ export type ServerMsg =
   | { t: 'blocker-result'; reqId: string; ok: boolean; id?: string; created?: boolean; recovered?: string; error?: string }
   | { t: 'team-files'; botId: string; items: BotFile[]; error?: string }
   | { t: 'team-file'; botId: string; path: string; mime?: string; size?: number; mtime?: number; dataB64?: string; error?: string }
+  | { t: 'deploy-wait'; wait: DeployWait | null }
   | { t: 'deliverables'; items: BotFile[]; error?: string }
   | { t: 'deliverable'; path: string; mime?: string; size?: number; mtime?: number; dataB64?: string; error?: string }
   | { t: 'team-file-saved'; botId: string; path: string; ok: boolean; mtime?: number; error?: string }
