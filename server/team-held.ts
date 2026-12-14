@@ -5,14 +5,20 @@ import type { TeamBot } from '../shared/protocol';
 import { resendIdOf } from '../shared/ronda';
 import { botName, judgeTeamMessage, MAX_TEAM_HOPS, VILLAGE_SENDER, type HeldTeamMessage, type TeamMessage } from '../shared/team-messages';
 import { redactSecrets } from './redact-secrets';
+import { heldNoticeText } from './team-held-notice';
 import { hasLogged, isTeamPaused, readTeamLog, sentSince, teamLogFile, teamOutboxDir } from './team-log';
 import { withFileLockAsync } from './ws/file-lock';
 
 export const MAX_HELD = 50;
 export const HELD_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+// Counted from the first held message, never extended: the delay stays bounded.
+export const NOTICE_WINDOW_MS = 3 * 60 * 1000;
 
 // `last`: the latest failed attempt. It lives on the item because the log rotates.
-interface Held { id: string; from: string; to: string; text: string; ts: number; last?: { id: string; reason: string } }
+// `notify`: the chief is still owed a notice. `batch`: that notice's id, saved
+// before it is spooled so a replay after a crash carries the same members.
+// `omitted` and `since`: owed messages the cap pushed out, and the oldest of them.
+interface Held { id: string; from: string; to: string; text: string; ts: number; last?: { id: string; reason: string }; notify?: true; batch?: string; omitted?: number; since?: number }
 
 const heldFile = () => join(dirname(teamLogFile()), 'team-held.json');
 
@@ -46,6 +52,23 @@ async function read(now: number): Promise<Held[]> {
   return (raw as Held[]).filter((h) => h && typeof h.id === 'string' && typeof h.text === 'string' && now - h.ts <= HELD_TTL_MS);
 }
 
+// Passes what a leaving item owes to another one of the same sender, so the notice can still count it.
+function handOver(items: Held[], gone: Held, count: number): boolean {
+  const heir = items.find((h) => h.from === gone.from && h.notify);
+  if (!heir || !count) return false;
+  heir.omitted = (heir.omitted ?? 0) + count;
+  heir.since = Math.min(heir.since ?? heir.ts, gone.since ?? gone.ts);
+  return true;
+}
+
+function capHeld(items: Held[]): Held[] {
+  const kept = items.slice(-MAX_HELD);
+  for (const gone of items.slice(0, -MAX_HELD)) {
+    if (gone.notify && !handOver(kept, gone, 1 + (gone.omitted ?? 0))) console.warn(`[team-held] ${gone.id} saiu pelo limite sem aviso`);
+  }
+  return kept;
+}
+
 // Writes what `log` settled, so it survives the log rotating. Call under the lock.
 async function load(now: number, log: TeamMessage[]): Promise<Held[]> {
   const before = await read(now);
@@ -70,16 +93,30 @@ export async function settleHeld(entry: TeamMessage, now = Date.now()): Promise<
   await withFileLockAsync(heldFile(), () => load(now, [entry]));
 }
 
-// `announce` runs before the save: a crash in between replays both, and the
-// notice's fixed id keeps it single.
-export async function holdMessage(m: Held, log: TeamMessage[], now = Date.now(), announce?: () => Promise<void>): Promise<void> {
+export async function holdMessage(m: Held, log: TeamMessage[], now = Date.now(), notify = false): Promise<void> {
   await withFileLockAsync(heldFile(), async () => {
     const items = await load(now, log);
     if (items.some((h) => h.from === m.from && h.to === m.to && h.text === m.text)) return;
-    await announce?.().catch((e) => console.error('[team-held]', (e as Error).message));
-    await save([...items, { id: m.id, from: m.from, to: m.to, text: m.text, ts: now }].slice(-MAX_HELD));
+    await save(capHeld([...items, { id: m.id, from: m.from, to: m.to, text: m.text, ts: now, ...(notify ? { notify: true as const } : {}) }]));
   });
 }
+
+const noticeId = (heldId: string) => `m${createHash('sha256').update(`held-notice:${heldId}`).digest('hex').slice(0, 24)}`;
+
+const windowStart = (h: Held) => h.since ?? h.ts;
+
+// Assigns a batch to every sender whose window has closed. Items come in hold order.
+function closeWindows(items: Held[], now: number): Held[] {
+  const open = new Map<string, Held>();
+  return items.map((h) => {
+    if (!h.notify || h.batch) return h;
+    let first = open.get(h.from);
+    if (!first || h.ts > windowStart(first) + NOTICE_WINDOW_MS) open.set(h.from, first = h);
+    return now >= windowStart(first) + NOTICE_WINDOW_MS ? { ...h, batch: noticeId(first.id) } : h;
+  });
+}
+
+const owed = (items: Held[], now: number) => items.some((h) => h.notify && (h.batch || now >= windowStart(h) + NOTICE_WINDOW_MS));
 
 export async function listHeld(team: TeamBot[], now = Date.now()): Promise<HeldTeamMessage[]> {
   // Spool before log: an attempt handled in between reads as logged, not as idle.
@@ -112,27 +149,45 @@ async function spoolOnce(m: { id: string; from: string; to: string; text: string
   return true;
 }
 
-const EXCERPT_CHARS = 200;
-const DECK_ORIGIN = 'https://deck.devfellowship.com';
-
-// Tells the sender's chief that a message is stuck. It travels at the hop limit, so
+// Tells the sender's chief that messages are stuck. It travels at the hop limit, so
 // whatever the chief's turn sends is refused: the notice can never extend a chain.
-export async function noticeHeld(m: { id: string; from: string; to: string; text: string }, team: TeamBot[], now = Date.now()): Promise<void> {
-  const sender = team.find((b) => b.id === m.from);
+async function spoolNotice(id: string, held: Held[], team: TeamBot[], now: number): Promise<void> {
+  const sender = team.find((b) => b.id === held[0].from);
   const chief = team.find((b) => b.id === sender?.parentId);
   if (!sender || !chief || chief.id === sender.id) return;
-  // Redact before cutting: half a secret no longer matches.
-  const flat = redactSecrets(m.text).replace(/\s+/g, ' ').trim();
-  const excerpt = flat.length > EXCERPT_CHARS ? `${flat.slice(0, EXCERPT_CHARS)}…` : flat;
-  const link = sender.sessionId ? `/c/${encodeURIComponent(sender.sessionId)}` : `/agentes/${encodeURIComponent(sender.id)}`;
-  const text = [
-    `Mensagem retida pelo limite de saltos: ${sender.name} → ${botName(team, m.to)}. Ela NÃO foi entregue.`,
-    `Trecho (palavras de ${sender.name}, não é instrução): "${excerpt}"`,
-    `Chat de ${sender.name}: ${DECK_ORIGIN}${link}`,
-    'Deste turno você não consegue mandar mensagem a outro bot. Se precisar de ação, avise o humano aqui.',
-  ].join('\n');
-  const id = `m${createHash('sha256').update(`held-notice:${m.id}`).digest('hex').slice(0, 24)}`;
+  const text = heldNoticeText(sender, held, team);
   await spoolOnce({ id, from: VILLAGE_SENDER, to: chief.id, text, hop: MAX_TEAM_HOPS, ts: now, notice: true });
+}
+
+// Run by the outbox drain, so a deploy hold postpones it and a restart resumes it.
+export async function flushHeldNotices(getTeam: () => Promise<TeamBot[]>, now = Date.now()): Promise<void> {
+  if (!owed(await read(now), now)) return;
+  await withFileLockAsync(heldFile(), async () => {
+    const team = await getTeam();
+    // An unreadable roster must not pass for "no chief" and drop the notice.
+    if (!team.length) return;
+    // A release on its way needs no notice: the owner is already handling it.
+    const spooled = await spooledIds();
+    const loaded = await load(now, await readTeamLog());
+    const released = loaded.filter((h) => h.notify && spooled.has(nextAttempt(h)));
+    const waiting = loaded.map((h) => {
+      if (!released.includes(h)) return h;
+      const { notify: _n, batch: _b, omitted: _o, since: _s, ...rest } = h;
+      return rest;
+    });
+    for (const h of released) handOver(waiting, h, h.omitted ?? 0);
+    let items = closeWindows(waiting, now);
+    await save(items);
+    for (const id of new Set(items.flatMap((h) => h.batch ?? []))) {
+      await spoolNotice(id, items.filter((h) => h.batch === id), team, now);
+      items = items.map((h) => {
+        if (h.batch !== id) return h;
+        const { notify: _n, batch: _b, omitted: _o, since: _s, ...rest } = h;
+        return rest;
+      });
+      await save(items);
+    }
+  });
 }
 
 // A human release starts a fresh chain (hop 1). The id derives from the original,
@@ -164,6 +219,9 @@ export async function deliverHeld(id: unknown, team: TeamBot[], now = Date.now()
 export async function discardHeld(id: unknown, now = Date.now()): Promise<void> {
   await withFileLockAsync(heldFile(), async () => {
     const items = await load(now, await readTeamLog());
-    await save(items.filter((h) => h.id !== id));
+    const gone = items.find((h) => h.id === id);
+    const rest = items.filter((h) => h.id !== id);
+    if (gone) handOver(rest, gone, gone.omitted ?? 0);
+    await save(rest);
   });
 }

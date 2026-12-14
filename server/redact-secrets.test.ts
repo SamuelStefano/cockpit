@@ -123,3 +123,45 @@ describe('isSensitivePath', () => {
 describe('redactSecrets: masked helper', () => {
   it('flags Anthropic key inline', () => masked('x sk-ant-' + 'a'.repeat(30)));
 });
+
+describe('token formats by prefix', () => {
+  const fake = (prefix: string, size = 36) => prefix + 'Fake0'.repeat(10).slice(0, size);
+
+  it.each([
+    ['Supabase secret key', fake('sb_' + 'secret_', 31)],
+    ['npm', fake('np' + 'm_')],
+    ['GitLab', fake('glp' + 'at-', 20)],
+    ['Hugging Face', fake('h' + 'f_', 34)],
+    ['Docker Hub', fake('dckr_' + 'pat_', 27)],
+    ['webhook signing secret', fake('wh' + 'sec_', 32)],
+  ])('masks a loose %s', (_name, secret) => {
+    expect(redactSecrets(`usa ${secret} no deploy.`)).toBe(`usa ${MASK} no deploy.`);
+  });
+
+  it('masks a URL password with an empty user', () => {
+    expect(redactSecrets('redis://' + ':falsa123' + '@cache:6379/0')).toBe(`redis://${MASK}@cache:6379/0`);
+  });
+
+  it('masks a URL password holding "@" in full', () => {
+    expect(redactSecrets('postgres://' + 'u:fal@sa@123' + '@db:5432/app')).toBe(`postgres://${MASK}@db:5432/app`);
+  });
+
+  it.each(['postgres://app:', 'postgres://:', 'redis://app:', 'redis://:'])(
+    'masks a password of digits followed by "#" or "?": %s',
+    (head) => {
+      const scheme = head.slice(0, head.indexOf('//') + 2);
+      for (const pass of ['2024#Falsa', '12345#x9', '123?abc', '123?x=1']) {
+        expect(redactSecrets(head + pass + '@db:5432/x')).toBe(`${scheme}${MASK}@db:5432/x`);
+      }
+    },
+  );
+
+  it.each([
+    'npm_config_registry, hf_hub_download, o prefixo sb_secret_ e whsec_ do Stripe',
+    'redis://localhost:6379 e http://localhost:3000?to=ana@example.com',
+    'http://localhost:3000, depois escreve para ana@example.com',
+    'http://[::1]:8080/a@b',
+  ])('leaves normal text alone: %s', (text) => {
+    expect(redactSecrets(text)).toBe(text);
+  });
+});
