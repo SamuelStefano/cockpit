@@ -19,8 +19,9 @@ const RULES: Rule[] = [
   { re: /^[\s\S]*?-----END (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----/g, to: MASK },
   // URLs with credentials: scheme://user:pass@host -> keep scheme and host.
   // The user may be empty (redis) and the password may hold "@": it runs to the last one of the host part.
-  // ":3000?…" is a port, not a password.
-  { re: /\b([a-z][a-z0-9+.-]*:\/\/)[^\s/@:'"]*:(?!\d{1,5}[?#])[^\s/@'"]+(?:@[^\s/@'"?#,<>|]*)*@/gi, to: (_m, scheme) => `${scheme}${MASK}@` },
+  // ":3000?…" is a port, not a password, only on http/ws. Known limits: a password tail after its first "@"
+  // survives when it holds "?", "#" or ",", and so does an http password of 1-5 digits before "?" or "#".
+  { re: /\b(?!(?:https?|wss?):\/\/[^\s/@:'"]+:\d{1,5}[?#])([a-z][a-z0-9+.-]*:\/\/)[^\s/@:'"]*:[^\s/@'"]+(?:@[^\s/@'"?#,<>|]*)*@/gi, to: (_m, scheme) => `${scheme}${MASK}@` },
   // Anthropic, then OpenAI (sk-, sk-proj-), both before the generic rules.
   { re: /\bsk-ant-[A-Za-z0-9_-]{20,}/g, to: MASK },
   { re: /\bsk-(?:proj-|svcacct-|admin-)?[A-Za-z0-9_-]{20,}/g, to: MASK },

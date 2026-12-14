@@ -146,6 +146,16 @@ describe('token formats by prefix', () => {
     expect(redactSecrets('postgres://' + 'u:fal@sa@123' + '@db:5432/app')).toBe(`postgres://${MASK}@db:5432/app`);
   });
 
+  it.each(['postgres://app:', 'postgres://:', 'redis://app:', 'redis://:'])(
+    'masks a password of digits followed by "#" or "?": %s',
+    (head) => {
+      const scheme = head.slice(0, head.indexOf('//') + 2);
+      for (const pass of ['2024#Falsa', '12345#x9', '123?abc', '123?x=1']) {
+        expect(redactSecrets(head + pass + '@db:5432/x')).toBe(`${scheme}${MASK}@db:5432/x`);
+      }
+    },
+  );
+
   it.each([
     'npm_config_registry, hf_hub_download, o prefixo sb_secret_ e whsec_ do Stripe',
     'redis://localhost:6379 e http://localhost:3000?to=ana@example.com',
