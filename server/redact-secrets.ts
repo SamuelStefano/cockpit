@@ -21,7 +21,7 @@ const RULES: Rule[] = [
   // The user may be empty (redis) and the password may hold "@": it runs to the last one of the host part.
   // ":3000?…" is a port, not a password, only on http/ws. Known limits: a password tail after its first "@"
   // survives when it holds "?", "#" or ",", and so does an http password of 1-5 digits before "?" or "#".
-  { re: /\b(?!(?:https?|wss?):\/\/[^\s/@:'"]+:\d{1,5}[?#])([a-z][a-z0-9+.-]*:\/\/)[^\s/@:'"]*:[^\s/@'"]+(?:@[^\s/@'"?#,<>|]*)*@/gi, to: (_m, scheme) => `${scheme}${MASK}@` },
+  { re: /\b(?!(?:https?|wss?):\/\/[^\s/@:'"]+:\d{1,5}[?#])([a-z][a-z0-9+.-]{0,63}:\/\/)[^\s/@:'"]*:[^\s/@'"]+(?:@[^\s/@'"?#,<>|]*)*@/gi, to: (_m, scheme) => `${scheme}${MASK}@` },
   // Anthropic, then OpenAI (sk-, sk-proj-), both before the generic rules.
   { re: /\bsk-ant-[A-Za-z0-9_-]{20,}/g, to: MASK },
   { re: /\bsk-(?:proj-|svcacct-|admin-)?[A-Za-z0-9_-]{20,}/g, to: MASK },
@@ -53,7 +53,7 @@ const RULES: Rule[] = [
   // KEY=VALUE / key: value where the key names a secret (.env, query strings, JSON-ish, CLI flags).
   {
     re: new RegExp(
-      String.raw`(["']?\b(?:[A-Za-z0-9_.-]*?(?:SECRET|TOKEN|PASSWORD|PASSWD|PWD|API[_-]?KEY|PRIVATE[_-]?KEY|ACCESS[_-]?KEY|AUTH|CREDENTIALS?)|[A-Z0-9_]*_KEY|token|password|secret|api_key|apikey)["']?\s*(?:=|:\s|:(?=["']))\s*)(${VALUE})`,
+      String.raw`(["']?\b(?:[A-Za-z0-9_.-]{0,128}?(?:SECRET|TOKEN|PASSWORD|PASSWD|PWD|API[_-]?KEY|PRIVATE[_-]?KEY|ACCESS[_-]?KEY|AUTH|CREDENTIALS?)|[A-Z0-9_]*_KEY|token|password|secret|api_key|apikey)["']?\s*(?:=|:\s|:(?=["']))\s*)(${VALUE})`,
       'gi',
     ),
     to: (m, k, v) => (isPlaceholder(v) || proseColon(k, v) ? m : `${k}${MASK}`),
