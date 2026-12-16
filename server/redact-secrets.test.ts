@@ -164,4 +164,17 @@ describe('token formats by prefix', () => {
   ])('leaves normal text alone: %s', (text) => {
     expect(redactSecrets(text)).toBe(text);
   });
+
+  it.each(['a.', 'a-', 'eyJ.'])('stays fast on 100k of %s', (unit) => {
+    const text = unit.repeat(100_000 / unit.length);
+    const start = performance.now();
+    expect(redactSecrets(text)).toBe(text);
+    expect(performance.now() - start).toBeLessThan(2000);
+  });
+
+  it('still masks after a long dotted prefix', () => {
+    const head = 'a.'.repeat(200);
+    expect(redactSecrets(head + 'postgres://u:falsa123@db/x')).toBe(`${head}postgres://${MASK}@db/x`);
+    expect(redactSecrets(head + 'API_KEY=falsa123')).toBe(`${head}API_KEY=${MASK}`);
+  });
 });
