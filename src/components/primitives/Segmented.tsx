@@ -32,7 +32,7 @@ export function Segmented<T extends string>({ items, value, onChange, label, cla
         return (
           <button
             key={it.id} type="button" role="radio" aria-checked={on} tabIndex={on || (!items.some((x) => x.id === value) && it === items[0]) ? 0 : -1} onClick={() => onChange(it.id)}
-            className={`rounded-[5px] px-2 py-0.5 relative pointer-coarse:py-1.5 pointer-coarse:text-[13px] pointer-coarse:min-w-11 pointer-coarse:before:absolute pointer-coarse:before:inset-x-0 pointer-coarse:before:-inset-y-1.5 pointer-coarse:before:content-[''] font-mono text-[12px] lowercase transition ${tokens.focusRing} ${
+            className={`rounded-[5px] px-2 py-0.5 relative pointer-coarse:py-1.5 pointer-coarse:text-[13px] pointer-coarse:min-w-11 pointer-coarse:whitespace-nowrap pointer-coarse:before:absolute pointer-coarse:before:inset-x-0 pointer-coarse:before:-inset-y-1.5 pointer-coarse:before:content-[''] font-mono text-[12px] lowercase transition ${tokens.focusRing} ${
               on ? 'bg-neutral-800 text-neutral-100' : 'text-neutral-500 hover:text-neutral-300'}`}
           >
             {it.label}
