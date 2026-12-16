@@ -47,9 +47,11 @@ export interface ChatAgentHeader {
   onProfile?: () => void;
   profileOpen?: boolean;
   pause?: { paused: boolean; onSet: (paused: boolean) => void };
+  rotate?: { busy: boolean; onConfirm: () => void };
 }
 
 export interface ChatPanelProps {
+  onRotateAgent?: (botId: string) => void;
   // Owned above the panel: the panel remounts when a new chat's key migrates to
   // its real id, right when the reply is due to be spoken.
   call: CallApi;
