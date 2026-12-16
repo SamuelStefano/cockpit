@@ -210,6 +210,14 @@ describe('team-rotate', () => {
     expect(bc.send).toHaveBeenCalledWith(ws, expect.objectContaining({ t: 'team-rotate-result', ok: true }));
   });
 
+  it.each(['student', undefined])('a non-admin (%s) cannot rotate, with or without a handoff', async (role) => {
+    team.getTeam.mockResolvedValue([{ ...capo, sessionId: SID }]);
+    bc.send.mockClear();
+    try { await handle(ws, { t: 'team-rotate', botId: 'capo1', allowNoHandoff: true } as ClientMsg, role as never); }
+    finally { team.getTeam.mockResolvedValue([]); }
+    expect(bc.send).not.toHaveBeenCalledWith(ws, expect.objectContaining({ t: 'team-rotate-result', ok: true }));
+  });
+
   it('refuses when the other Deck process is running the bot session', async () => {
     vi.mocked(readBusyElsewhereSessionIds).mockResolvedValueOnce([SID]);
     await rotate();
