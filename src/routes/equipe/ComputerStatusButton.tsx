@@ -16,7 +16,7 @@ export function ComputerStatusButton({ active, pressed, onClick }: ComputerStatu
       aria-label={active ? 'Computador ativo' : 'Computador'}
       aria-pressed={pressed}
       title={active ? 'Computador ativo — acompanhar sem sair da conversa' : 'Ver o computador do bot'}
-      className={active ? 'text-violet-400' : 'text-neutral-500'}
+      className={`pointer-coarse:h-11 pointer-coarse:w-11 ${active ? 'text-violet-400' : 'text-neutral-500'}`}
       onClick={onClick}
     />
   );
