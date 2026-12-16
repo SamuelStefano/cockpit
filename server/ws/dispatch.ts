@@ -1172,7 +1172,7 @@ export async function handle(ws: WebSocket, msg: ClientMsg, role?: Role, ctx: Ha
       const botId = typeof msg.botId === 'string' ? msg.botId : '';
       // botLiveKey only sees this process; the agent and the loopback server both run turns.
       const elsewhere = new Set(await readBusyElsewhereSessionIds().catch(() => [] as string[]));
-      const r = await rotateBot(botId, (b) => !!botLiveKey(b.id, b.sessionId) || (!!b.sessionId && elsewhere.has(b.sessionId)));
+      const r = await rotateBot(botId, (b) => !!botLiveKey(b.id, b.sessionId) || (!!b.sessionId && elsewhere.has(b.sessionId)), Date.now(), msg.allowNoHandoff === true);
       if (r.ok) { broadcast({ t: 'team', bots: r.bots }); send(ws, { t: 'team-rotate-result', botId, ok: true, words: r.words }); }
       else send(ws, { t: 'team-rotate-result', botId, ok: false, error: r.error });
       return;

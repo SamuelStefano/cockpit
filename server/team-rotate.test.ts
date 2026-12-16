@@ -42,6 +42,11 @@ describe('rotateBot', () => {
     expect((await getTeam())[0].sessionId).toBe(OLD);
   });
 
+  it('rotates without a handoff when the owner asked for it, but not while busy', async () => {
+    expect(await rotateBot('vegeta1', () => true, 500, true)).toMatchObject({ ok: false });
+    expect(await rotateBot('vegeta1', idle, 500, true)).toMatchObject({ ok: true, words: 0 });
+  });
+
   it('refuses a handoff over 500 words', async () => {
     writeHandoff('word '.repeat(501));
     const r = await rotateBot('vegeta1', idle);

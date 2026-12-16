@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import type { TeamBot } from '../../shared/protocol';
 import type { BotView } from '../routes/equipe/team-view';
 import type { AgentTab, Route } from '../useRoute';
@@ -7,6 +7,7 @@ import { useAgentViews, type AgentViewsInput } from './useAgentViews';
 
 export interface AgentNavInput extends AgentViewsInput {
   teamLoaded: boolean;
+  rotated?: { botId: string } | null;
   connected: boolean;
   onTeamGet: () => void;
   onOpenBot: (botId: string, sessionId: string | undefined, title: string) => void;
@@ -41,6 +42,15 @@ export function useAgentNav(t: AgentNavInput, route: Route, nav: (to: Route) => 
     nav('/');
     onOpenBot(bot.id, bot.sessionId, bot.name);
   }, [bots, nav, onOpenBot]);
+
+  // A rotated bot has no session yet, so the open chat no longer resolves to it.
+  const { rotated } = t;
+  const handled = useRef(rotated);
+  useEffect(() => {
+    if (!rotated || handled.current === rotated) return;
+    handled.current = rotated;
+    open(rotated.botId);
+  }, [rotated, open]);
 
   const activeBot = active?.bot;
   return {

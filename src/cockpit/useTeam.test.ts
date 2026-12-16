@@ -116,7 +116,7 @@ describe('useTeam rotate', () => {
   it('sends the rotate frame and claims its result', () => {
     const { result, sent } = mount();
     act(() => { result.current.onTeamRotate('capo1'); });
-    expect(sent).toEqual([{ t: 'team-rotate', botId: 'capo1' }]);
+    expect(sent).toEqual([{ t: 'team-rotate', botId: 'capo1', allowNoHandoff: true }]);
     act(() => { expect(result.current.onMsg({ t: 'team-rotate-result', botId: 'capo1', ok: true, words: 10 })).toBe(true); });
     act(() => { expect(result.current.onMsg({ t: 'team-rotate-result', botId: 'capo1', ok: false, error: 'rodando' })).toBe(true); });
   });
