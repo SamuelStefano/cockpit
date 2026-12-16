@@ -113,7 +113,7 @@ export function Kanban(p: Props) {
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 md:overflow-hidden">
-      <div className="shrink-0 md:hidden">
+      <div className="-my-1.5 shrink-0 overflow-x-auto py-1.5 [scrollbar-width:none] md:hidden">
         <Segmented
           label="coluna do kanban" value={mobileStatus} onChange={setMobileStatus}
           items={MOBILE_STATUSES.map((s) => ({ id: s, label: `${STATUS_LABEL[s]} · ${counts[s]}` }))}
