@@ -75,7 +75,7 @@ describe('DesktopShell', () => {
     const { props } = setup({ activeAgentId: 'a' });
     fireEvent.click(rotateButton());
     expect(props.onRotateAgent).not.toHaveBeenCalled();
-    expect(screen.getByText('Começar do zero? A conversa atual fica no histórico.')).toBeTruthy();
+    expect(screen.getByText('Começar do zero? A conversa atual fica no histórico. Se o agente não deixou resumo, ele não vai lembrar dela.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Começar' }));
     expect(props.onRotateAgent).toHaveBeenCalledWith('a');
   });

@@ -23,6 +23,23 @@ function setup(over: Partial<Parameters<typeof ChatHeader>[0]> = {}) {
 }
 
 describe('ChatHeader', () => {
+  it('starts a new conversation with a bot from the phone header, after confirming', () => {
+    const onConfirm = vi.fn();
+    setup({ isMobile: true, onMenu: vi.fn(), agent: { name: 'Íris', avatar: null, rotate: { busy: false, onConfirm } } });
+    fireEvent.click(screen.getByLabelText('Nova conversa'));
+    expect(onConfirm).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('Começar'));
+    expect(onConfirm).toHaveBeenCalledOnce();
+  });
+
+  it('explains instead of rotating while the bot is working', () => {
+    const onConfirm = vi.fn();
+    setup({ isMobile: true, onMenu: vi.fn(), agent: { name: 'Íris', avatar: null, rotate: { busy: true, onConfirm } } });
+    fireEvent.click(screen.getByLabelText('Nova conversa'));
+    expect(screen.getByText(/está trabalhando/)).toBeTruthy();
+    expect(screen.queryByText('Começar')).toBeNull();
+  });
+
   it('shows the owner and model on a muted second line', () => {
     setup({ selectedModel: 'claude-sonnet-5-5' });
     expect(screen.getByText('Deck · Sonnet 5.5')).toBeTruthy();

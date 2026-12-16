@@ -924,7 +924,7 @@ export type ClientMsg =
   | { t: 'village-get' }
   | { t: 'village-config'; enabled?: boolean; dailyCap?: number }
   | { t: 'village-dry' }
-  | { t: 'team-rotate'; botId: string }
+  | { t: 'team-rotate'; botId: string; allowNoHandoff?: boolean }
   | { t: 'team-meeting-start'; question: string; participantIds: string[]; moderatorId: string }
   | { t: 'team-meetings-get' }
   | { t: 'heavy-run'; repo: string; branch: string; dir?: string; command: string; requestedBy?: string }

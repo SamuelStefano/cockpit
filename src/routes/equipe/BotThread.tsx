@@ -19,6 +19,7 @@ import { BotThreadEmpty } from './BotThreadEmpty';
 import { TrafficMarker } from './TrafficMarker';
 import { isTeamPromptMessage } from './team-thread';
 import { useBotTraffic } from './useBotTraffic';
+import { isBusy } from '../../components/chrome/rail/agent-space';
 import { useComputer } from './computer-context';
 import { ComputerStatusButton } from './ComputerStatusButton';
 import { ComputerPreviewPane } from './ComputerPreviewPane';
@@ -63,6 +64,9 @@ export function BotThread({ view, chatProps, bots, log, files, onProfile, profil
   );
   const events = useMemo(() => routineEvents(crons ?? [], bot.id).map((e) => ({ key: e.key, ts: e.ts, node: <ThreadEvent>{e.node}</ThreadEvent> })), [crons, bot.id]);
   const avatar = useMemo(() => <Mascot mascot={bot.mascot} size={28} name={bot.name} />, [bot.mascot, bot.name]);
+  const { onRotateAgent } = chatProps;
+  const busy = isBusy(view);
+  const rotate = useMemo(() => onRotateAgent && { busy, onConfirm: () => onRotateAgent(bot.id) }, [onRotateAgent, busy, bot.id]);
   const botDecor = useMemo<ChatBotDecor>(() => ({
     name: bot.name,
     avatar,
@@ -77,8 +81,8 @@ export function BotThread({ view, chatProps, bots, log, files, onProfile, profil
         node: <TrafficMarker group={g} byId={byId} onQuote={chatProps.onQuote} />,
       })),
     ],
-    header: { avatar: <Mascot mascot={bot.mascot} state={state} size={24} name={bot.name} />, actions: status, onProfile, profileOpen, pause },
-  }), [bot.id, bot.name, bot.mascot, avatar, state, status, onProfile, profileOpen, pause, groups, byId, chatProps.onQuote, teamNode, events]);
+    header: { avatar: <Mascot mascot={bot.mascot} state={state} size={24} name={bot.name} />, actions: status, onProfile, profileOpen, pause, rotate },
+  }), [bot.id, bot.name, bot.mascot, avatar, state, status, onProfile, profileOpen, pause, rotate, groups, byId, chatProps.onQuote, teamNode, events]);
   const images = useMemo(() => botImageResolver(bot.id, files.botFileData, files.onBotFileGet), [bot.id, files.botFileData, files.onBotFileGet]);
   const showDock = !!computer && computer.previewOpen && !computer.takenOver;
   const ok = computer?.data?.status === 'ok' ? computer.data.computer : null;

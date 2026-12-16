@@ -40,21 +40,22 @@ function retireQuestion(bot: TeamBot): void {
   for (const id of keys) clearAwaiting(id);
 }
 
-export async function rotateBot(botId: string, isBusy: (bot: TeamBot) => boolean, now = Date.now()): Promise<RotateOutcome> {
+export async function rotateBot(botId: string, isBusy: (bot: TeamBot) => boolean, now = Date.now(), allowNoHandoff = false): Promise<RotateOutcome> {
   const before = (await getTeam()).find((b) => b.id === botId);
   if (!before) return { ok: false, error: 'bot não encontrado' };
   const text = await readFile(handoffPath(botId), 'utf8').catch(() => null);
   const check = checkHandoff(text);
-  if (!check.ok) return check;
+  if (!check.ok && !allowNoHandoff) return check;
+  const words = check.ok ? check.words : 0;
   const r = await rotateBotSession(botId, isBusy, now);
   if (!r.ok) return r;
   retireQuestion(before);
   const entry: TeamMessage = {
     id: `m${randomBytes(8).toString('hex')}`, from: botId, to: botId, ts: now, status: 'delivered', hop: 1,
-    text: `rotate: sessão zerada, o próximo turno começa com o handoff (${check.words} palavras)`,
+    text: check.ok ? `rotate: sessão zerada, o próximo turno começa com o handoff (${words} palavras)` : 'rotate: sessão zerada pelo dono, sem handoff',
   };
   await appendTeamLog(entry).catch(() => {});
-  return { ok: true, bots: r.bots, words: check.words };
+  return { ok: true, bots: r.bots, words };
 }
 
 export function handoffPromptBlock(botId: string): string {

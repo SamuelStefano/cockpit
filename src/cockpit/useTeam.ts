@@ -47,6 +47,7 @@ export interface Team {
   onTeamPauseSet: (paused: boolean) => void;
   // Starts the bot on a fresh session; the current one stays in previousSessionIds.
   onTeamRotate: (botId: string) => void;
+  rotated: { botId: string } | null;
   agentBuild: AgentBuildResult | null;
   onAgentBuild: (req: AgentBuildRequest) => boolean;
   onMsg: (msg: ServerMsg) => boolean;
@@ -60,6 +61,7 @@ export function useTeam(send: (m: ClientMsg) => boolean): Team {
   const [teamMessages, setTeamMessages] = useState<TeamMessage[]>([]);
   const [teamPaused, setTeamPaused] = useState(false);
   const [teamState, setTeamState] = useState<TeamState | null>(null);
+  const [rotated, setRotated] = useState<{ botId: string } | null>(null);
   const [agentBuild, setAgentBuild] = useState<AgentBuildResult | null>(null);
   const [pendingQuestions, setPendingQuestions] = useState<TeamPendingQuestion[]>([]);
   const [meetings, setMeetings] = useState<TeamMeeting[]>([]);
@@ -112,7 +114,8 @@ export function useTeam(send: (m: ClientMsg) => boolean): Team {
         setHeavyJobs(msg.jobs);
         return true;
       case 'team-rotate-result':
-        if (!msg.ok) toast(msg.error ? `Não deu pra começar do zero: ${msg.error}` : 'Não deu pra começar do zero.', { tone: 'error' });
+        if (msg.ok) setRotated({ botId: msg.botId });
+        else toast(msg.error ? `Não deu pra começar do zero: ${msg.error}` : 'Não deu pra começar do zero.', { tone: 'error' });
         return true;
       case 'team-pending':
         pruneDrafts(msg.items);
@@ -126,6 +129,7 @@ export function useTeam(send: (m: ClientMsg) => boolean): Team {
   return {
     bots,
     teamLoaded,
+    rotated,
     teamMessages,
     teamPaused,
     teamState,
@@ -161,7 +165,7 @@ export function useTeam(send: (m: ClientMsg) => boolean): Team {
     onTeamSyncSource: useCallback((id: string) => { send({ t: 'team-sync-source', id }); }, [send]),
     onTeamMessagesGet: useCallback((q: TeamMessagesQuery = {}) => { send({ t: 'team-messages-get', ...q }); }, [send]),
     onTeamPauseSet: useCallback((paused: boolean) => { send({ t: 'team-pause-set', paused }); }, [send]),
-    onTeamRotate: useCallback((botId: string) => { send({ t: 'team-rotate', botId }); }, [send]),
+    onTeamRotate: useCallback((botId: string) => { send({ t: 'team-rotate', botId, allowNoHandoff: true }); }, [send]),
     onMsg,
   };
 }

@@ -16,6 +16,7 @@ import type { TurnStats } from '../../../shared/protocol';
 import type { AgentSwitch, ChatAgentHeader, PhoneTeam } from './chat-panel-props';
 import { UsageDock, UsageSheet, readUsage, type UsageDockProps } from '../chrome/sidebar/UsageDock';
 import { inShell } from '../../lib/shell';
+import { RotateAgentButton } from '../chrome/rail/RotateAgentButton';
 import { ChatPrsButton } from '../../routes/prs/chat/ChatPrsButton';
 import { ChatPrDepsContext } from '../../routes/prs/chat/pr-deps-context';
 
@@ -149,6 +150,7 @@ export function ChatHeader({ session, messages, isEmpty, contextTokens, contextM
           />
         </div>
         {agent?.actions}
+        {agent?.rotate && <RotateAgentButton compact {...agent.rotate} />}
         {moreMenu}
         {saved && prDeps && <ChatPrsButton sessionId={session.id} markers={prMarkers} openSignal={prsSignal} hideTrigger onCount={setPrCount} />}
         {phoneTeam?.kanban && <KanbanModal open={kanbanOpen} onClose={() => setKanbanOpen(false)} planner={phoneTeam.kanban.planner} bots={phoneTeam.kanban.bots} />}
