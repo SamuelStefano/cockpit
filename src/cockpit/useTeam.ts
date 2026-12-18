@@ -12,7 +12,7 @@ import { toast } from '../components/primitives/toast-bus';
 export interface AgentBuildResult { reqId: string; ok: boolean; text?: string; error?: string }
 export type AgentBuildRequest = Omit<Extract<ClientMsg, { t: 'agent-build' }>, 't'>;
 
-export interface TeamMessagesQuery { botId?: string; peer?: string; before?: number }
+export interface TeamMessagesQuery { botId?: string; peer?: string; before?: number; limit?: number }
 
 export interface Team {
   bots: TeamBot[];
