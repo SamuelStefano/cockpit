@@ -234,6 +234,15 @@ describe('pending bot question', () => {
     expect(bc.send).toHaveBeenCalledWith(ws, { t: 'team-pending', items: [{ botId: 'capo1', sessionKey: 'bot-capo1', questions, at: 5 }] });
   });
 
+  it('team-get from a student sends the roster but no bot questions nor pause state', async () => {
+    setPendingQuestion({ botId: 'capo1', sessionKey: 'bot-capo1', questions, at: 5 });
+    await handle(ws, { t: 'team-get' }, 'student');
+    const types = bc.send.mock.calls.map((c) => (c[1] as { t: string }).t);
+    expect(types).toContain('team');
+    expect(types).not.toContain('team-pending');
+    expect(types).not.toContain('team-paused');
+  });
+
   it('the human message to the bot is the answer: it clears the question and tells every device', async () => {
     setPendingQuestion({ botId: 'capo1', sessionKey: 'bot-capo1', questions, at: 5 });
     team.getTeam.mockResolvedValue([{ ...capo, sessionId: SID }]);

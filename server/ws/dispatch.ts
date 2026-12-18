@@ -1046,6 +1046,7 @@ export async function handle(ws: WebSocket, msg: ClientMsg, role?: Role, ctx: Ha
     }
     case 'team-get': {
       send(ws, { t: 'team', bots: await getTeam() });
+      if (role !== 'admin') return;
       sendTeamPaused(ws);
       sendTeamPending(ws);
       return;

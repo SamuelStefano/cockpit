@@ -1,5 +1,6 @@
 import type { WebSocketServer, WebSocket } from 'ws';
 import type { ServerMsg } from '../../shared/protocol';
+import { isAdminOnlyPush, socketRole } from './socket-roles';
 
 // Fan-out: frames de um run vão pra TODOS os clientes abertos, não pra um socket
 // fixo. Sem isto, uma 2ª aba (ou um reconnect que cria o socket novo antes do
@@ -50,8 +51,10 @@ export function broadcast(msg: ServerMsg) {
   if (!source) return;
   const payload = JSON.stringify(msg);
   const droppable = DROPPABLE.has(msg.t);
+  const adminOnly = isAdminOnlyPush(msg.t);
   for (const c of source.clients) {
     if (c.readyState !== c.OPEN) continue;
+    if (adminOnly && socketRole(c) !== 'admin') continue;
     if (recordingDrop && recordingSockets.has(c) && recordingDrop(msg)) continue;
     if (droppable && c.bufferedAmount > BACKPRESSURE_BYTES) continue;
     // ws.send pode lançar se o socket fechar entre o check e o envio; um cliente
