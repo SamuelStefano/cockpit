@@ -1,6 +1,6 @@
 import type { WebSocket } from 'ws';
 import type { ClientMsg } from '../../shared/protocol';
-import { isTeamPaused, queryTeamLog, readTeamLog, setTeamPaused } from '../team-log';
+import { isTeamPaused, maskTeamMessage, queryTeamLog, readTeamLog, setTeamPaused, TEAM_FEED_MAX, TEAM_PAGE } from '../team-log';
 import type { PanelPauser } from '../../shared/village-panel';
 import { broadcast, send } from './broadcast';
 
@@ -11,7 +11,8 @@ export async function sendTeamMessages(ws: WebSocket, msg: Extract<ClientMsg, { 
   const botId = idOrUndef(msg.botId);
   const peer = botId ? idOrUndef(msg.peer) : undefined;
   const before = typeof msg.before === 'number' && Number.isFinite(msg.before) ? msg.before : undefined;
-  const items = queryTeamLog(await readTeamLog(), { botId, peer, before });
+  const limit = typeof msg.limit === 'number' && Number.isInteger(msg.limit) ? Math.min(Math.max(msg.limit, 1), TEAM_FEED_MAX) : TEAM_PAGE;
+  const items = queryTeamLog(await readTeamLog(), { botId, peer, before }, limit).map(maskTeamMessage);
   send(ws, { t: 'team-messages', items, botId, peer, before });
 }
 

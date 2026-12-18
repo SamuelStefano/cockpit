@@ -83,11 +83,11 @@ export function RouteContent({ route, agentRoute, skillRoute, isMobile, isAdmin,
   const onAgentsPage = route === '/agentes';
   useEffect(() => { if (onAgentsPage && isAdmin && connected) onTeamStateGet(); }, [onAgentsPage, isAdmin, connected, onTeamStateGet]);
   const view = (() => {
-    if (route === '/equipe/rotinas' || route === '/equipe/memoria' || route === '/equipe/mundo') {
+    if (route === '/equipe/rotinas' || route === '/equipe/memoria' || route === '/equipe/mundo' || route === '/equipe/conversas') {
       return (
         <EquipePage
-          tab={route === '/equipe/memoria' ? 'memoria' : route === '/equipe/mundo' ? 'mundo' : 'rotinas'}
-          teamState={c.teamState} onTeamStateGet={c.onTeamStateGet} meetings={c.meetings} teamMessages={c.teamMessages} onMeetingsGet={c.onMeetingsGet} onMeetingStart={c.onMeetingStart} teamPaused={c.teamPaused} onTeamPauseSet={c.onTeamPauseSet}
+          tab={route === '/equipe/memoria' ? 'memoria' : route === '/equipe/mundo' ? 'mundo' : route === '/equipe/conversas' ? 'conversas' : 'rotinas'}
+          teamState={c.teamState} onTeamStateGet={c.onTeamStateGet} meetings={c.meetings} teamMessages={c.teamMessages} onTeamMessagesGet={c.onTeamMessagesGet} onMeetingsGet={c.onMeetingsGet} onMeetingStart={c.onMeetingStart} teamPaused={c.teamPaused} onTeamPauseSet={c.onTeamPauseSet}
           talk={c.talk} onTalkOpen={c.onTalkOpen} onTalkSend={c.onTalkSend} onTalkClose={c.onTalkClose}
           watch={c.watch} onWatchOpen={c.onWatchOpen} onWatchClose={c.onWatchClose} teamWall={c.teamWall} onTeamWallGet={c.onTeamWallGet} villagePanel={c.villagePanel} onVillagePanelGet={c.onVillagePanelGet} ronda={ronda} villageRound={isAdmin ? c.villageRound : undefined}
           memory={{ memories: c.memories, loaded: c.memoriesLoaded, onList: c.onMemList, onSave: c.onMemSave, onDelete: c.onMemDelete }}

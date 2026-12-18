@@ -33,6 +33,21 @@ describe('team frames', () => {
     expect(bc.send.mock.calls[0][1]).toMatchObject({ botId: undefined, items: [expect.objectContaining({ id: 'm1' })] });
   });
 
+  it('returns the latest messages across every bot up to the asked limit', async () => {
+    for (let i = 1; i <= 5; i++) await appendTeamLog({ id: `m${i}`, from: i % 2 ? 'lead1' : 'ativ1', to: i % 2 ? 'conv1' : 'lead1', text: 'oi', ts: i, status: 'delivered', hop: 1 });
+    await sendTeamMessages(ws, { t: 'team-messages-get', limit: 3 });
+    expect(bc.send.mock.calls[0][1].items.map((m: { id: string }) => m.id)).toEqual(['m3', 'm4', 'm5']);
+  });
+
+  it('clamps an absurd limit and masks secrets in text and reason', async () => {
+    const key = `sk-ant-${'a'.repeat(30)}`;
+    await appendTeamLog({ id: 'm1', from: 'lead1', to: 'ativ1', text: `use ${key}`, ts: 1, status: 'blocked', hop: 1, reason: `falhou ${key}` });
+    await sendTeamMessages(ws, { t: 'team-messages-get', limit: 1e9 });
+    const [item] = bc.send.mock.calls[0][1].items;
+    expect(item.text).not.toContain(key);
+    expect(item.reason).not.toContain(key);
+  });
+
   it('persists the pause and broadcasts it to every tab', async () => {
     await setTeamPause(ws, true);
     expect(bc.broadcast).toHaveBeenCalledWith({ t: 'team-paused', paused: true });

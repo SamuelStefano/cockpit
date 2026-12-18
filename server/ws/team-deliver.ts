@@ -6,6 +6,7 @@ import { executorConfigured } from '../heavy-executor';
 import { readMemoriesSafe } from '../memories';
 import { startTeamOutbox, type Delivery, type SpoolMessage } from '../team-outbox';
 import { getTeam } from '../team';
+import { maskTeamMessage } from '../team-log';
 import { broadcast } from './broadcast';
 import { hasInteractiveClaude } from '../canvas/term-stats';
 import { readBusyElsewhereSessionIds } from '../canvas/cv-liveness';
@@ -75,7 +76,7 @@ export async function deliverTeamMessage(m: SpoolMessage, team: TeamBot[]): Prom
 // process broadcasts from the shared log so every tab sees every message.
 export function startTeamMessaging(): void {
   startTeamOutbox({ getTeam, held: isDeployHeld, deliver: deliverTeamMessage, applyHandoff: (m, team) => applyBotHandoff(m, team), applyTaskDone: (m, team) => applyTaskDone(m, team) }, (item) => {
-    broadcast({ t: 'team-message', item });
+    broadcast({ t: 'team-message', item: maskTeamMessage(item) });
     scheduleTeamStatePush();
   });
 }
