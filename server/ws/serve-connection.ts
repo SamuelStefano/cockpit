@@ -7,6 +7,7 @@ import { collect } from '../stats';
 import { claudeAuthWatch } from '../claude-auth-watch';
 import { detachTerm } from '../terminals';
 import { send } from './broadcast';
+import { setSocketRole } from './socket-roles';
 import { CONFIG } from '../config';
 import { capsFor } from '../auth';
 import { claudeReady, mcpServerDefsSync } from '../admin-ops';
@@ -31,6 +32,7 @@ import { secretFrameAllowed, SECRET_CHANNEL_MESSAGE, type Transport } from './se
 export function serveConnection(ws: WebSocket, opts: { role: Role; root?: boolean; ownTerminal?: boolean; sendCaps?: boolean; transport?: Transport; human?: string }) {
   const { role, root = false, ownTerminal = false, sendCaps = true, transport = 'plain' } = opts;
   const human = transport === 'sealed' && role === 'admin' ? opts.human : undefined;
+  setSocketRole(ws, role);
   (ws as WebSocket & { isAlive?: boolean }).isAlive = true;
   ws.on('pong', () => { (ws as WebSocket & { isAlive?: boolean }).isAlive = true; });
   // No modo dial (agente T3) o caps autoritativo é do relay (papel da conta vem do
