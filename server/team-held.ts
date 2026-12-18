@@ -3,7 +3,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import type { TeamBot } from '../shared/protocol';
 import { resendIdOf } from '../shared/ronda';
-import { botName, judgeTeamMessage, MAX_TEAM_HOPS, VILLAGE_SENDER, type HeldTeamMessage, type TeamMessage } from '../shared/team-messages';
+import { botName, judgeTeamMessage, MAX_TEAM_HARD_HOPS, VILLAGE_SENDER, type HeldTeamMessage, type TeamMessage } from '../shared/team-messages';
 import { redactSecrets } from './redact-secrets';
 import { heldNoticeText } from './team-held-notice';
 import { hasLogged, isTeamPaused, readTeamLog, sentSince, teamLogFile, teamOutboxDir } from './team-log';
@@ -156,7 +156,7 @@ async function spoolNotice(id: string, held: Held[], team: TeamBot[], now: numbe
   const chief = team.find((b) => b.id === sender?.parentId);
   if (!sender || !chief || chief.id === sender.id) return;
   const text = heldNoticeText(sender, held, team);
-  await spoolOnce({ id, from: VILLAGE_SENDER, to: chief.id, text, hop: MAX_TEAM_HOPS, ts: now, notice: true });
+  await spoolOnce({ id, from: VILLAGE_SENDER, to: chief.id, text, hop: MAX_TEAM_HARD_HOPS, ts: now, notice: true });
 }
 
 // Run by the outbox drain, so a deploy hold postpones it and a restart resumes it.

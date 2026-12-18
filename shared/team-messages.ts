@@ -14,6 +14,7 @@ export interface TeamMessage {
   status: TeamMessageStatus;
   hop: number;
   reason?: string;
+  deferred?: true;
 }
 
 // A hop-refused message waiting for the owner; names resolved, secrets masked.
@@ -22,6 +23,8 @@ export interface TeamMessage {
 export interface HeldTeamMessage { id: string; from: string; to: string; text: string; ts: number; masked?: boolean; sending?: boolean; failure?: string }
 
 export const MAX_TEAM_HOPS = 6;
+export const MAX_TEAM_PAIR_HOPS = 12;
+export const MAX_TEAM_HARD_HOPS = 24;
 export const MAX_TEAM_MSGS_PER_HOUR = 30;
 export const MAX_TEAM_TEXT_BYTES = 8 * 1024;
 export const MAX_TEAM_BATCH_BYTES = 4 * MAX_TEAM_TEXT_BYTES;
@@ -29,14 +32,23 @@ export const TEAM_MSG_ID_RE = /^m[a-z0-9]{6,32}$/;
 export const TEAM_MCP_NAME = 'deck-team';
 export const TEAM_MCP_TOOLS = [`mcp__${TEAM_MCP_NAME}__team_list`, `mcp__${TEAM_MCP_NAME}__team_send`, `mcp__${TEAM_MCP_NAME}__team_tasks`, `mcp__${TEAM_MCP_NAME}__team_handoff`];
 
-export type TeamVerdict = { ok: true } | { ok: false; reason: string };
+export type TeamVerdict = { ok: true; deferred?: true } | { ok: false; reason: string };
 
-// The three brakes, in the order a person reads them: the global switch first,
-// then the chain depth, then the sender's hourly budget.
-export function judgeTeamMessage(o: { paused: boolean; hop: number; sentLastHour: number }): TeamVerdict {
+export function isBossPair(team: readonly Pick<TeamBot, 'id' | 'parentId'>[], a: string, b: string): boolean {
+  if (a === b) return false;
+  const byId = new Map(team.map((x) => [x.id, x]));
+  return byId.get(a)?.parentId === b || byId.get(b)?.parentId === a;
+}
+
+export const teamHopLimit = (bossPair: boolean) => (bossPair ? MAX_TEAM_PAIR_HOPS : MAX_TEAM_HOPS);
+
+export const loopReason = (hop: number) => `cadeia longa demais (${hop} saltos): possível loop entre bots`;
+
+export function judgeTeamMessage(o: { paused: boolean; hop: number; sentLastHour: number; bossPair?: boolean }): TeamVerdict {
   if (o.paused) return { ok: false, reason: 'equipe pausada' };
-  if (o.hop >= MAX_TEAM_HOPS) return { ok: false, reason: `cadeia longa demais (${o.hop} saltos)` };
+  if (o.hop >= MAX_TEAM_HARD_HOPS) return { ok: false, reason: loopReason(o.hop) };
   if (o.sentLastHour >= MAX_TEAM_MSGS_PER_HOUR) return { ok: false, reason: `teto de ${MAX_TEAM_MSGS_PER_HOUR} mensagens por hora` };
+  if (o.hop >= teamHopLimit(!!o.bossPair)) return { ok: true, deferred: true };
   return { ok: true };
 }
 
@@ -138,6 +150,7 @@ export function coerceTeamMessage(raw: unknown): TeamMessage | null {
   if (!status) return null;
   const m: TeamMessage = { id: r.id, from: r.from, to: r.to, text: r.text, ts: r.ts, status, hop: r.hop };
   if (typeof r.reason === 'string') m.reason = r.reason;
+  if (r.deferred === true) m.deferred = true;
   return m;
 }
 

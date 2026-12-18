@@ -58,7 +58,7 @@ describe('panelModel', () => {
     const hop = { id: 'mhop00001', from: 'ada', to: 'village', hop: 1, at: NOW, resendable: true };
     const { model } = panelModel(live({ blocked: { total: 3, items: [{ ...hop, cause: 'hops', at: NOW - 60_000 }, { ...hop, cause: 'other' }, { ...hop, to: 'gone', cause: 'budget' }] } }), name, null);
     expect(model.carrier?.count).toBe('2');
-    expect(model.carrier?.rows.map((r) => [r.from, r.to, r.cause])).toEqual([['Ada', 'bot removido', 'teto de envios atingido'], ['Ada', 'Vila', 'cadeia de repasses longa demais']]);
+    expect(model.carrier?.rows.map((r) => [r.from, r.to, r.cause])).toEqual([['Ada', 'bot removido', 'teto de envios atingido'], ['Ada', 'Vila', 'cadeia longa demais (possível loop)']]);
     expect(panelModel(live({ blocked: { total: 1, items: [{ ...hop, cause: 'other' }] } }), name, null).model.carrier).toBeNull();
     expect(panelModel(live({ blocked: { total: 30, items: [{ ...hop, cause: 'paused' }] } }), name, null).model.carrier?.count).toBe('1+');
   });

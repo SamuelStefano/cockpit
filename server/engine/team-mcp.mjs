@@ -26,6 +26,8 @@ const PAUSE = arg('pause', '');
 const PLANNER = arg('planner', '');
 const WAIT_MS = Math.max(0, Number.parseInt(arg('wait-ms', '5000'), 10) || 0);
 const MAX_HOPS = 6;
+const MAX_PAIR_HOPS = 12;
+const MAX_HARD_HOPS = 24;
 const MAX_TEXT_BYTES = 8 * 1024;
 const MAX_HANDOFF_FIELD = 600;
 const TAIL_BYTES = 256 * 1024;
@@ -159,13 +161,16 @@ async function awaitOutcome(id) {
 
 function describe(m, name) {
   if (!m) return `Mensagem enfileirada para ${name}; a entrega acontece em instantes.`;
+  if (m.deferred && (m.status === 'delivered' || m.status === 'queued')) return `Adiada pela cadeia longa (${m.hop} saltos): ${name} recebe no próximo turno livre e o recado ficou anotado no handoff dele. Não reenvie; siga sem esperar a resposta.`;
   if (m.status === 'delivered') return `Entregue a ${name}. A resposta dele aparece na conversa dele, não aqui — não fique esperando nem mande de novo.`;
   if (m.status === 'queued') return `Enfileirada: ${name} está ocupado e recebe quando terminar o turno atual.`;
   if (m.status === 'blocked') return `Bloqueada (${m.reason ?? 'freio da equipe'}). Não tente de novo agora; siga sem essa mensagem.`;
   return `Não entregue (${m.reason ?? 'falha'}).`;
 }
 
-const heldNotice = (hop) => `Retida: cadeia longa demais (${hop} saltos). A mensagem foi guardada e será mostrada ao Samuel, que decide se entrega. Não reenvie; siga sem essa resposta.`;
+const heldNotice = (hop) => `Retida: cadeia longa demais (${hop} saltos), possível loop entre bots. A mensagem foi guardada e será mostrada ao Samuel, que decide se entrega. Não reenvie; siga sem essa resposta.`;
+const bossPair = (all, a, b) => all.some((x) => (x.id === a && x.parentId === b) || (x.id === b && x.parentId === a));
+const hopLimit = (all, a, b) => (bossPair(all, a, b) ? MAX_PAIR_HOPS : MAX_HOPS);
 
 async function send(args) {
   const to = typeof args.to === 'string' ? args.to.trim() : '';
@@ -187,7 +192,7 @@ async function send(args) {
   renameSync(tmp, join(OUTBOX, `${id}.json`));
   // The backend has the final word and logs the cut; this only spares the wait.
   if (paused()) return text(describe({ status: 'blocked', reason: 'equipe pausada' }, target.name));
-  if (hop >= MAX_HOPS) return text(heldNotice(hop));
+  if (hop >= MAX_HARD_HOPS) return text(heldNotice(hop));
   return text(describe(await awaitOutcome(id), target.name));
 }
 
@@ -234,7 +239,7 @@ async function handoff(args) {
   writeFileSync(tmp, JSON.stringify({ id, from: BOT, to: target.id, text: '', handoff: { taskId, ...fields }, hop, ts: Date.now() }));
   renameSync(tmp, join(OUTBOX, `${id}.json`));
   if (paused()) return text(describe({ status: 'blocked', reason: 'equipe pausada' }, target.name));
-  if (hop >= MAX_HOPS) return text(describe({ status: 'blocked', reason: `cadeia longa demais (${hop} saltos)` }, target.name));
+  if (hop >= hopLimit(team(), BOT, target.id)) return text(describe({ status: 'blocked', reason: `cadeia longa demais (${hop} saltos)` }, target.name));
   return text(describe(await awaitOutcome(id), target.name));
 }
 

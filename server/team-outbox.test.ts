@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeEach, vi, type Mock } from 'vitest';
-import { mkdtempSync, writeFileSync, readdirSync, mkdirSync, existsSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, readdirSync, mkdirSync, existsSync, readFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { TeamBot } from '../shared/protocol';
-import { MAX_TEAM_MSGS_PER_HOUR } from '../shared/team-messages';
+import { MAX_TEAM_HARD_HOPS, MAX_TEAM_HOPS, MAX_TEAM_MSGS_PER_HOUR, MAX_TEAM_PAIR_HOPS } from '../shared/team-messages';
 
 let dir = '';
 let outbox = '';
@@ -14,9 +14,11 @@ function fresh() {
   process.env.COCKPIT_TEAM_OUTBOX = outbox;
   process.env.COCKPIT_TEAM_LOG = join(dir, 'log.jsonl');
   process.env.COCKPIT_TEAM_PAUSE = join(dir, 'paused.json');
+  process.env.COCKPIT_HANDOFFS = join(dir, 'handoffs');
 }
 fresh();
 
+const { listHeld } = await import('./team-held');
 const { claimOutbox, processClaimed, recoverStale, drainOutbox, parseSpool } = await import('./team-outbox');
 type Delivery = import('./team-outbox').Delivery;
 const { readTeamLog, setTeamPaused, appendTeamLog } = await import('./team-log');
@@ -76,12 +78,67 @@ describe('processClaimed', () => {
     expect((await readTeamLog())[0].status).toBe('queued');
   });
 
-  it('blocks hop 6 without delivering', async () => {
-    spool({ hop: 6 });
+  it('defers hop 6 instead of blocking: delivered with the hop kept, logged in the recipient handoff, nothing held', async () => {
+    const secret = `ghp_${'a1B2'.repeat(9)}`;
+    const id = spool({ hop: MAX_TEAM_HOPS, text: `segue o PR\n${secret}` });
+    const d = deps(vi.fn(async (): Promise<Delivery> => 'queued'));
+    await drainOutbox(d, outbox);
+    expect(d.deliver).toHaveBeenCalledWith(expect.objectContaining({ id, hop: MAX_TEAM_HOPS }), team);
+    const [entry] = await readTeamLog();
+    expect(entry).toMatchObject({ id, status: 'queued', hop: MAX_TEAM_HOPS, deferred: true });
+    expect(entry.reason).toBeUndefined();
+    const path = join(dir, 'handoffs', 'ativ1.md');
+    const file = readFileSync(path, 'utf8');
+    expect(file).toContain(`<!-- deck-deferred ${id} -->`);
+    expect(file).toContain('> segue o PR');
+    expect(file).not.toContain(secret);
+    expect(statSync(path).mode & 0o777).toBe(0o600);
+    expect(await listHeld(team, 1_000_000)).toEqual([]);
+  });
+
+  it('does not write the handoff when the deferred delivery fails', async () => {
+    spool({ hop: MAX_TEAM_HOPS });
+    await drainOutbox(deps(vi.fn(async (): Promise<Delivery> => 'failed')), outbox);
+    expect((await readTeamLog())[0]).toMatchObject({ status: 'failed', deferred: true });
+    expect(existsSync(join(dir, 'handoffs', 'ativ1.md'))).toBe(false);
+  });
+
+  it('lets a boss and a direct subordinate go to hop 12 before deferring', async () => {
+    const org = [bot('lead1', 'lead'), { ...bot('ativ1', 'ativ'), parentId: 'lead1' }];
+    const d = { ...deps(), getTeam: async () => org };
+    spool({ hop: MAX_TEAM_PAIR_HOPS - 1 });
+    spool({ from: 'ativ1', to: 'lead1', hop: MAX_TEAM_PAIR_HOPS });
+    await drainOutbox(d, outbox);
+    const log = await readTeamLog();
+    expect(log.map((m) => [m.status, m.deferred ?? false])).toEqual([['delivered', false], ['delivered', true]]);
+    expect(existsSync(join(dir, 'handoffs', 'ativ1.md'))).toBe(false);
+    expect(existsSync(join(dir, 'handoffs', 'lead1.md'))).toBe(true);
+  });
+
+  it('blocks the hard ceiling as a suspected loop and holds it for the owner', async () => {
+    spool({ hop: MAX_TEAM_HARD_HOPS });
     const d = deps();
     await drainOutbox(d, outbox);
     expect(d.deliver).not.toHaveBeenCalled();
-    expect((await readTeamLog())[0]).toMatchObject({ status: 'blocked', reason: expect.stringMatching(/cadeia/), hop: 6 });
+    expect((await readTeamLog())[0]).toMatchObject({ status: 'blocked', reason: expect.stringMatching(/possível loop/), hop: MAX_TEAM_HARD_HOPS });
+    expect(await listHeld(team, 1_000_000)).toHaveLength(1);
+  });
+
+  it('still blocks a deferred handoff instead of applying it', async () => {
+    spool({ hop: MAX_TEAM_HOPS, text: '', handoff: { taskId: 't', done: 'a', pending: 'b', reason: 'c', switchPoint: 'd' } });
+    const d = { ...deps(), applyHandoff: vi.fn() };
+    await drainOutbox(d, outbox);
+    expect(d.applyHandoff).not.toHaveBeenCalled();
+    expect((await readTeamLog())[0]).toMatchObject({ status: 'blocked', reason: expect.stringMatching(/cadeia/) });
+  });
+
+  it('keeps the pause above every hop brake', async () => {
+    await setTeamPaused(true);
+    spool({ hop: MAX_TEAM_HOPS });
+    const d = deps();
+    await drainOutbox(d, outbox);
+    expect(d.deliver).not.toHaveBeenCalled();
+    expect((await readTeamLog())[0]).toMatchObject({ status: 'blocked', reason: 'equipe pausada' });
   });
 
   it('blocks past the hourly budget of the sender', async () => {

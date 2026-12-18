@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { judgeTeamMessage, MAX_TEAM_HOPS, MAX_TEAM_MSGS_PER_HOUR, type TeamMessage } from './team-messages';
+import { judgeTeamMessage, MAX_TEAM_HARD_HOPS, MAX_TEAM_MSGS_PER_HOUR, type TeamMessage } from './team-messages';
 import { resendIdOf } from './ronda';
 import { blockCause, buildVillagePanel, PANEL_BLOCKED_CAP, type VillagePanelInput } from './village-panel';
 
@@ -15,7 +15,7 @@ describe('village panel', () => {
       return v.ok ? null : blockCause(v.reason);
     };
     expect(cause({ paused: true, hop: 1, sentLastHour: 0 })).toBe('paused');
-    expect(cause({ paused: false, hop: MAX_TEAM_HOPS, sentLastHour: 0 })).toBe('hops');
+    expect(cause({ paused: false, hop: MAX_TEAM_HARD_HOPS, sentLastHour: 0 })).toBe('hops');
     expect(cause({ paused: false, hop: 1, sentLastHour: MAX_TEAM_MSGS_PER_HOUR })).toBe('budget');
     expect(blockCause(undefined)).toBe('other');
   });

@@ -12,6 +12,7 @@ export const MAX_LABEL = 60;
 export const MAX_INSTRUCTIONS_BYTES = 8 * 1024;
 
 const ID_RE = /^[a-z0-9]{4,24}$/;
+export const isTeamBotId = (id: unknown): id is string => typeof id === 'string' && ID_RE.test(id) && id !== VILLAGE_SENDER;
 const NAME_RE = new RegExp(`^[\\p{L}\\p{N}][\\p{L}\\p{N}_.-]{0,${MAX_NAME - 1}}$`, 'u');
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
 const SHAPES: ReadonlySet<MascotShape> = new Set(['drop', 'blob', 'tri', 'bean']);

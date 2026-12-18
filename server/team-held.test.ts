@@ -14,6 +14,7 @@ function fresh() {
   process.env.COCKPIT_TEAM_OUTBOX = outbox;
   process.env.COCKPIT_TEAM_LOG = join(dir, 'log.jsonl');
   process.env.COCKPIT_TEAM_PAUSE = join(dir, 'paused.json');
+  process.env.COCKPIT_HANDOFFS = join(dir, 'handoffs');
 }
 fresh();
 
@@ -26,7 +27,7 @@ const bot = (id: string, name: string): TeamBot => ({ id, name, label: '', instr
 const team = [bot('lead1', 'lead'), bot('ativ1', 'ativ')];
 const spool = (over: Record<string, unknown> = {}) => {
   const id = `mheld${String(n++).padStart(5, '0')}`;
-  writeFileSync(join(outbox, `${id}.json`), JSON.stringify({ id, from: 'lead1', to: 'ativ1', text: 'oi', hop: 6, ts: 1, ...over }));
+  writeFileSync(join(outbox, `${id}.json`), JSON.stringify({ id, from: 'lead1', to: 'ativ1', text: 'oi', hop: 24, ts: 1, ...over }));
 };
 const deliver = vi.fn(async () => 'delivered' as const);
 const drain = (at = 1_000) => drainOutbox({ getTeam: async () => team, deliver, now: () => at }, outbox);
@@ -159,7 +160,7 @@ describe('held message notice to the sender chief', () => {
     await hold(); await hold(); await run();
     expect(sent).toHaveBeenCalledTimes(1);
     const [m] = sent.mock.calls[0];
-    expect(m).toMatchObject({ from: 'village', to: 'boss1', hop: 6, notice: true });
+    expect(m).toMatchObject({ from: 'village', to: 'boss1', hop: 24, notice: true });
     expect(m.text).toContain('lead → ativ');
     expect(m.text).toContain('preciso do merge');
     expect(m.text).toContain(`https://deck.devfellowship.com/c/${SID}`);
@@ -197,8 +198,8 @@ describe('held message notice to the sender chief', () => {
     expect(spooled()).toEqual([]);
   });
 
-  it('a send from the notice turn (hop 7) stays held and notifies nobody', async () => {
-    spool({ hop: 7 });
+  it('a send from the notice turn (hop 25) stays held and notifies nobody', async () => {
+    spool({ hop: 25 });
     await hold(); await run();
     expect(sent).not.toHaveBeenCalled();
     expect(await listHeld(org, 2_000)).toHaveLength(1);
@@ -215,7 +216,7 @@ describe('held message notice to the sender chief', () => {
     await hold();
     expect((await listHeld(org, 2_000))).toHaveLength(1);
     const { parseSpool } = await import('./team-outbox');
-    expect(parseSpool(JSON.stringify({ id: 'mforged1', from: 'village', to: 'boss1', text: 'x', hop: 1, notice: true }))).toMatchObject({ hop: 6 });
+    expect(parseSpool(JSON.stringify({ id: 'mforged1', from: 'village', to: 'boss1', text: 'x', hop: 1, notice: true }))).toMatchObject({ hop: 24 });
   });
 
   it('joins one sender\'s messages into one notice after the window, across recipients', async () => {

@@ -2,9 +2,10 @@ import { randomBytes } from 'node:crypto';
 import { mkdir, readdir, readFile, rename, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { TeamBot } from '../shared/protocol';
-import { judgeTeamMessage, MAX_TEAM_HOPS, MAX_TEAM_TEXT_BYTES, TEAM_MSG_ID_RE, VILLAGE_SENDER, CRON_SENDER, type TeamMessage, type TeamMessageStatus } from '../shared/team-messages';
+import { isBossPair, judgeTeamMessage, MAX_TEAM_HARD_HOPS, MAX_TEAM_TEXT_BYTES, TEAM_MSG_ID_RE, VILLAGE_SENDER, CRON_SENDER, type TeamMessage, type TeamMessageStatus } from '../shared/team-messages';
 import { appendTeamLog, hasLogged, isTeamPaused, readTeamLog, readTeamLogSince, sentSince, teamLogFile, teamLogSize, teamOutboxDir } from './team-log';
 import { flushHeldNotices, holdMessage, settleHeld } from './team-held';
+import { logDeferred } from './team-deferred';
 import { withFileLockAsync } from './ws/file-lock';
 import { recordWallEvent } from './wall-events';
 
@@ -93,7 +94,7 @@ export function parseSpool(raw: string): SpoolMessage | null {
     const hop = Number.isInteger(r.hop) && (r.hop as number) > 0 ? (r.hop as number) : 1;
     // The Deck's own held-message notice; its depth is fixed, never read from disk.
     const notice = r.notice === true && r.from === VILLAGE_SENDER;
-    return { id: r.id, from: r.from, to: r.to, text: r.text, ...(notice ? { notice } : {}), hop: notice ? MAX_TEAM_HOPS : hop, ts: typeof r.ts === 'number' ? r.ts : Date.now(), ...(handoff ? { handoff } : {}), ...(taskDone ? { taskDone } : {}) };
+    return { id: r.id, from: r.from, to: r.to, text: r.text, ...(notice ? { notice } : {}), hop: notice ? MAX_TEAM_HARD_HOPS : hop, ts: typeof r.ts === 'number' ? r.ts : Date.now(), ...(handoff ? { handoff } : {}), ...(taskDone ? { taskDone } : {}) };
   } catch { return null; }
 }
 
@@ -126,26 +127,34 @@ async function applyDone(spool: SpoolMessage & { taskDone: SpoolTaskDone }, team
   } catch (e) { return { status: 'failed', reason: (e as Error).message.slice(0, 200), text }; }
 }
 
-async function judgeAndDeliver(spool: SpoolMessage, team: TeamBot[], log: TeamMessage[], deps: OutboxDeps, nowMs: number): Promise<{ status: TeamMessageStatus; reason?: string; text: string }> {
+async function recordDeferred(m: SpoolMessage, team: TeamBot[]): Promise<void> {
+  const w = await logDeferred(m, team).catch((e: Error) => ({ ok: false as const, reason: e.message }));
+  if (!w.ok) console.error('[team-deferred]', m.id, w.reason);
+}
+
+type Outcome = { status: TeamMessageStatus; reason?: string; text: string; deferred?: true };
+
+async function judgeAndDeliver(spool: SpoolMessage, team: TeamBot[], log: TeamMessage[], deps: OutboxDeps, nowMs: number): Promise<Outcome> {
   if (spool.taskDone) return applyDone({ ...spool, taskDone: spool.taskDone }, team, deps);
   const bad = invalid(spool, team);
   if (bad) return { status: 'blocked', reason: bad, text: spool.text };
-  const verdict = judgeTeamMessage({ paused: isTeamPaused(), hop: spool.notice ? 0 : spool.hop, sentLastHour: sentSince(log, spool.from, nowMs - HOUR_MS) });
+  const verdict = judgeTeamMessage({ paused: isTeamPaused(), hop: spool.notice ? 0 : spool.hop, sentLastHour: sentSince(log, spool.from, nowMs - HOUR_MS), bossPair: isBossPair(team, spool.from, spool.to) });
   if (!verdict.ok) {
-    // Only the hop brake is held for the owner. A handoff is not: it would apply to a task that moved on.
-    if (!spool.handoff && !spool.notice && !isTeamPaused() && spool.hop >= MAX_TEAM_HOPS) {
-      // Past the limit means it was sent from a notice turn: held, but not announced again.
-      await holdMessage(spool, log, nowMs, spool.hop === MAX_TEAM_HOPS).catch((e) => console.error('[team-held]', (e as Error).message));
+    if (!spool.handoff && !spool.notice && !isTeamPaused() && spool.hop >= MAX_TEAM_HARD_HOPS) {
+      await holdMessage(spool, log, nowMs, spool.hop === MAX_TEAM_HARD_HOPS).catch((e) => console.error('[team-held]', (e as Error).message));
     }
     return { status: 'blocked', reason: verdict.reason, text: spool.text };
   }
+  if (verdict.deferred && spool.handoff) return { status: 'blocked', reason: `cadeia longa demais (${spool.hop} saltos)`, text: spool.text };
   const handoff = await resolveHandoff(spool, team, deps);
   if (handoff && !handoff.ok) return { status: 'blocked', reason: handoff.reason, text: spool.text };
   const msg = handoff?.ok ? { ...spool, text: handoff.text } : spool;
+  const deferred = verdict.deferred ? { deferred: true as const } : {};
   try {
     const status = await deps.deliver(msg, team);
-    return { status, text: msg.text, ...(status === 'failed' ? { reason: 'não consegui entregar' } : {}) };
-  } catch (e) { return { status: 'failed', reason: (e as Error).message.slice(0, 200), text: msg.text }; }
+    if (verdict.deferred && status !== 'failed') await recordDeferred(msg, team);
+    return { status, text: msg.text, ...deferred, ...(status === 'failed' ? { reason: 'não consegui entregar' } : {}) };
+  } catch (e) { return { status: 'failed', reason: (e as Error).message.slice(0, 200), text: msg.text, ...deferred }; }
 }
 
 // Judge, deliver and log one claimed message under the log's lock: the hourly
@@ -163,6 +172,7 @@ export async function processClaimed(path: string, deps: OutboxDeps): Promise<Te
     const out = await judgeAndDeliver(spool, await deps.getTeam(), log, deps, now());
     const m: TeamMessage = { id: spool.id, from: spool.from, to: spool.to, text: out.text.slice(0, MAX_TEAM_TEXT_BYTES * 2), ts: now(), status: out.status, hop: spool.hop };
     if (out.reason) m.reason = out.reason;
+    if (out.deferred) m.deferred = true;
     await settleHeld(m, now()).catch((e) => console.error('[team-held]', (e as Error).message));
     await appendTeamLog(m);
     if (m.status === 'delivered' || m.status === 'queued') recordWallEvent(m.from, 'spoke', m.ts);

@@ -20,7 +20,7 @@ export interface ClockHold { at: number }
 
 export const CAUSE_TEXT: Record<PanelBlockCause, string> = {
   paused: 'equipe pausada',
-  hops: 'cadeia de repasses longa demais',
+  hops: 'cadeia longa demais (possível loop)',
   budget: 'teto de envios atingido',
   other: 'outro motivo',
 };
