@@ -9,7 +9,7 @@ afterEach(cleanup);
 describe('TeamTabs', () => {
   it('lists the tabs of the role and marks the active one', () => {
     render(<TeamTabs role="admin" active="rotinas" />);
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Agentes', 'Pedidos', 'Rotinas', 'Memória', 'Loja', 'Vila']);
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Agentes', 'Pedidos', 'Rotinas', 'Memória', 'Loja', 'Vila', 'Conversas']);
     expect(screen.getByRole('tab', { name: /Rotinas/ }).getAttribute('aria-selected')).toBe('true');
   });
 
@@ -60,6 +60,6 @@ describe('TeamTabs', () => {
     expect(row.className).toContain('max-lg:flex-wrap');
     expect(screen.getByRole('tablist').parentElement!.className).toContain('max-lg:basis-full');
     expect(screen.getByText('Modo gravação').parentElement!.className).toContain('max-lg:w-full');
-    expect(screen.getAllByRole('tab')).toHaveLength(6);
+    expect(screen.getAllByRole('tab')).toHaveLength(7);
   });
 });

@@ -8,7 +8,7 @@ import { VILLAGE_SENDER, type TeamMessage } from '../../shared/team-messages';
 import { VILLAGE_DEFAULT_DAILY_CAP, type VillagePlanView, type VillageState } from '../../shared/village';
 import { readTasksChained, updateTasks } from '../planner/store';
 import { getTeam } from '../team';
-import { isTeamPaused, readTeamLog, teamOutboxDir } from '../team-log';
+import { isTeamPaused, maskTeamMessage, readTeamLog, teamOutboxDir } from '../team-log';
 import { addTurn, appendVillageLog, readVillage, recordEvent, turnsToday, updateVillage } from './store';
 
 export { matchesUnsafeNet, normalizeText, UNSAFE_NET };
@@ -126,7 +126,7 @@ export async function defaultDeps(): Promise<RoundDeps> {
     running: (team) => new Set(team.filter((b) => botLiveKey(b.id, b.sessionId)).map((b) => b.id)),
     deliver: (path) => processClaimed(path, {
       getTeam, deliver: deliverTeamMessage, applyHandoff: (m, team) => applyBotHandoff(m, team),
-      emit: (item) => { broadcast({ t: 'team-message', item }); scheduleTeamStatePush(); },
+      emit: (item) => { broadcast({ t: 'team-message', item: maskTeamMessage(item) }); scheduleTeamStatePush(); },
     }),
     onBoard: (tasks) => emitPlannerMsg({ t: 'planner-board', tasks }),
   };

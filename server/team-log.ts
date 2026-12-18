@@ -4,6 +4,7 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { coerceTeamMessage, involves, betweenPair, type TeamMessage } from '../shared/team-messages';
 import type { PanelPause, PanelPauser } from '../shared/village-panel';
+import { redactSecrets } from './redact-secrets';
 
 // Read at call time so tests (and the MCP argv built per turn) follow the env.
 export function teamFile(): string {
@@ -54,6 +55,13 @@ export function sentSince(log: TeamMessage[], from: string, since: number): numb
 }
 
 export const TEAM_PAGE = 200;
+export const TEAM_FEED_MAX = 500;
+
+export function maskTeamMessage(m: TeamMessage): TeamMessage {
+  const text = redactSecrets(m.text);
+  const reason = m.reason === undefined ? undefined : redactSecrets(m.reason);
+  return text === m.text && reason === m.reason ? m : { ...m, text, ...(reason !== undefined ? { reason } : {}) };
+}
 
 export function queryTeamLog(log: TeamMessage[], q: { botId?: string; peer?: string; before?: number }, limit = TEAM_PAGE): TeamMessage[] {
   const hits = log.filter((m) =>

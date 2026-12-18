@@ -29,6 +29,11 @@ describe('EquipePage before caps arrive', () => {
       expect(p.onGo).not.toHaveBeenCalled();
     }
   });
+  it('does not bounce a direct /equipe/conversas load either', () => {
+    const p = { ...base(), isAdmin: false, capsKnown: false, tab: 'conversas' as const };
+    render(<EquipePage {...p} />);
+    expect(p.onGo).not.toHaveBeenCalled();
+  });
   it('still sends a known non-admin away', () => {
     const p = { ...base(), isAdmin: false, capsKnown: true, tab: 'mundo' as const };
     render(<EquipePage {...p} />);
@@ -52,6 +57,19 @@ describe('EquipePage', () => {
     expect(screen.getByText('Todo dia útil às 18h')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Nova rotina/ })).toBeTruthy();
     expect(p.cron.onCronsGet).toHaveBeenCalled();
+  });
+  it('renders the bot conversations inside the Conversas tab and loads them', () => {
+    const onTeamMessagesGet = vi.fn();
+    const p = { ...base(), tab: 'conversas' as const, onTeamMessagesGet, teamMessages: [{ id: 'm1', from: 'lia', to: 'growth', text: 'CI verde', ts: 1, status: 'delivered' as const, hop: 1 }] };
+    render(<EquipePage {...p} />);
+    expect(screen.getByRole('tab', { name: /Conversas/ }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByText('CI verde')).toBeTruthy();
+    expect(onTeamMessagesGet).toHaveBeenCalledWith({ limit: 300 });
+  });
+  it('bounces a student off /equipe/conversas', () => {
+    const p = { ...base(), isAdmin: false, tab: 'conversas' as const, onTeamMessagesGet: vi.fn() };
+    render(<EquipePage {...p} />);
+    expect(p.onGo).toHaveBeenCalledWith('/');
   });
   it('renders the memory screen inside the Memória tab', () => {
     const p = { ...base(), tab: 'memoria' as const };

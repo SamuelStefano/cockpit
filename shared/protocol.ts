@@ -919,7 +919,7 @@ export type ClientMsg =
   | { t: 'tts'; reqId: string; text: string }
   | { t: 'stt-token'; reqId: string }
   | { t: 'agent-build'; reqId: string; history: { role: 'user' | 'assistant'; text: string }[]; draft: { name: string; label: string; instructions: string; skills: string[] } }
-  | { t: 'team-messages-get'; botId?: string; peer?: string; before?: number }
+  | { t: 'team-messages-get'; botId?: string; peer?: string; before?: number; limit?: number }
   | { t: 'team-pause-set'; paused: boolean }
   | { t: 'village-get' }
   | { t: 'village-config'; enabled?: boolean; dailyCap?: number }

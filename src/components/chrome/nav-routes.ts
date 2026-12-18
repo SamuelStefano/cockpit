@@ -41,6 +41,7 @@ export const NAV: NavItem[] = [
   { to: '/equipe/rotinas', label: 'Rotinas', icon: 'clock' },
   { to: '/equipe/memoria', label: 'Memória', icon: 'brain' },
   { to: '/equipe/mundo', label: 'Vila', icon: 'globe' },
+  { to: '/equipe/conversas', label: 'Conversas', icon: 'message' },
   { to: '/biblioteca', label: 'Biblioteca', icon: 'book' },
   { to: '/configuracoes', label: 'Configurações', icon: 'sliders', student: true },
 ];

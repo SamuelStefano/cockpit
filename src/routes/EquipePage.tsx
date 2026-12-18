@@ -18,10 +18,12 @@ import type { WatchView } from './equipe/world/watch-state';
 import type { TeamState } from '../../shared/team-state';
 import type { MeetingInput, TeamMeeting } from '../../shared/team-meeting';
 import type { TeamMessage } from '../../shared/team-messages';
+import type { TeamMessagesQuery } from '../cockpit/useTeam';
+import { Conversas } from './equipe/conversas/Conversas';
 import type { TeamWall } from '../../shared/team-wall';
 import { useVillagePlant } from './equipe/world/useVillagePlant';
 
-export type Tab = 'rotinas' | 'memoria' | 'mundo';
+export type Tab = 'rotinas' | 'memoria' | 'mundo' | 'conversas';
 
 export interface MemoryProps {
   memories: Memory[];
@@ -38,6 +40,7 @@ interface EquipePageProps {
   onTeamStateGet?: () => void;
   meetings?: TeamMeeting[];
   teamMessages?: TeamMessage[];
+  onTeamMessagesGet?: (q?: TeamMessagesQuery) => void;
   onMeetingsGet?: () => void;
   onMeetingStart?: (input: MeetingInput) => void;
   teamPaused?: boolean;
@@ -73,12 +76,13 @@ export function EquipePage(p: EquipePageProps) {
   const canSeeMemory = isAdmin && !!p.memory;
   // Rotinas and Memória are admin tools; /equipe/memoria has no tab for anyone else.
   const canSeeWorld = isAdmin && !!p.onTeamStateGet;
-  const tab: Tab = p.tab === 'memoria' && canSeeMemory ? 'memoria' : p.tab === 'mundo' && canSeeWorld ? 'mundo' : 'rotinas';
+  const canSeeFeed = isAdmin && !!p.onTeamMessagesGet;
+  const tab: Tab = p.tab === 'memoria' && canSeeMemory ? 'memoria' : p.tab === 'mundo' && canSeeWorld ? 'mundo' : p.tab === 'conversas' && canSeeFeed ? 'conversas' : 'rotinas';
   const capsKnown = p.capsKnown !== false;
-  useEffect(() => { if (capsKnown && ((p.tab === 'memoria' && !canSeeMemory) || (p.tab === 'mundo' && !canSeeWorld))) onGo('/'); }, [capsKnown, p.tab, canSeeMemory, canSeeWorld, onGo]);
+  useEffect(() => { if (capsKnown && ((p.tab === 'memoria' && !canSeeMemory) || (p.tab === 'mundo' && !canSeeWorld) || (p.tab === 'conversas' && !canSeeFeed))) onGo('/'); }, [capsKnown, p.tab, canSeeMemory, canSeeWorld, canSeeFeed, onGo]);
   const r = useRotinas({ ...p.cron, bots: p.bots, connected });
-  if (!capsKnown && (p.tab === 'memoria' || p.tab === 'mundo')) return <div className="flex min-h-0 flex-1" />;
-  const allow: TeamTabId[] = ['agentes', 'pedidos', 'rotinas', 'loja', ...(canSeeMemory ? ['memoria' as const] : []), ...(canSeeWorld ? ['mundo' as const] : [])];
+  if (!capsKnown && (p.tab === 'memoria' || p.tab === 'mundo' || p.tab === 'conversas')) return <div className="flex min-h-0 flex-1" />;
+  const allow: TeamTabId[] = ['agentes', 'pedidos', 'rotinas', 'loja', ...(canSeeMemory ? ['memoria' as const] : []), ...(canSeeWorld ? ['mundo' as const] : []), ...(canSeeFeed ? ['conversas' as const] : [])];
   const counts = {
     pedidos: p.teamState ? p.teamState.followUps.length : undefined,
     rotinas: p.cron.loaded ? p.cron.crons.length : undefined,
@@ -87,6 +91,14 @@ export function EquipePage(p: EquipePageProps) {
   const newRoutine = isAdmin && tab === 'rotinas'
     ? <Button size="sm" variant="outline" icon="plus" onClick={r.openNew} className="max-lg:hidden">Nova rotina</Button> : undefined;
   const header = <TeamTabs role={isAdmin ? 'admin' : 'student'} active={tab} counts={counts} allow={allow} actions={newRoutine} onSelect={onGo} />;
+  if (tab === 'conversas' && p.onTeamMessagesGet) {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col">
+        {header}
+        <Conversas messages={p.teamMessages ?? []} bots={p.bots} connected={connected} onGet={p.onTeamMessagesGet} />
+      </div>
+    );
+  }
   if (tab === 'mundo' && p.onTeamStateGet) {
     return (
       <div className="flex min-h-0 flex-1 flex-col">
