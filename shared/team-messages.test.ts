@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { judgeTeamMessage, groupTeamTraffic, mergeTeamMessages, teamPrompt, teamPromptSender, trafficLine, coerceTeamMessage, MAX_TEAM_HOPS, MAX_TEAM_MSGS_PER_HOUR, type TeamMessage } from './team-messages';
+import { judgeTeamMessage, groupTeamTraffic, mergeTeamMessages, teamPrompt, teamPromptSender, trafficLine, coerceTeamMessage, isBossPair, MAX_TEAM_HOPS, MAX_TEAM_PAIR_HOPS, MAX_TEAM_HARD_HOPS, MAX_TEAM_MSGS_PER_HOUR, type TeamMessage } from './team-messages';
 
 const msg = (id: string, from: string, to: string, ts: number): TeamMessage => ({ id, from, to, text: id, ts, status: 'delivered', hop: 1 });
 
@@ -8,9 +8,26 @@ describe('judgeTeamMessage', () => {
   it('lets a normal message through', () => {
     expect(judgeTeamMessage(ok)).toEqual({ ok: true });
   });
-  it('cuts the chain at hop 6', () => {
-    expect(judgeTeamMessage({ ...ok, hop: MAX_TEAM_HOPS - 1 }).ok).toBe(true);
-    expect(judgeTeamMessage({ ...ok, hop: MAX_TEAM_HOPS })).toEqual({ ok: false, reason: expect.stringMatching(/cadeia/) });
+  it('defers a chain past hop 6 between bots that are not boss and subordinate', () => {
+    expect(judgeTeamMessage({ ...ok, hop: MAX_TEAM_HOPS - 1 })).toEqual({ ok: true });
+    expect(judgeTeamMessage({ ...ok, hop: MAX_TEAM_HOPS })).toEqual({ ok: true, deferred: true });
+    expect(judgeTeamMessage({ ...ok, hop: MAX_TEAM_HOPS, bossPair: false })).toEqual({ ok: true, deferred: true });
+  });
+  it('gives a boss and a direct subordinate a longer chain before deferring', () => {
+    expect(MAX_TEAM_PAIR_HOPS).toBeGreaterThan(MAX_TEAM_HOPS);
+    expect(judgeTeamMessage({ ...ok, hop: MAX_TEAM_HOPS, bossPair: true })).toEqual({ ok: true });
+    expect(judgeTeamMessage({ ...ok, hop: MAX_TEAM_PAIR_HOPS - 1, bossPair: true })).toEqual({ ok: true });
+    expect(judgeTeamMessage({ ...ok, hop: MAX_TEAM_PAIR_HOPS, bossPair: true })).toEqual({ ok: true, deferred: true });
+  });
+  it.each([false, true])('cuts any chain at the hard ceiling as a suspected loop (boss pair %s)', (bossPair) => {
+    expect(judgeTeamMessage({ ...ok, bossPair, hop: MAX_TEAM_HARD_HOPS - 1 }).ok).toBe(true);
+    expect(judgeTeamMessage({ ...ok, bossPair, hop: MAX_TEAM_HARD_HOPS })).toEqual({ ok: false, reason: expect.stringMatching(/^cadeia longa demais \(24 saltos\): possível loop/) });
+  });
+  it('keeps the hourly budget for a deferred message', () => {
+    expect(judgeTeamMessage({ ...ok, hop: MAX_TEAM_HOPS, sentLastHour: MAX_TEAM_MSGS_PER_HOUR })).toEqual({ ok: false, reason: expect.stringMatching(/por hora/) });
+  });
+  it('keeps the pause above the hard ceiling', () => {
+    expect(judgeTeamMessage({ ...ok, paused: true, hop: MAX_TEAM_HARD_HOPS })).toEqual({ ok: false, reason: 'equipe pausada' });
   });
   it('caps a sender per hour', () => {
     expect(judgeTeamMessage({ ...ok, sentLastHour: MAX_TEAM_MSGS_PER_HOUR - 1 }).ok).toBe(true);
@@ -18,6 +35,19 @@ describe('judgeTeamMessage', () => {
   });
   it('blocks everything while the team is paused', () => {
     expect(judgeTeamMessage({ ...ok, paused: true })).toEqual({ ok: false, reason: 'equipe pausada' });
+  });
+});
+
+describe('isBossPair', () => {
+  const team = [{ id: 'boss1' }, { id: 'lead1', parentId: 'boss1' }, { id: 'ativ1', parentId: 'lead1' }, { id: 'peer1', parentId: 'boss1' }];
+  it('is true only for a direct boss and subordinate, in both directions', () => {
+    expect(isBossPair(team, 'boss1', 'lead1')).toBe(true);
+    expect(isBossPair(team, 'lead1', 'boss1')).toBe(true);
+    expect(isBossPair(team, 'ativ1', 'lead1')).toBe(true);
+    expect(isBossPair(team, 'ativ1', 'boss1')).toBe(false);
+    expect(isBossPair(team, 'lead1', 'peer1')).toBe(false);
+    expect(isBossPair(team, 'boss1', 'boss1')).toBe(false);
+    expect(isBossPair(team, 'ghost', 'boss1')).toBe(false);
   });
 });
 

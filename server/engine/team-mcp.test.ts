@@ -120,9 +120,31 @@ describe('team-mcp', () => {
     expect(spooled()).toHaveLength(1);
   });
 
-  it('tells the model a chain at hop 6 is cut', async () => {
-    const [r] = await talk([call('team_send', { to: 'growth-ativacao', text: 'x' })], argv(5));
-    expect(textOf(r)).toMatch(/cadeia longa demais \(6 saltos\)/);
+  it('tells the model a chain at the hard ceiling is held as a suspected loop', async () => {
+    const [r] = await talk([call('team_send', { to: 'growth-ativacao', text: 'x' })], argv(23));
+    expect(textOf(r)).toMatch(/cadeia longa demais \(24 saltos\), possível loop/);
+  });
+
+  it('leaves a send past hop 6 to the backend and reports a deferred delivery', async () => {
+    const answered = talk([call('team_send', { to: 'growth-ativacao', text: 'oi' })], argv(5, 3000), () => {
+      const t = setInterval(() => {
+        const [f] = spooled();
+        if (!f) return;
+        clearInterval(t);
+        const id = f.replace(/\.json$/, '');
+        appendFileSync(paths().log, `${JSON.stringify({ id, from: 'lead1', to: 'ativ1', text: 'oi', ts: 1, hop: 6, status: 'queued', deferred: true })}\n`);
+      }, 50);
+    });
+    const [r] = await answered;
+    expect(textOf(r)).toMatch(/Adiada pela cadeia longa \(6 saltos\)/);
+    expect(textOf(r)).toMatch(/próximo turno livre/);
+  });
+
+  it('cuts a handoff at hop 12 between a boss and a direct subordinate', async () => {
+    const [a] = await talk([call('team_handoff', ho)], argv(10));
+    expect(textOf(a)).toMatch(/enfileirada/i);
+    const [b] = await talk([call('team_handoff', ho)], argv(11));
+    expect(textOf(b)).toMatch(/cadeia longa demais \(12 saltos\)/);
   });
 
   it('team_tasks lists only the caller\'s open tasks', async () => {
