@@ -60,6 +60,7 @@ interface EquipePageProps {
   villageRound?: VillageRoundApi;
   views: BotView[];
   connected: boolean;
+  agentOnline?: boolean;
   isAdmin: boolean;
   cron: CronApi & { loaded: boolean };
   bots: TeamBot[];
@@ -95,7 +96,7 @@ export function EquipePage(p: EquipePageProps) {
     return (
       <div className="flex min-h-0 flex-1 flex-col">
         {header}
-        <Conversas messages={p.teamMessages ?? []} bots={p.bots} connected={connected} onGet={p.onTeamMessagesGet} />
+        <Conversas messages={p.teamMessages ?? []} bots={p.bots} connected={connected && p.agentOnline !== false} onGet={p.onTeamMessagesGet} />
       </div>
     );
   }

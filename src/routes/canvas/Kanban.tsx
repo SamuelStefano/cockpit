@@ -8,6 +8,7 @@ import { KanbanItemDrawer } from './KanbanItemDrawer';
 import { KanbanSessionItem } from './KanbanSessionItem';
 import { triageSessionItems, type SessionKanbanItem } from './kanban-items';
 import { useArmed } from '../../components/primitives/useArmed';
+import { EdgeScroll } from '../prs/EdgeScroll';
 
 interface Props {
   cards: CanvasCard[];
@@ -113,11 +114,13 @@ export function Kanban(p: Props) {
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 md:overflow-hidden">
-      <div className="-my-1.5 shrink-0 overflow-x-auto py-1.5 [scrollbar-width:none] md:hidden">
-        <Segmented
-          label="coluna do kanban" value={mobileStatus} onChange={setMobileStatus}
-          items={MOBILE_STATUSES.map((s) => ({ id: s, label: `${STATUS_LABEL[s]} · ${counts[s]}` }))}
-        />
+      <div className="-my-1.5 shrink-0 md:hidden">
+        <EdgeScroll className="overflow-x-auto py-1.5 [scrollbar-width:none]" fadeFrom="from-neutral-950">
+          <Segmented
+            label="coluna do kanban" value={mobileStatus} onChange={setMobileStatus}
+            items={MOBILE_STATUSES.map((s) => ({ id: s, label: `${STATUS_LABEL[s]} · ${counts[s]}` }))}
+          />
+        </EdgeScroll>
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-2 md:flex-row md:overflow-hidden">
       {CARD_STATUSES.map((status) => {

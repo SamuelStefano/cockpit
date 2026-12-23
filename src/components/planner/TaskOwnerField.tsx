@@ -12,7 +12,7 @@ export function TaskOwnerField({ bots, value, onChange }: Props) {
       <span className="text-[12px] text-neutral-500">Dono</span>
       <select
         value={value ?? ''} onChange={(e) => onChange(e.target.value || undefined)} aria-label="Dono"
-        className={`rounded-lg border border-neutral-800 bg-neutral-950 px-3 py-2 text-[13px] text-neutral-200 ${tokens.focusRing}`}
+        className={`rounded-lg border border-neutral-800 bg-neutral-950 px-3 py-2 text-[13px] text-neutral-200 pointer-coarse:min-h-11 ${tokens.focusRing}`}
       >
         <option value="">Sem dono</option>
         {!known && <option value={value}>{value}</option>}

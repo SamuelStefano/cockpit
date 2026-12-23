@@ -10,16 +10,16 @@ export function useScrollAnchor<T extends HTMLElement>(deps: unknown) {
     if (!el) return;
     if (el.scrollTop <= 8) { anchor.current = null; return; }
     const top = el.getBoundingClientRect().top;
-    for (const node of el.querySelectorAll<HTMLElement>('[data-thread]')) {
+    for (const node of el.querySelectorAll<HTMLElement>('[data-msg]')) {
       const r = node.getBoundingClientRect();
-      if (r.bottom > top) { anchor.current = { key: node.dataset.thread!, offset: r.top - top }; return; }
+      if (r.bottom > top) { anchor.current = { key: node.dataset.msg!, offset: r.top - top }; return; }
     }
   }, []);
   useLayoutEffect(() => {
     const el = ref.current;
     const a = anchor.current;
     if (!el || !a) return;
-    const node = [...el.querySelectorAll<HTMLElement>('[data-thread]')].find((n) => n.dataset.thread === a.key);
+    const node = [...el.querySelectorAll<HTMLElement>('[data-msg]')].find((n) => n.dataset.msg === a.key);
     if (!node) return;
     const diff = node.getBoundingClientRect().top - el.getBoundingClientRect().top - a.offset;
     if (diff) el.scrollTop += diff;

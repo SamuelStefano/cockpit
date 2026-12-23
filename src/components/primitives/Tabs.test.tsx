@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
 import { Tabs } from './Tabs';
 import { ProgressBar } from './ProgressBar';
@@ -7,6 +7,16 @@ import { ProgressBar } from './ProgressBar';
 afterEach(cleanup);
 
 describe('Tabs', () => {
+  it('scrolls the strip so the active tab is visible', () => {
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const [left, right] = this.getAttribute('aria-selected') === 'true' ? [500, 600] : [0, 390];
+      return { left, right } as DOMRect;
+    });
+    const { getByRole } = render(<Tabs items={[{ id: 'a', label: 'Um' }, { id: 'b', label: 'Dois' }]} active="b" onChange={() => {}} />);
+    expect(getByRole('tablist').scrollLeft).toBe(210);
+    rect.mockRestore();
+  });
+
   it('exposes a tablist with the active tab selected', () => {
     const { getByRole } = render(<Tabs items={[{ id: 'a', label: 'Um' }, { id: 'b', label: 'Dois' }]} active="b" onChange={() => {}} />);
     expect(getByRole('tablist')).toBeTruthy();
