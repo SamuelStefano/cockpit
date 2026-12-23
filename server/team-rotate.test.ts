@@ -47,6 +47,18 @@ describe('rotateBot', () => {
     expect(await rotateBot('vegeta1', idle, 500, true)).toMatchObject({ ok: true, words: 0 });
   });
 
+  it('keeps the last valid handoff when a later rotation has none', async () => {
+    writeHandoff('Proibido: mergear sem o dono.');
+    await rotateBot('vegeta1', idle, 100);
+    await bindBotSession('vegeta1', NEW);
+    writeHandoff('word '.repeat(501));
+    expect(await rotateBot('vegeta1', idle, 500, true)).toMatchObject({ ok: true, words: 0 });
+    const prompt = botTurnParams(await getTeam(), 'bot-vegeta1')!.appendSystemPrompt;
+    expect(prompt).toContain('Proibido: mergear sem o dono.');
+    expect(prompt).toContain('podem estar desatualizadas');
+    expect((await readTeamLog()).at(-1)!.text).toContain('vale o último handoff válido');
+  });
+
   it('refuses a handoff over 500 words', async () => {
     writeHandoff('word '.repeat(501));
     const r = await rotateBot('vegeta1', idle);
