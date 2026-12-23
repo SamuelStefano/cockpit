@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { Icon, type IconName } from './Icon';
 
 export interface TabItem<T extends string> {
@@ -20,9 +20,20 @@ interface TabsProps<T extends string> {
 }
 
 export function Tabs<T extends string>({ items, active, onChange, className = '', right, compact = false }: TabsProps<T>) {
+  const listRef = useRef<HTMLDivElement>(null);
+  const layoutKey = items.map((it) => `${it.id}:${it.count ?? ''}`).join('|');
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    const tab = list?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!list || !tab) return;
+    const box = list.getBoundingClientRect();
+    const r = tab.getBoundingClientRect();
+    if (r.left < box.left) list.scrollLeft -= box.left - r.left;
+    else if (r.right > box.right) list.scrollLeft += r.right - box.right;
+  }, [active, layoutKey]);
   return (
     <div className={`flex items-center gap-1 border-b border-neutral-800 ${className}`}>
-      <div role="tablist" className="-mb-px flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none]">
+      <div ref={listRef} role="tablist" className="-mb-px flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none]">
         {items.map((it) => {
           const on = it.id === active;
           return (

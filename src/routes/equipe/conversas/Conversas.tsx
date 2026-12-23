@@ -5,6 +5,7 @@ import type { TeamMessagesQuery } from '../../../cockpit/useTeam';
 import { useThreadFeed } from './useThreadFeed';
 import { useScrollAnchor } from './useScrollAnchor';
 import { FeedThreadCard } from './FeedThreadCard';
+import { FeedAgentFilter } from './FeedAgentFilter';
 
 interface ConversasProps {
   messages: TeamMessage[];
@@ -22,11 +23,7 @@ export function Conversas({ messages, bots, connected, onGet }: ConversasProps) 
         <div className="min-w-0 flex-1 basis-48">
           <Input icon="search" type="search" value={f.query} onChange={(e) => f.setQuery(e.target.value)} placeholder="Buscar nas conversas" aria-label="Buscar nas conversas" className="pointer-coarse:min-h-11" />
         </div>
-        <select value={f.botId} onChange={(e) => f.setBotId(e.target.value)} aria-label="Filtrar por agente"
-          className="min-w-0 max-w-full rounded-lg border border-neutral-800 bg-neutral-950 px-3 py-2 text-[13px] text-neutral-200 outline-hidden focus:border-orange-500/40 pointer-coarse:min-h-11">
-          <option value="">Todos os agentes</option>
-          {f.botIds.map((id) => <option key={id} value={id}>{f.nameOf(id)}</option>)}
-        </select>
+        <FeedAgentFilter value={f.botId} botIds={f.botIds} nameOf={f.nameOf} onChange={f.setBotId} />
         <span role="status" className="flex items-center gap-1.5 text-[12px] text-neutral-400">
           <span className={`inline-block h-2 w-2 rounded-full ${connected ? 'animate-pulse bg-green-400' : 'bg-neutral-600'}`} />
           {connected ? 'ao vivo' : 'sem conexão'}

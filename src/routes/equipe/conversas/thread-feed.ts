@@ -63,3 +63,17 @@ export function dayLabel(ts: number, now = Date.now()): string {
 }
 
 export const isLongText = (text: string) => text.length > 280 || text.split('\n').length > 3;
+
+const PLAIN_REASONS: [RegExp, string][] = [
+  [/^cadeia longa demais/, 'A troca de respostas entre os dois ficou longa demais e parecia um ciclo.'],
+  [/^equipe pausada$/, 'A equipe estava pausada.'],
+  [/^teto de (\d+) mensagens por hora$/, 'O remetente já tinha mandado $1 mensagens em uma hora, que é o limite.'],
+];
+
+export function plainReason(m: Pick<TeamMessage, 'status' | 'reason' | 'deferred'>): string | undefined {
+  if (m.deferred && (m.status === 'delivered' || m.status === 'queued')) return 'A troca de respostas ficou longa: o agente recebe como registro no próximo turno livre.';
+  if (m.status === 'delivered') return undefined;
+  if (!m.reason) return m.status === 'queued' ? 'O agente estava ocupado e a mensagem entrou na fila.' : undefined;
+  const rule = PLAIN_REASONS.find(([re]) => re.test(m.reason!));
+  return rule ? rule[1].replace('$1', rule[0].exec(m.reason)?.[1] ?? '') : m.reason;
+}

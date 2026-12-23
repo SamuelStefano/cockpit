@@ -59,6 +59,42 @@ describe('Conversas', () => {
     expect(screen.getByRole('button', { name: 'ver menos' })).toBeTruthy();
   });
 
+  it('names the sender once per run and says why a message was deferred', () => {
+    const run = [msg('a1', 'otto', 'arthur', base, 'um'), { ...msg('a2', 'otto', 'arthur', base + 1000, 'dois'), deferred: true as const }];
+    render(<Conversas messages={run} bots={bots} connected onGet={vi.fn()} />);
+    const [first, second] = within(screen.getByRole('article')).getAllByRole('listitem');
+    expect(within(first).getByText('Otto')).toBeTruthy();
+    expect(within(second).queryByText('Otto')).toBeNull();
+    expect(within(second).getByText('Otto para Arthur')).toBeTruthy();
+    expect(within(second).getByText('adiada')).toBeTruthy();
+    expect(second.textContent).toContain('próximo turno livre');
+  });
+
+  it('filters by agent through the app menu', () => {
+    render(<Conversas messages={[msg('m1', 'otto', 'arthur', base), msg('m2', 'iris', 'otto', base + 1000)]} bots={bots} connected onGet={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Filtrar por agente: Todos os agentes' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Íris' }));
+    expect(screen.getAllByRole('article')).toHaveLength(1);
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  it('holds the message being read in place when its thread gains older history', () => {
+    const tops: Record<string, number> = { m2: -20 };
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const top = tops[this.dataset.msg ?? ''] ?? (this.dataset.msg ? -200 : 0);
+      return { top, bottom: top + 50, left: 0, right: 0, width: 0, height: 50 } as DOMRect;
+    });
+    const read = [msg('m2', 'otto', 'arthur', base + 1000)];
+    const { container, rerender } = render(<Conversas messages={read} bots={bots} connected onGet={vi.fn()} />);
+    const box = container.querySelector<HTMLDivElement>('.scroll-thin')!;
+    box.scrollTop = 100;
+    fireEvent.scroll(box);
+    tops.m2 = 60;
+    rerender(<Conversas messages={[msg('m1', 'arthur', 'otto', base), ...read]} bots={bots} connected onGet={vi.fn()} />);
+    expect(box.scrollTop).toBe(180);
+    rect.mockRestore();
+  });
+
   it('searches the text and shows an empty state when nothing matches', () => {
     render(<Conversas messages={log} bots={bots} connected={false} onGet={vi.fn()} />);
     fireEvent.change(screen.getByLabelText('Buscar nas conversas'), { target: { value: 'zzz' } });

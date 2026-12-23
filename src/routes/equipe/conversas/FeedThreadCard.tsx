@@ -21,10 +21,14 @@ export function FeedThreadCard({ thread, byId, nameOf, expanded, onToggle }: Fee
         <span className="ml-auto shrink-0 text-[12px] tabular-nums text-neutral-500">{dayLabel(first.ts)} · {thread.items.length} {thread.items.length === 1 ? 'mensagem' : 'mensagens'}</span>
       </header>
       <ul className="divide-y divide-neutral-900">
-        {thread.items.map((m, i) => (
-          <FeedLine key={m.id} m={m} byId={byId} nameOf={nameOf} expanded={expanded.has(m.id)} onToggle={onToggle}
-            showDay={i > 0 && brtDay(m.ts) !== brtDay(thread.items[i - 1].ts)} />
-        ))}
+        {thread.items.map((m, i) => {
+          const prev = thread.items[i - 1];
+          const showDay = !!prev && brtDay(m.ts) !== brtDay(prev.ts);
+          return (
+            <FeedLine key={m.id} m={m} byId={byId} nameOf={nameOf} expanded={expanded.has(m.id)} onToggle={onToggle}
+              showDay={showDay} sameSender={!showDay && prev?.from === m.from} />
+          );
+        })}
       </ul>
     </article>
   );
