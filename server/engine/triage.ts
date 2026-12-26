@@ -136,13 +136,14 @@ export async function quickAnswer(newPrompt: string, sessionKey = '_'): Promise<
   return (await oneShot(p, 60000, 262144, sessionKey, [...QUICK_ANSWER_ARGS])).trim();
 }
 
+const AGENT_MODEL = 'claude-opus-5-6';
 const BUILDER_TIMEOUT_MS = 90_000;
 const BUILDER_CAP = 262144;
 
 // The agent builder is a text-only conversation: lean args are forced on whatever
 // CONFIG.leanOneShots says, so the model never gets tools while it reads a stranger's template text.
 export async function agentBuilderTurn(system: string, prompt: string, sessionKey = '_'): Promise<string> {
-  const args = ['--model', 'sonnet', ...leanOneShotArgs(system, true)];
+  const args = ['--model', AGENT_MODEL, ...leanOneShotArgs(system, true)];
   return (await oneShot(prompt, BUILDER_TIMEOUT_MS, BUILDER_CAP, sessionKey, args)).trim();
 }
 
@@ -151,8 +152,8 @@ const MEETING_CAP = 262144;
 
 // A meeting turn is text only: lean args are forced on whatever CONFIG.leanOneShots
 // says (no tools, no skills, no user settings, no transcript), and the bot's own
-// identity is the whole system prompt. A bot without a model speaks as sonnet.
+// identity is the whole system prompt. A bot without a model speaks as AGENT_MODEL.
 export async function meetingTurn(system: string, prompt: string, model: string | undefined, sessionKey = '_'): Promise<string> {
-  const args = ['--model', model || 'sonnet', ...leanOneShotArgs(system, true)];
+  const args = ['--model', model || AGENT_MODEL, ...leanOneShotArgs(system, true)];
   return (await oneShot(prompt, MEETING_TIMEOUT_MS, MEETING_CAP, sessionKey, args)).trim();
 }
